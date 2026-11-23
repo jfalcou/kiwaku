@@ -9,3 +9,4 @@
 #pragma once
 
 #include <kiwaku/utility/modifiers/slicer.hpp>
+#include <kiwaku/utility/modifiers/tiler.hpp>

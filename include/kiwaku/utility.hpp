@@ -30,4 +30,6 @@ namespace kwk
 
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/utility/numeric.hpp>
+#include <kiwaku/utility/modifiers.hpp>
 #include <kiwaku/utility/range.hpp>
+#include <kiwaku/utility/layout.hpp>
