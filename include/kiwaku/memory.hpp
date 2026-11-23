@@ -26,3 +26,4 @@ namespace kwk
 
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/memory/utils.hpp>
+#include <kiwaku/memory/allocators.hpp>
