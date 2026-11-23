@@ -1,0 +1,89 @@
+# The Sheaf: bundle
+
+<!--
+  KIWAKU - Shape Up Your Data
+  Copyright : KIWAKU Project Contributors
+  SPDX-License-Identifier: BSL-1.0
+-->
+\page kwk_arch_scheme The Sheaf: *bundle*
+
+# The Sheaf: `bundle`
+
+## What it is
+
+`kwk::bundle<Kind, Fibers...>` **carves a shared**
+\ref kwk_arch_blob "blob" **into typed points.** Where a blob is "there is memory of this size,"
+the bundle is "and here is *how* that memory is carved into per-leaf typed points." The
+`Fibers...` are the per-leaf `fiber` types the bundle stores: there is no `element` wrapper; a
+point is a leaf reference, the blob base plus the leaf's fiber origin plus the index-dependent
+byte step the space's axes supply.
+
+Its central discriminator is whether the kind is a product type:
+
+\code{cpp}
+kumi::concepts::product_type<Kind>
+\endcode
+
+| `product_type<Kind>` | meaning | topology |
+| --- | --- | --- |
+| `false` | single homogeneous `kind` | the bare `fiber` (trivial / uniform) |
+| `true` | `kind` is a product type | the `bundle`: one fiber per flattened leaf (SoA by default) |
+
+## What it is mathematically
+
+A **sheaf** assigns to every open region a set of sections and glues compatible local data. The
+bundle turns the bare base \f$B\f$ into a **fibered structure**:
+
+- **Uniform mode** (`product_type<Kind> == false`): every fiber is the single type \f$T\f$,
+  giving the trivial fiber bundle \f$B\times T \to B\f$: sound, but not yet the full sheaf. The
+  gluing axioms (compatible local sections over subspaces agreeing on overlaps) are built via
+  boundary conditions and are *sheaf WIP*.
+- **Product mode** (`product_type<Kind> == true`): the field
+  \f$T \simeq T_0\times\cdots\times T_{n-1}\f$ splits into one fiber per flattened leaf, giving a
+  genuine multi-fibered structure; the storage arrangement (SoA, AoS, or blocked AoSoA) is fixed
+  at construction by the storage order.
+
+The bundle organizes points over the shared blob. *Current regime*: *fiber-bundle* geometry
+(one shared shape, one storage arrangement), with the byte geometry split: the per-leaf
+origins live in the bundle's fibers; the index-dependent byte step and the region size live
+in the space's axes. *Sheaf WIP*: proper gluing axioms via boundary conditions of subspaces,
+built incrementally. *Phase K*: each field with its own shape / extents (jagged /
+Iliffe-style), completing the fibered category / Grothendieck construction.
+
+## What it does
+
+- Carves the shared blob into per-leaf typed points; the blob base, the space's axes, and the
+  shape are supplied by the caller at read time.
+- **Uniform mode**: the topology is the bare `fiber`; `data(base)` returns the region pointer.
+- **Product mode**: `data(base)` returns a per-leaf byte-pointer tuple; `get<I>(topology)` hands
+  back the `I`-th fiber, and the per-leaf read resolves a leaf reference.
+- Supplies the tuple / record protocol (`get<I>`, `operator<<`).
+
+## How to implement it
+
+**Status: implemented and compiling.** `include/kiwaku/utility/topology/bundle.hpp` defines the
+bundle as a `kumi::tuple` product of its per-leaf fibers (a `kumi` record when the kind is a
+flat labeled record: one fiber per top-level field, a tuple otherwise):
+
+\code{cpp}
+template<typename Kind, typename... Fibers>
+struct bundle_t : /* ... */, kumi::tuple<Fibers...> { /* ... */ };
+
+template<typename Kind, typename... Fibers>
+using bundle = bundle_t<Kind, Fibers...>;
+\endcode
+
+- Lives in `kwk` (public); `get<I>(topology)` hands back the `I`-th fiber, whose `offset()` is
+  the leaf's origin, and the per-leaf read launders the address in the fiber's `resolve`.
+- A blob is an opaque byte region; the **bundle** is the layer that carves it into typed points.
+- The bundle is built by the single `make_bundle<E, Order, Shape>(count)` factory: one fiber per
+  flattened leaf, each placed at its `leaf_origin`. A uniform (scalar) kind is the bare fiber
+  `as_fiber_t<E>` at origin 0, never a bundle; the region's byte size is the axes'
+  `region_bytes<Shape>(count)` sizing fact, not part of the topology.
+
+**Current and future split.** Today: *fiber-bundle* geometry, with the byte geometry split
+between the fibers' origins and the axes' index-dependent step. The heterogeneous direction:
+each field with its *own* shape/extents (jagged / Iliffe-style) is **Phase K** (\ref
+kwk_finalization_roadmap).
+
+Continue to \ref kwk_arch_kind "the type".
