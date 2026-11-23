@@ -1,0 +1,27 @@
+//======================================================================================================================
+//! @file
+/*
+  KIWAKU - Shape Up Your Data
+  Copyright : KIWAKU Project Contributors
+  SPDX-License-Identifier: BSL-1.0
+*/
+//======================================================================================================================
+#pragma once
+
+namespace kwk
+{
+  //====================================================================================================================
+  /**
+    @defgroup concepts Concepts
+    @brief    Concepts used throughout KIWAKU
+
+    This module gathers the various concepts used within KIWAKU to define constraints on template
+    parameters.
+  **/
+  //====================================================================================================================
+}
+
+#include <kiwaku/detail/detail.hpp>
+#include <kiwaku/concepts/value.hpp>
+#include <kiwaku/concepts/allocator.hpp>
+#include <kiwaku/concepts/pointer.hpp>
