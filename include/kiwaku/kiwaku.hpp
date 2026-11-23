@@ -49,3 +49,4 @@ namespace kwk
 #include <kiwaku/utility.hpp>
 #include <kiwaku/memory.hpp>
 #include <kiwaku/settings.hpp>
+#include <kiwaku/container.hpp>
