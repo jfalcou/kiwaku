@@ -27,4 +27,6 @@ namespace kwk
 }
 
 #include <kiwaku/utility/numeric/fixed.hpp>
+#include <kiwaku/utility/numeric/ratio.hpp>
 #include <kiwaku/utility/numeric/wildcard.hpp>
+#include <kiwaku/utility/numeric/extremum.hpp>
