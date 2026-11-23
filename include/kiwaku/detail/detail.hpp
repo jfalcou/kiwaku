@@ -17,4 +17,5 @@
 #include <kiwaku/detail/type_traits.hpp>
 #include <kiwaku/detail/clone_ptr.hpp>
 #include <kiwaku/detail/compressed_tuple.hpp>
+#include <kiwaku/detail/self_property.hpp>
 #include <kiwaku/detail/algorithm/for_each.hpp>
