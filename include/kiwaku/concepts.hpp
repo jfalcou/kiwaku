@@ -23,5 +23,8 @@ namespace kwk
 
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/concepts/value.hpp>
+#include <kiwaku/concepts/slicer.hpp>
+#include <kiwaku/concepts/layout.hpp>
 #include <kiwaku/concepts/allocator.hpp>
 #include <kiwaku/concepts/pointer.hpp>
+#include <kiwaku/concepts/range.hpp>
