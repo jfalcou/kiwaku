@@ -28,4 +28,5 @@ namespace kwk
 #include <kiwaku/memory/utils.hpp>
 #include <kiwaku/memory/allocators.hpp>
 #include <kiwaku/utility/topology.hpp>
+#include <kiwaku/memory/algorithms.hpp>
 #include <kiwaku/memory/blob.hpp>
