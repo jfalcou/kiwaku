@@ -81,4 +81,5 @@ namespace kwk
 #include <kiwaku/settings/source/array_source.hpp>
 #include <kiwaku/settings/source/range_source.hpp>
 #include <kiwaku/settings/source/tuple_source.hpp>
+#include <kiwaku/settings/source/callable_source.hpp>
 #include <kiwaku/settings/source/initializer_list_source.hpp>
