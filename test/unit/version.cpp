@@ -1,0 +1,17 @@
+//======================================================================================================================
+/*
+  KIWAKU - Shape Up Your Data
+  Copyright : KIWAKU Project Contributors
+  SPDX-License-Identifier: BSL-1.0
+*/
+//======================================================================================================================
+#include <kiwaku/kiwaku.hpp>
+
+#include <iostream>
+
+int main()
+{
+  std::cout << "kwk " << kwk::version << "\n";
+
+  return kwk::version ? 0 : 1;
+}
