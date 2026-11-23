@@ -46,3 +46,4 @@ namespace kwk
 #include <kiwaku/configuration.hpp>
 #include <kiwaku/traits.hpp>
 #include <kiwaku/concepts.hpp>
+#include <kiwaku/utility.hpp>
