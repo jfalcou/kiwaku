@@ -33,4 +33,5 @@ namespace kwk
 #include <kiwaku/utility/modifiers.hpp>
 #include <kiwaku/utility/range.hpp>
 #include <kiwaku/utility/layout.hpp>
+#include <kiwaku/utility/accessor.hpp>
 #include <kiwaku/utility/topology.hpp>
