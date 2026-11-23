@@ -44,3 +44,4 @@ namespace kwk
 }
 
 #include <kiwaku/configuration.hpp>
+#include <kiwaku/traits.hpp>

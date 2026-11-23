@@ -31,3 +31,4 @@ namespace kwk
 #include <kiwaku/concepts/pointer.hpp>
 #include <kiwaku/concepts/range.hpp>
 #include <kiwaku/traits/wildcard.hpp>
+#include <kiwaku/traits/traits.hpp>
