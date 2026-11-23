@@ -24,11 +24,13 @@ namespace kwk
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/concepts/value.hpp>
 #include <kiwaku/concepts/extent.hpp>
+#include <kiwaku/concepts/extremum.hpp>
 #include <kiwaku/concepts/slicer.hpp>
 #include <kiwaku/concepts/layout.hpp>
 #include <kiwaku/concepts/fully.hpp>
 #include <kiwaku/concepts/allocator.hpp>
 #include <kiwaku/concepts/pointer.hpp>
 #include <kiwaku/concepts/range.hpp>
+#include <kiwaku/concepts/collection.hpp>
 #include <kiwaku/traits/wildcard.hpp>
 #include <kiwaku/traits/traits.hpp>
