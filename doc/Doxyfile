@@ -1,0 +1,34 @@
+##======================================================================================================================
+##  KIWAKU - Shape Up Your Data
+##  Copyright : KIWAKU Project Contributors
+##  SPDX-License-Identifier: BSL-1.0
+##======================================================================================================================
+## Only what belongs to this project. What the fleet shares comes from the @INCLUDE at the bottom, what can be worked
+## out from the project's name is worked out there too, and anything named nowhere is a doxygen default we have no
+## reason to restate.
+##======================================================================================================================
+
+PROJECT_BRIEF          = "Shape Up Your Data"
+
+## How the navigation panel is laid out
+LAYOUT_FILE            = layout.xml
+
+## What to read, and where the @include of a snippet looks for its file
+INPUT                  = ../include .
+INCLUDE_PATH           = ../include
+EXAMPLE_PATH           = ../test .
+
+## The project build tree (and the generated documentation under it) must not be scanned:
+## INPUT covers the whole repository root, and RECURSIVE would otherwise make Doxygen walk every
+## header/unit artifact under `build/` (including its own output `build/doc`), which is both wrong
+## and pathologically slow.
+EXCLUDE_PATTERNS        = */build/*
+
+## How much of a page to unfold
+SEPARATE_MEMBER_PAGES  = YES
+TOC_INCLUDE_HEADINGS   = 5
+
+##======================================================================================================================
+## What the fleet shares, last so that it wins over anything above
+##======================================================================================================================
+@INCLUDE               = $(DOXYGEN_ASSETS)/base.doxyfile
