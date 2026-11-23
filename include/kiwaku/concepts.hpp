@@ -28,3 +28,4 @@ namespace kwk
 #include <kiwaku/concepts/allocator.hpp>
 #include <kiwaku/concepts/pointer.hpp>
 #include <kiwaku/concepts/range.hpp>
+#include <kiwaku/traits/wildcard.hpp>
