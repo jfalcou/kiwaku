@@ -26,9 +26,10 @@ namespace kwk
     `kwk::source = ...` and any additional settings (shape, boundaries, base index,
     interpolators, `kwk::callable` options, finders) as ordering-independent fields.
 
-    A view over a *collection* is a managed view : the collection is not a source but a **base**,
-    passed as `kwk::base = ...`, and the view derives its whole traversal (kind, storage order,
-    shape, addressing) from the base's own components instead of re-stating them.
+    A view over a *collection* is built with the collection as a **source**, passed as
+    `kwk::source = my_collection`, and the view derives its whole traversal (kind, storage order,
+    shape, addressing) from the collection's own components instead of re-stating them. An
+    optional `kwk::offset = n` anchors the view at flat element `n` of the collection (a sub-view).
 
     ## Example:
     @include doc/container.cpp
@@ -37,7 +38,7 @@ namespace kwk
   struct view_type
   {
     template<kumi::concepts::field Source, kumi::concepts::field... Options>
-      requires(__::managed_bag_ok_v<std::remove_cvref_t<Source>, std::remove_cvref_t<Options>...>)
+      requires(__::valid_options<std::remove_cvref_t<Source>, std::remove_cvref_t<Options>...>)
     KWK_ABI constexpr auto operator()(Source&& s, Options&&... opts) const
     {
       return builder(kwk::options {KWK_FWD(s), KWK_FWD(opts)...});

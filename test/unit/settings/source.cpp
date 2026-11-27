@@ -148,7 +148,7 @@ TTS_CASE("Check if source option behave as expected with const qualified contain
   }
 };
 
-TTS_CASE("Check if a collection is a valid base (the collection, held shallowly)")
+TTS_CASE("Check if a collection is a valid source (the collection, held shallowly)")
 {
   using namespace kwk::literals;
 
@@ -156,31 +156,29 @@ TTS_CASE("Check if a collection is a valid base (the collection, held shallowly)
   auto  coll     = kwk::view(kwk::source = ref, kwk::shape {2_c, 3_c});
 
   {
-    auto opt = kwk::options(kwk::base = coll);
-    // The option holds the collection itself (a shallow, pointer-level copy) so a managed
-    // view / table can re-derive its bag from the base's components. The region it borrows is
-    // the collection's own storage, read through the collection's public interface.
-    TTS_TYPE_IS(typename std::remove_cvref_t<decltype(opt[ kwk::base ])>::element_type,
+    auto opt = kwk::options(kwk::source = coll);
+    // The option holds the collection itself (a shallow, pointer-level copy) so a view / table
+    // can re-derive its bag from the collection's components. The region it borrows is the
+    // collection's own storage, read through the collection's public interface.
+    TTS_TYPE_IS(typename std::remove_cvref_t<decltype(opt[ kwk::source ])>::element_type,
                 decltype(coll));
-    TTS_EQUAL(source_pointer(opt[ kwk::base ].value), coll->storage().data());
-
-    // The two routes are exclusive : a collection is a base, not a source, and a base must be a
-    // collection, not a byte region.
-    TTS_EXPECT_NOT_COMPILES(coll, { kwk::options(kwk::source = coll); });
-    TTS_EXPECT_NOT_COMPILES(ref, { kwk::options(kwk::base = ref); });
+    TTS_EQUAL(source_pointer(opt[ kwk::source ].value), coll->storage().data());
   }
   {
     // A const collection borrows a read-only region : the constness rides the held type.
     auto const ccoll = coll;
-    auto       copt  = kwk::options(kwk::base = ccoll);
-    TTS_TYPE_IS(typename std::remove_cvref_t<decltype(copt[ kwk::base ])>::element_type,
+    auto       copt  = kwk::options(kwk::source = ccoll);
+    TTS_TYPE_IS(typename std::remove_cvref_t<decltype(copt[ kwk::source ])>::element_type,
                 decltype(ccoll));
-    TTS_EQUAL(source_pointer(copt[ kwk::base ].value), ccoll->storage().data());
+    TTS_EQUAL(source_pointer(copt[ kwk::source ].value), ccoll->storage().data());
   }
   {
-    // A function-backed collection owns no addressable storage : it is not a base.
-    auto gen = kwk::generator([](auto n) { return static_cast<int>(n); }, kwk::shape {4_c});
-    TTS_EXPECT_NOT_COMPILES(gen, { kwk::options(kwk::base = gen); });
+    // A function-backed collection is a source too : it owns no addressable storage, so the
+    // built view stays function-backed (a table fills its fresh region from the callable).
+    auto gen  = kwk::generator([](auto n) { return static_cast<int>(n); }, kwk::shape {4_c});
+    auto gopt = kwk::options(kwk::source = gen);
+    TTS_TYPE_IS(typename std::remove_cvref_t<decltype(gopt[ kwk::source ])>::element_type,
+                decltype(gen));
   }
 };
 
@@ -191,9 +189,9 @@ TTS_CASE("Check that a view over a collection borrows the collection's region")
   float ref[ 6 ] = {1.f, 2.f, 3.f, 4.f, 5.f, 6.f};
   auto  coll     = kwk::view(kwk::source = ref, kwk::shape {2_c, 3_c});
 
-  // The kind / order / shape ride from the base collection — no `as<...>` / order to state. The
-  // user bag only overwrites what it is allowed to (here: a re-shape of the same region).
-  auto  v        = kwk::view(kwk::base = coll, kwk::shape {3_c, 2_c});
+  // The kind / order / shape ride from the source collection — no `as<...>` / order to state.
+  // The user bag only overwrites what it is allowed to (here: a re-shape of the same region).
+  auto  v        = kwk::view(kwk::source = coll, kwk::shape {3_c, 2_c});
   TTS_TYPE_IS(std::remove_cvref_t<decltype(v)>::value_type, float);
 
   // It reads the collection's values — the same bytes, re-shaped...
@@ -208,12 +206,12 @@ TTS_CASE("Check that a view over a collection borrows the collection's region")
 
   // A const collection borrows read-only : the view is not writable but still readable.
   auto const ccoll = coll;
-  auto       w     = kwk::view(kwk::base = ccoll, kwk::shape {6_c});
+  auto       w     = kwk::view(kwk::source = ccoll, kwk::shape {6_c});
   TTS_EXPECT_NOT_COMPILES(w, { w[ 0 ] = 1.f; });
   TTS_EQUAL(w[ 0 ], 1.f);
 
-  // The frozen traversal : an incompatible user kind is rejected (the kind is the base's).
-  TTS_EXPECT_NOT_COMPILES(coll, { kwk::view(kwk::base = coll, kwk::as<double>()); });
+  // The frozen traversal : an incompatible user kind is rejected (the kind is the collection's).
+  TTS_EXPECT_NOT_COMPILES(coll, { kwk::view(kwk::source = coll, kwk::as<double>()); });
 };
 
 TTS_CASE("Check that a table over a collection copies the collection's bytes")
@@ -223,13 +221,13 @@ TTS_CASE("Check that a table over a collection copies the collection's bytes")
   float ref[ 6 ] = {1.f, 2.f, 3.f, 4.f, 5.f, 6.f};
   auto  coll     = kwk::view(kwk::source = ref, kwk::shape {2_c, 3_c});
 
-  // The kind / order / shape ride from the base collection (no `as<...>` to state); the table
-  // OWNS its region, byte-copied from the collection's.
-  auto  t        = kwk::table(kwk::base = coll);
+  // The kind / order / shape ride from the source collection (no `as<...>` to state); the table
+  // OWNS its region, filled from the collection's.
+  auto  t        = kwk::table(kwk::source = coll);
   for(std::size_t i = 0; i < 2; ++i)
     for(std::size_t j = 0; j < 3; ++j) TTS_EQUAL((t[ i, j ]), ref[ i * 3 + j ]);
 
-  // Independent of the base : mutating the collection does not move the copy.
+  // Independent of the source : mutating the collection does not move the copy.
   coll[ 0, 0 ] = 99.f;
   TTS_EQUAL((t[ 0, 0 ]), 1.f);
   TTS_EQUAL((coll[ 0, 0 ]), 99.f);

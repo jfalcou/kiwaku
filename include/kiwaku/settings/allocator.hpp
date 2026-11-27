@@ -9,6 +9,8 @@
 #pragma once
 
 #include <kiwaku/concepts/allocator.hpp>
+#include <kiwaku/memory/allocators/allocator.hpp>
+#include <kiwaku/settings/options.hpp>
 
 namespace kwk
 {
@@ -76,4 +78,15 @@ namespace kwk
   **/
   //====================================================================================================================
   inline constexpr __::allocator_id allocator {};
+
+  namespace __
+  {
+    // Whether the bag names a freshly-owned region : an explicit `kwk::allocator`, or the table
+    // factory's deduced one (`kwk::__::deduce_allocator`) — the builder's table-versus-view
+    // fact, read off the two allocator slots.
+    template<typename Bag>
+    inline constexpr bool owns_region_of =
+        decltype(get<kwk::__::deduce_allocator>(std::declval<Bag const&>()))::has_value ||
+        decltype(get<kwk::allocator>(std::declval<Bag const&>()))::has_value;
+  } // namespace __
 }

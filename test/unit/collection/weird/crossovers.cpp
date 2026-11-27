@@ -89,7 +89,7 @@ TTS_CASE(
   TTS_EQUAL((t[ 2, 1, 1, 2 ]), 9);  // (1,0,0,1)
 
   // A borrowed view over the table re-derives the same 1-based pipeline over the nested shape.
-  auto v = kwk::view(kwk::base = t);
+  auto v = kwk::view(kwk::source = t);
   TTS_EQUAL((v[ 1, 1, 1, 1 ]), 0);
   TTS_EQUAL((v[ 2, 2, 2, 2 ]), 15);
   TTS_EQUAL((v[ 2, 1, 2, 1 ]), 10);

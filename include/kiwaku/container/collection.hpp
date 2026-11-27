@@ -14,9 +14,16 @@
 #include <kiwaku/utility/layout.hpp>
 #include <kiwaku/utility/layout/axes.hpp>
 #include <kiwaku/utility/accessor.hpp>
+#include <kiwaku/utility/topology.hpp>
 #include <kiwaku/settings/kind.hpp>
 #include <kiwaku/settings/options.hpp>
+#include <kiwaku/settings/source.hpp>
+#include <kiwaku/settings/layout.hpp>
+#include <kiwaku/settings/callable.hpp>
+#include <kiwaku/settings/accessor.hpp>
+#include <kiwaku/container/traits.hpp>
 #include <kiwaku/concepts/collection.hpp>
+#include <kiwaku/concepts/fully.hpp>
 #include <kiwaku/concepts/value.hpp>
 #include <utility>
 
@@ -109,8 +116,13 @@ namespace kwk
       }
     } properties;
 
-    // The type of the accessor the collection carries, read off the stored bag.
+    // The types the collection reads with, read off the stored bag : the accessor the collection
+    // carries, and the (axes, shape, stride) triple the builder's re-base checks against — the
+    // type-level inputs of the blocked-rebase gate and the canonical-stride backstop.
     using accessor_t = std::remove_cvref_t<decltype(properties.accessor())>;
+    using axes_t     = std::remove_cvref_t<decltype(properties.axes())>;
+    using shape_t    = std::remove_cvref_t<decltype(properties.shape())>;
+    using stride_t   = std::remove_cvref_t<decltype(properties.stride())>;
 
     // Nothrow of the function-backed value terminal : the read path copies the packed generator
     // callable out of the option and invokes it, so a throwing callable — or one that is not
@@ -145,12 +157,32 @@ namespace kwk
       else return true;
     }
 
-    // The read/write/slice/resolve path is nothrow unless the carried sink is parametric (a
+    // Nothrow of the re-base routes (the slicer / partial-index `operator[]`) : both rebuild the
+    // sub-view through the builder with the collection as a collection source, and the re-base is
+    // nothrow when neither of its type-settleable throw sources can fire :
+    //  - the blocked-rebase gate, which throws KWK_ERROR when the collection's own reading is
+    //    blocked (AoSoA / tiled) over its own shape and not NESTED-blocked (a nested-blocked
+    //    reading paces its leaves through a block-length hierarchy the single-`W` gate cannot
+    //    express, so its re-base is left to its own composition);
+    //  - the canonical-stride backstop, which only exists for a dynamic (shape, stride) — a
+    //    fully static geometry compiles it out.
+    // The re-base's remaining checks (the offset bound, the region fit) are value-dependent and
+    // fire only on out-of-range input — a slicer does not clamp one — so the guarantee on the
+    // re-base routes covers in-range slicing.
+    static constexpr bool rebase_nothrow() noexcept
+    {
+      return (!axes_t::template blocked<shape_t>() || axes_t::template nested_blocked<shape_t>()) &&
+             (concepts::fully_static<shape_t> && concepts::fully_static<stride_t>);
+    }
+
+    // The read/write/resolve path is nothrow unless the carried sink is parametric (a
     // shape-reading sink reports a shape its curve does not cover with KWK_ERROR) or a carried
     // terminal throws (the generator on a function-backed space, the finder on an associative
-    // one) : the built-in stages throw through nothing else.
+    // one). The slice / partial-index routes additionally re-run the builder as a re-base, and
+    // are nothrow only while `rebase_nothrow()` settles its throw sources (see above) : the
+    // built-in stages throw through nothing else on in-range input.
     static constexpr bool path_nothrow =
-        !accessor_t::parametric_sink && generator_nothrow() && finder_nothrow();
+        !accessor_t::parametric_sink && generator_nothrow() && finder_nothrow() && rebase_nothrow();
 
   public:
     using impl_type                     = properties_t;
@@ -304,7 +336,17 @@ namespace kwk
       // stride overflows. The seed is a `position_type`, so the sum accumulates as a flat element
       // offset.
       auto offset_elements          = kwk::__::positioned_dot(position, self->stride());
-      return self.make_view(subl.shape(), subl.stride(), offset_elements);
+      // The sub-view is rebuilt from an option bag : the parent rides the bag as a COLLECTION
+      // SOURCE (`kwk::source = self`) — the builder re-derives the parent's components (kind,
+      // the recovered storage order, the whole accessor pipeline) and re-points the value source
+      // at the sliced region — a product re-bases its per-leaf origins in the carried bundle, a
+      // uniform space re-points its data, a function-backed space re-bases its callable (the
+      // `offset_callable`). The shape / stride are explicit, the `offset` anchors the flat
+      // element domain. A parametric traversal cannot be re-based (the builder rejects it).
+      return kwk::builder(kwk::options {kwk::source    = KWK_FWD(self),
+                                        kwk::of_shape  = subl.shape(),
+                                        kwk::of_stride = subl.stride(),
+                                        kwk::offset    = offset_elements});
     }
 
   private:
@@ -360,21 +402,6 @@ namespace kwk
       else return self->topology()(self->storage().data(), idx, self->axes(), self->shape());
     }
 
-    // Sub-view construction : the single factory rebuilt from an option bag (defined in
-    // `builder.hpp` — the collection cannot name the builder : `builder.hpp` includes this
-    // header). The parent's kind / order / accessor ride the bag verbatim, the shape / stride are
-    // explicit, and the storage is a re-pointed borrow of the parent's region : for a uniform
-    // space the origin shift is a single storage re-point; for a product (SoA) space each field
-    // lives in its own fiber with a different scalar size, so the shift is applied per-field in
-    // the carried bundle. A function-backed space carries no pointer — its bag has no source, the
-    // slice shift rides the packed callable as an `offset_callable` offset, and the callable
-    // terminal is the value sink.
-    template<typename Self, typename NewShape, typename NewStride>
-    [[nodiscard]] constexpr auto make_view(this Self&                 self,
-                                           NewShape const&            shp,
-                                           NewStride const&           strd,
-                                           kwk::config::position_type offset_elements);
-
     // Partial indexing : fewer indices than flat `ndim` select an inner block — the structure
     // after consuming `K` leaves from the front of the shape/stride, offset by the dot product of
     // the indices with the leading flattened strides.
@@ -399,7 +426,12 @@ namespace kwk
 
       auto const inner_shp  = kwk::__::inner_shape<K>(self->shape());
       auto const inner_strd = kwk::__::inner_stride<K>(self->stride());
-      return self.make_view(inner_shp, inner_strd, offset_elements);
+      // The sub-view is rebuilt from an option bag, as in `operator[]` : the parent rides the
+      // bag as a collection source, the consumed block anchors the `offset`.
+      return kwk::builder(kwk::options {kwk::source    = KWK_FWD(self),
+                                        kwk::of_shape  = inner_shp,
+                                        kwk::of_stride = inner_strd,
+                                        kwk::offset    = offset_elements});
     }
   };
 
@@ -429,8 +461,7 @@ namespace kwk
 
     The view is built by the single factory (`kwk::builder`) : the parent's order / accessor and
     the field-view fiber (the bare fiber at origin 0, carrying the field's leaf index) ride the
-    option bag verbatim (defined in `builder.hpp` — the collection cannot name the builder :
-    `builder.hpp` includes this header).
+    option bag verbatim (defined below).
 
     @tparam I the field index within the record kind.
     @tparam C the (forwarded) collection type.
@@ -441,9 +472,39 @@ namespace kwk
     @include doc/soa.cpp
   **/
   //==================================================================================================================
+  // Field views (declared in `collection.hpp`) : ONE factory — field `I` of a product (record)
+  // kind is rebuilt by `kwk::builder` over the shared region, re-pointed to the field's fiber
+  // origin, with the field's own (leaf-only) kind. The field view KEEPS the PARENT's axes whole
+  // — `axes()`, read off the parent's axes (a leaf-only kind cannot re-derive the parent's
+  // multi-leaf geometry) : the one kept readout of the field view's pack. Its topology is the
+  // bare fiber at origin 0 CARRYING THE FIELD'S LEAF INDEX — built HERE, the one site that names
+  // the index (a one-fiber space is a fiber, never a bundle), never re-derived by the dispatch
+  // (which would lose it) : the fiber's read routes through the axes' per-leaf readout at that
+  // leaf, the nested one when the parent's record is itself nested.
+  // ONE forwarding template : the body only reads through `collec` and builds a new space, so
+  // the value category plays no role — const-ness flows through the read members (a const
+  // collection yields a read-only field view, as before). The `collection` constraint keeps this
+  // factory out of the overload set of the other `kwk::get` (the shape / stride / bundle
+  // element accessors), which a bare forwarding reference would otherwise shadow.
   template<std::size_t I, typename C>
     requires concepts::collection<std::remove_cvref_t<C>>
-  [[nodiscard]] constexpr auto get(C&& collec);
+  [[nodiscard]] constexpr auto get(C&& collec)
+  {
+    using record_t  = value_type<std::remove_cvref_t<C>>;
+    using field_t   = kumi::element_t<I, kwk::__::leaves_t<record_t>>;
+    auto       off  = static_cast<std::size_t>(kwk::get<I>(collec->topology()).offset());
+    auto const opts = kwk::options {kwk::source    = collec->storage().data() + off,
+                                    kwk::of_shape  = collec->shape(),
+                                    kwk::of_stride = collec->stride(),
+                                    kwk::kind      = kwk::as<field_t>(),
+                                    __::axes       = collec->axes(),
+                                    __::topology   = kwk::fiber_t<field_t, 0, I> {},
+                                    __::pipeline   = collec->accessor()};
+    // A function-backed pack has no `storage()` to re-point, so `get<I>` cannot form a field view
+    // over one : the name lookup above fails first (the known limitation of the projection
+    // wrapper, which would be the future fix).
+    return kwk::builder(opts);
+  }
 }
 
 //======================================================================================================================

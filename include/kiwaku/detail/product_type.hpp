@@ -230,7 +230,7 @@ namespace kwk::__
   // `kumi::tuple<leaf0, leaf1, ...>` of scalar leaf *values* read out of a (possibly nested)
   // product value `v`. This mirrors `build_nested`'s recursion but works on concrete values, and
   // — unlike `kumi::flatten_all` — never composes record names, so it is safe for a record that
-  // contains a tuple. Used by the AoS → SoA transpose (the `copy_fibers` array-of-records branch).
+  // contains a tuple. Used by the AoS → SoA transpose (the array-of-records table fill).
   //
   // `leaf_refs_of(v)` is the same walk but keeps the references (a proxy stays a view — writing
   // through a flattened leaf aliases the underlying storage); used by `copy`.

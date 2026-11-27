@@ -15,8 +15,8 @@ int main()
 {
   // A source feeds data into a collection. KIWAKU recognizes several kinds of source, all set
   // through the `kwk::source = ...` option; the builder derives the element type and shape from
-  // whatever source you hand it. A collection is not a source : a view over one is a managed view,
-  // set with `kwk::base = ...` (see (5)).
+  // whatever source you hand it. A collection is a source too : a view over one borrows its
+  // region and derives its whole traversal from the collection's own components (see (5)).
 
   // (1) A raw pointer : the classic borrowed C-array / malloc region.
   float raw[ 4 ] = {1.f, 2.f, 3.f, 4.f};
@@ -43,10 +43,10 @@ int main()
       kwk::table(kwk::source = kumi::tuple {xs.data(), ys.data()}, kwk::shape {3_c}, kwk::as<K>());
   std::cout << "tuple source  : kind " << s->kind() << "  x[1] " << kwk::get<0>(s)[ 1 ] << "\n";
 
-  // (5) A collection : a MANAGED view, set with `kwk::base = ...` (not `kwk::source`). The view
-  // derives its whole traversal — kind, storage order, shape, addressing — from the base's own
-  // components and borrows the base's region, so the two share the same bytes.
-  auto m = kwk::view(kwk::base = r);
+  // (5) A collection : set with `kwk::source = ...` like any other source. The view derives its
+  // whole traversal — kind, storage order, shape, addressing — from the collection's own
+  // components and borrows the collection's region, so the two share the same bytes.
+  auto m = kwk::view(kwk::source = r);
   m[ 1 ] = 21.f;
-  std::cout << "base option   : r[1] " << r[ 1 ] << "  m[1] " << m[ 1 ] << "\n";
+  std::cout << "source option : r[1] " << r[ 1 ] << "  m[1] " << m[ 1 ] << "\n";
 }

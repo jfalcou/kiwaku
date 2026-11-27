@@ -28,4 +28,13 @@ namespace kwk
     // The function object that assembles a `kwk::collection` from a bag of user options.
     struct builder_t;
   }
+
+  /*
+    The single construction authority instance. It is defined in `container/builder.hpp`; it is
+    declared here — and only here — so the collection's sub-view and field-view factories
+    (defined in `collection.hpp`) can call `kwk::builder` to rebuild a space from an option bag
+    without including `container/builder.hpp`, which would form an include cycle through
+    `collection.hpp`.
+  */
+  extern __::builder_t const builder;
 }

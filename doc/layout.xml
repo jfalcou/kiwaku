@@ -51,6 +51,7 @@
         <tab type="user" url="@ref settings-allocator"  title="Allocator"/>
         <tab type="user" url="@ref settings-base-index" title="Base index"/>
         <tab type="user" url="@ref settings-source"     title="Source"/>
+        <tab type="user" url="@ref settings-offset"     title="Offset"/>
       </tab>
       <tab type="usergroup" visible="yes" title="Layout" url="@ref layout-utility">
         <tab type="user" url="@ref layout-utility"  title="Layout"/>

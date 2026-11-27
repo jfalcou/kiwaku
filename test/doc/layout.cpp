@@ -38,4 +38,11 @@ int main()
   std::cout << "merged  " << summed.shape() << "\n";
 
   std::cout << "flatten " << tiled.coalesce().shape() << " : " << tiled.coalesce().stride() << "\n";
+
+  // A sub-view offset : `kwk::offset = n` anchors a view over a collection source at flat
+  // element n of the source (the built view borrows the source's region from that element on).
+  float data[ 6 ] = {0.f, 1.f, 2.f, 3.f, 4.f, 5.f};
+  auto  coll      = kwk::view(kwk::source = data, kwk::shape {2_c, 3_c});
+  auto  sub       = kwk::view(kwk::source = coll, kwk::shape {3_c}, kwk::offset = 2);
+  std::cout << "offset  : sub[0] " << sub[ 0 ] << " = data[2] " << data[ 2 ] << "\n";
 }
