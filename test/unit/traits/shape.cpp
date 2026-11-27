@@ -157,4 +157,18 @@ TTS_CASE("traits : block_count / block_extent read the shape's block-length hier
   TTS_CONSTEXPR_EQUAL((kwk::__::block_count<twice_t>()), std::size_t {2});
   TTS_CONSTEXPR_EQUAL((kwk::__::block_extent<0, twice_t>()), std::size_t {2});
   TTS_CONSTEXPR_EQUAL((kwk::__::block_extent<1, twice_t>()), std::size_t {4});
+
+  // Tiled : the product extent is NOT the last (the tile group leads). The product
+  // classification (`is_nested_product_type_v`) sees an inner group, but the block machinery
+  // reads the inner group from the LAST extent — a scalar here — so the shape is a flat reading :
+  // zero block levels, one inner element. This is the reading the builder's rebase (the
+  // `rebase_nothrow` spec) instantiates for every collection.
+  auto tiled = kwk::shape {
+      kwk::shape {2_c, 2_c},
+       3_c
+  };
+  using tiled_t = std::remove_cvref_t<decltype(tiled)>;
+  TTS_CONSTEXPR_EQUAL(kwk::is_nested_product_type_v<tiled_t>, true);
+  TTS_CONSTEXPR_EQUAL((kwk::__::block_count<tiled_t>()), std::size_t {0});
+  TTS_CONSTEXPR_EQUAL((kwk::__::inner_elems<tiled_t>()), std::size_t {1});
 };

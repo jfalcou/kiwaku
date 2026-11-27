@@ -38,14 +38,37 @@ namespace kwk
       }
     }();
 
+    // Whether a shape's inner group is present : whether its LAST top-level extent is itself a
+    // product. The block machinery reads the inner group from the last extent (`inner_elems`,
+    // `block_count`, `block_extent`), so a shape whose product extent is NOT the last — a tiled
+    // shape, `shape{shape{2, 2}, 3}` — is a flat reading here, even though
+    // `is_nested_product_type_v` classifies it as a nested product (any element an inner group).
+    // The constrained partial specialization keeps the trait total : a non-shape argument (`void`,
+    // a scalar, a bare product) falls back to the `false` primary instead of instantiating the
+    // storage read.
+    template<typename Shape> inline constexpr bool has_inner_group_v = false;
+
+    template<kwk::concepts::shape Shape>
+    inline constexpr bool has_inner_group_v<Shape> = []()
+    {
+      using st                = typename Shape::storage_type;
+      constexpr std::size_t S = kumi::size_v<st>;
+      if constexpr(S == 0) return false;
+      else
+      {
+        using last = kumi::element_t<S - 1, st>;
+        return kumi::concepts::product_type<last>;
+      }
+    }();
+
     // Number of elements inside the inner group (the innermost axis group, at any nesting depth)
     // of a (possibly nested) shape : the product of the flat inner-axis extents, read directly
     // from the shape's last top-level group (the inner group) — no whole-shape flatten, no
-    // storage-order assumption. 1 for a flat shape. Guarded by the (total) product trait so a
-    // `void` or non-shape argument never instantiates the extents read.
+    // storage-order assumption. 1 for a flat shape. Guarded by `has_inner_group_v` so a `void` or
+    // non-shape argument never instantiates the extents read.
     template<typename Shape> consteval std::size_t inner_elems()
     {
-      if constexpr(is_nested_product_type_v<Shape>)
+      if constexpr(has_inner_group_v<Shape>)
       {
         constexpr std::size_t S = kumi::size_v<Shape>;
         using inner             = kumi::element_t<S - 1, Shape>;
@@ -85,7 +108,7 @@ namespace kwk
     // innermost onto innermost, over these extents (`block_extent`).
     template<concepts::shape Shape> consteval std::size_t block_count() noexcept
     {
-      if constexpr(is_nested_product_type_v<Shape>)
+      if constexpr(has_inner_group_v<Shape>)
       {
         constexpr std::size_t S = kumi::size_v<Shape>;
         using Inner             = kumi::element_t<S - 1, Shape>;
