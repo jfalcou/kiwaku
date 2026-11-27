@@ -21,26 +21,18 @@ namespace kwk
 {
   namespace __
   {
-    // The normalized STORAGE form of one dimension, selected by specialization on the value :
-    // a (possibly nested) product type is kept verbatim, a wildcard extent becomes the runtime
-    // `size_type`, and any other (compile-time) value is absorbed into a `constant` (EBOs to zero
-    // bytes).
-    template<auto N> struct normalize_dimension
-    {
-      using type = constant<N>;
-    };
+    // The normalized STORAGE form of one dimension, selected by partial specialization on the
+    // value : a (possibly nested) product type is kept verbatim, a wildcard extent becomes the
+    // runtime `size_type`, and any other (compile-time) value is absorbed into a `constant`
+    // (EBOs to zero bytes). The specializations are declared but never defined : only the TYPE
+    // of the matching one is read (via `decltype`), so no dimension type is ever instantiated.
+    template<auto N> extern constant<N>                              normalize_dimension;
 
-    template<kumi::concepts::product_type auto N> struct normalize_dimension<N>
-    {
-      using type = decltype(N);
-    };
+    template<kumi::concepts::product_type auto N> extern decltype(N) normalize_dimension<N>;
 
     template<auto N>
       requires(kwk::is_wildcard_v<decltype(N)>)
-    struct normalize_dimension<N>
-    {
-      using type = kwk::config::size_type;
-    };
+    extern kwk::config::size_type normalize_dimension<N>;
   }
 
   //====================================================================================================================
@@ -50,10 +42,11 @@ namespace kwk
 
     `kwk::as_normalized_dimension_t<N>` is the type a shape/stride stores for one extent : the
     runtime `size_type` for a wildcard extent, the product type itself for a nested extent, and
-    a compile-time `constant` for anything else.
+    a compile-time `constant` for anything else. It reads the declared type of the matching
+    `__::normalize_dimension` specialization without instantiating it.
   **/
   //====================================================================================================================
-  template<auto N> using as_normalized_dimension_t = __::normalize_dimension<N>::type;
+  template<auto N> using as_normalized_dimension_t = decltype(__::normalize_dimension<N>);
 
   namespace __
   {
