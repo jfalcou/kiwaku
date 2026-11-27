@@ -101,7 +101,6 @@ TTS_CASE("pipeline : a base shift as the leading adapter moves the logical origi
   // The shift is the front adapter of the chain, before any boundary.
   TTS_TYPE_IS(std::remove_cvref_t<decltype(v)>,
               (kwk::pipeline<kwk::__::shifted_base_t<1>, kwk::__::affine_t>));
-  TTS_EXPECT(kwk::is_adapter_v<kwk::__::shifted_base_t<1>>);
 };
 
 TTS_CASE("pipeline : a restriction boundary remaps out-of-range positions before the sink")

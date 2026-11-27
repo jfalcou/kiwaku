@@ -106,7 +106,7 @@ namespace kwk
     @include doc/boundary.cpp
   **/
   //====================================================================================================================
-  inline constexpr __::affine_t                                  affine                  = {};
+  inline constexpr __::affine_t                                  affine       = {};
 
   //====================================================================================================================
   /**
@@ -120,10 +120,9 @@ namespace kwk
     @tparam N the base subtracted from every coordinate leaf.
   **/
   //====================================================================================================================
-  template<std::size_t N> inline constexpr __::shifted_base_t<N> shifted_base            = {};
+  template<std::size_t N> inline constexpr __::shifted_base_t<N> shifted_base = {};
 
-  // Role opt-ins : the affine sink and the shifted_base adapter claim their stage role so a
-  // pipeline can validate (and compose) them.
-  template<> inline constexpr bool              is_traversal_v<kwk::__::affine_t>        = true;
-  template<std::size_t N> inline constexpr bool is_adapter_v<kwk::__::shifted_base_t<N>> = true;
+  // Role opt-in : the affine sink claims its stage role so a pipeline can validate (and compose)
+  // it.
+  template<> inline constexpr bool is_traversal_v<kwk::__::affine_t>          = true;
 } // namespace kwk

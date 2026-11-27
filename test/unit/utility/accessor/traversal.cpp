@@ -527,7 +527,7 @@ TTS_CASE("traversal : a parametric product table cannot be populated")
 };
 
 TTS_CASE("traversal : a uniform parametric table keeps the storage-order source semantics")
-{ // The uniform fill is a position-preserving flat copy : the source is read in storage (curve)
+{ // The uniform fill is a flat copy : the source is read in storage (curve)
   // order — t[i, j] = src[morton(i, j)] — the established kwk::table contract, kept by the
   // product-only population refusal.
   auto t = kwk::table(

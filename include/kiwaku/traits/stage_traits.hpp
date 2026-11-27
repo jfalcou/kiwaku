@@ -47,20 +47,6 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup accessor
-    @brief Role trait : checks if a type is a coordinate adapter stage
-
-    An adapter (`kwk::shifted_base`, later stretch/flip/...) maps a coordinate onto a transformed
-    coordinate before the restriction / continuous / traversal sees it. False by default; each
-    adapter opts in by specializing it on its stage type.
-
-    @tparam T Type to analyze.
-  **/
-  //====================================================================================================================
-  template<typename T> inline constexpr bool is_adapter_v     = false;
-
-  //====================================================================================================================
-  /**
-    @ingroup accessor
     @brief Role trait : checks if a type is a continuous (real-coordinate) stage
 
     A continuous stage (`kwk::floor` / `kwk::ceil` / `kwk::round` / `kwk::nearest`, or a

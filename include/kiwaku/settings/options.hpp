@@ -8,6 +8,7 @@
 //======================================================================================================================
 #pragma once
 
+#include <kiwaku/detail/dependencies.hpp>
 #include <kiwaku/detail/type_traits.hpp>
 
 namespace kwk
@@ -178,6 +179,17 @@ namespace kwk
 
   namespace __
   {
+    // The (flags, values) a bag holds, read off its `kwk::options<Flags, Values>` type :
+    // `strip_fields` rebuilds the bag with the same flags and the shrunken record.
+    template<typename O> struct options_parts_of
+    {
+    };
+    template<int F, kumi::concepts::product_type V> struct options_parts_of<kwk::options<F, V>>
+    {
+      using values               = V;
+      static constexpr int flags = F;
+    };
+
     // The loser's values the winner does not carry, in the loser's order. Walks the loser record
     // head-first, keeping the values whose identifier the winner does not hold. The record's
     // element types are the option values themselves (each names its identifier through
@@ -201,6 +213,25 @@ namespace kwk
         else return keep_lost<Winner> {}(kumi::pop_front(rest), kept);
       }
     };
+
+    // The bag with the fields whose identifier is among `Ids` removed, in one walk. The removal
+    // set is a `kumi::tuple` of the identifier types themselves : `keep_lost`'s winner, so
+    // `kumi::result::contains_t` matches an element exactly when its identifier names one of
+    // `Ids` (a bare identifier type is its own tag in the family lookup). Rebuilt with the
+    // original Flags (a flag is a bit, never a value) ; the stripped fields are value fields, so
+    // the record shrinks and the Flags are untouched.
+    template<typename... Ids, typename Bag>
+    [[nodiscard]] constexpr auto strip_fields(Bag const& bag)
+    {
+      using parts_t       = options_parts_of<std::remove_cvref_t<Bag>>;
+      using values_t      = typename parts_t::values;
+      constexpr int flags = parts_t::flags;
+      auto const    kept  = __::keep_lost<kumi::tuple<Ids...>> {}(static_cast<values_t const&>(bag),
+                                                                  kumi::record<> {});
+      using kept_t        = std::remove_cvref_t<decltype(kept)>;
+      return kumi::apply_field([](auto const&... f) { return kwk::options<flags, kept_t> {f...}; },
+                               kept);
+    }
   }
 
   //================================================================================================================

@@ -27,8 +27,10 @@ namespace kwk
     `kwk::callable` yields a function-backed space that owns no memory, for which the
     `kwk::generator` factory is the canonical spelling.
 
-    A table over a *collection* — a managed table, built with `kwk::base = ...` — byte-copies
-    the base's region into its own freshly-owned one.
+    A table over a *collection* is built with the collection as a **source**, passed as
+    `kwk::source = my_collection`, and fills its own freshly-owned region from the collection
+    (a product table reads the source's own topology per leaf; a uniform table byte-copies the
+    re-pointed region). An optional `kwk::offset = n` anchors the table at flat element `n`.
 
     ## Example:
     @include doc/container.cpp
@@ -37,7 +39,7 @@ namespace kwk
   struct table_type
   {
     template<kumi::concepts::field... Options>
-      requires(__::managed_bag_ok_v<std::remove_cvref_t<Options>...>)
+      requires(__::valid_options<std::remove_cvref_t<Options>...>)
     KWK_ABI constexpr auto operator()(Options&&... opts) const
     {
       // Appending `deduce_allocator` makes the builder allocate a fresh owning region (an inline

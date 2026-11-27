@@ -8,6 +8,10 @@
 //======================================================================================================================
 #pragma once
 
+#include <kumi/kumi.hpp>
+#include <cstddef>
+#include <ostream>
+
 namespace kwk::__
 {
   struct default_allocator

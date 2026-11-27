@@ -28,6 +28,7 @@
   - @ref settings-allocator
   - @ref settings-base-index
   - @ref settings-source
+  - @ref settings-offset
 
   ### Layout
 

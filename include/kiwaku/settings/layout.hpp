@@ -8,6 +8,7 @@
 //======================================================================================================================
 #pragma once
 
+#include <kiwaku/configuration.hpp>
 #include <kiwaku/utility/layout/storage_order.hpp>
 
 namespace kwk
@@ -68,6 +69,45 @@ namespace kwk
 
       friend constexpr auto to_str(layout_id) { return kumi::str {"Layout"}; }
     };
+
+    // The value carried by `offset = n` (also via the sub-view factories). It is read as a
+    // `position_type` through its conversion operator below, and masquerades as a proper `kwk`
+    // option via `element_type` — the `maybe` monad `get<offset>(opts)` lifts the field's payload
+    // into, and a bare `position_type` cannot sit in an option bag (the `base_index` precedent).
+    struct offset_option
+    {
+      using element_type                 = kwk::config::position_type;
+
+      constexpr offset_option() noexcept = default;
+      constexpr offset_option(kwk::config::position_type v) noexcept
+          : value(v)
+      {
+      }
+
+      constexpr      operator kwk::config::position_type() const noexcept { return value; }
+
+      constexpr bool operator==(offset_option const&) const noexcept = default;
+
+      kwk::config::position_type value;
+    };
+
+    // The sub-view offset : the flat element position the view / table starts at, in the
+    // source's element units. A collection source only : a byte region (a raw pointer) names no
+    // extent, so an offset over it is not expressible. The builder re-points the source at the
+    // offset before deriving the sub-view / table (a product re-bases its per-leaf origins, a
+    // uniform space re-points its data, a function-backed source re-bases its callable). The
+    // value rides as a `kumi::field<offset_id, offset_option>`, the `offset_option` above being
+    // the payload the `maybe` monad lifts.
+    struct offset_id : kumi::identifier<offset_id>
+    {
+      template<std::integral U> constexpr auto operator=(U v) const noexcept
+      {
+        return kumi::field<offset_id, offset_option> {
+            offset_option {static_cast<kwk::config::position_type>(v)}};
+      }
+
+      friend constexpr auto to_str(offset_id) { return kumi::str {"Offset"}; }
+    };
   }
 
   //====================================================================================================================
@@ -113,4 +153,27 @@ namespace kwk
   **/
   //====================================================================================================================
   inline constexpr __::storage_order_id storage_order {};
+
+  //====================================================================================================================
+  /**
+    @defgroup settings-offset  Container Offset
+    @ingroup settings
+    @brief The sub-view offset of a collection source
+  **/
+  //====================================================================================================================
+  /**
+    @ingroup settings
+    @brief Sub-view offset setting for kwk::table and kwk::view
+
+    `kwk::offset = n` anchors a view / table built from a *collection* source at flat element
+    `n` of the source (the source's own element units, before the sub-view / table is defined
+    from it) : the built space starts where element `n` starts, over the (possibly re-stated)
+    shape and stride. A collection is the only source an offset applies to — a byte region names
+    no element extent. Omitted (or `0`), the space spans the source's whole region.
+
+    ## Example:
+    @include doc/layout.cpp
+  **/
+  //====================================================================================================================
+  inline constexpr __::offset_id        offset {};
 }
