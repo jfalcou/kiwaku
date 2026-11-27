@@ -11,6 +11,7 @@
 #include <kiwaku/configuration.hpp>
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/detail/product_type.hpp>
+#include <kiwaku/traits/dimension.hpp>
 #include <kiwaku/traits/shape.hpp>
 #include <kiwaku/utility/numeric/fixed.hpp>
 #include <kiwaku/utility/layout/axes.hpp>
@@ -64,9 +65,9 @@ namespace kwk
     //
     // A NESTED shape over a space nests its extents — `shape{4_c, 4_c, shape{2_c, 2_c}}` is a 4x4
     // outer structure of 2x2 inner groups. The shape-side traits that classify this
-    // (`is_nested_shape_v`, `is_static_nested_v`) and the leaf-count trait (`nested_size_v`) are
-    // public traits in `kiwaku/traits/shape.hpp`; the shape-driven READ geometry lives here,
-    // in the bundle.
+    // (`is_nested_product_type_v`, `is_static_nested_v`) and the leaf-count trait (`nested_size_v`)
+    // are public traits in `kiwaku/traits/product_type.hpp` ; the shape-driven READ geometry lives
+    // here, in the bundle.
     //
     // The innermost nested group is ONE flat block of elements whose internal layout is the
     // space's own flat layout under the storage order, and the blocks lay back-to-back in the
@@ -84,7 +85,7 @@ namespace kwk
     // constant (a record-run record prefix, a blocked intra-block prefix), a runtime
     // `std::size_t` otherwise (a flat-SoA origin depends on the runtime element count). Like
     // `shape`'s `3_c` vs `5`, the static/dynamic form is a property of the VALUE, not a special
-    // case of the construction : the fiber's offset NTTP absorbs it (via `make_dimension` over
+    // case of the construction : the fiber's offset NTTP absorbs it (via `as_dimension_v` over
     // this form, the shape's own extent rule) and the fiber's own ctor normalizes it. ONE
     // aligned-scan rule (`aligned_prefix`) with the per-leaf element count `W` the axes'
     // `block_extent` selects over the shape — the leaf's origin is always the aligned prefix of a
@@ -201,7 +202,7 @@ namespace kwk
     // The BUNDLE TYPE of a region of a PRODUCT `E` over `Shape` under the storage order `Order` :
     // the single TYPE computation behind `make_bundle` (its value-level twin, which builds the
     // leaf origins of this very type) — one explicit fiber per flattened leaf (its own origin
-    // dimension, `make_dimension` over the origin's value form : the absorbed static value, or
+    // dimension, `as_dimension_v` over the origin's value form : the absorbed static value, or
     // the wildcard for a stored one). The index-dependent byte step is NOT a bundle type
     // parameter : it is the space's AXES (`__::axes_of<E, Shape, Order>`), which the read
     // receives together with the shape — the bundle holds only its fibers.
@@ -217,8 +218,8 @@ namespace kwk
       using ax_t = __::axes_of<E, Shape, Order>;
       using type = bundle_t<E,
                             kwk::fiber_t<kumi::element_t<I, leaves_t<E>>,
-                                         __::make_dimension<decltype(leaf_origin<E, I, ax_t, Shape>(
-                                             std::size_t {0}))>()>...>;
+                                         __::as_dimension_v<decltype(leaf_origin<E, I, ax_t, Shape>(
+                                             std::size_t {0}))>>...>;
     };
   }
   //==================================================================================================================

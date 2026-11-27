@@ -11,10 +11,11 @@
 #include <kumi/tuple.hpp>
 
 //==================================================================================================
-// The nested-shape traits (`kiwaku/traits/shape.hpp`) : the leaf count of a (possibly
-// nested) product, the nested/flat classification of a shape, and the static-nested predicate
-// (the valid nested readings). The traits are total : a `void`, a scalar, or a bare (non-shape)
-// product never engages the shape storage read.
+// The nested-product traits (`kiwaku/traits/product_type.hpp`) : the leaf count of a (possibly
+// nested) product and the nested/flat classification of a (possibly nested) product. The
+// shape-specific traits (`kiwaku/traits/shape.hpp`) build on them : the static-nested predicate
+// (the valid nested readings) and the block-length hierarchy. Every trait is total : a `void`,
+// a scalar, or a bare (non-shape) product never engages the shape storage read.
 //==================================================================================================
 TTS_CASE("traits : nested_size_v counts the leaves of a (possibly nested) product")
 {
@@ -26,11 +27,11 @@ TTS_CASE("traits : nested_size_v counts the leaves of a (possibly nested) produc
 };
 
 //==================================================================================================
-// A nested shape is one whose innermost (fastest) top-level extent is itself a product — the
-// inner group — at any nesting depth. A plain multidimensional shape is flat : every axis is an
-// inner axis, so it is not nested.
+// A nested product is one carrying at least one element that is itself a product — an inner
+// group — at any position. A plain multidimensional product whose elements are all scalars is
+// flat.
 //==================================================================================================
-TTS_CASE("traits : is_nested_shape_v classifies nested (inner-grouped) vs flat shapes")
+TTS_CASE("traits : is_nested_product_type_v classifies nested (inner-grouped) vs flat products")
 {
   using namespace kwk::literals;
 
@@ -45,14 +46,16 @@ TTS_CASE("traits : is_nested_shape_v classifies nested (inner-grouped) vs flat s
   using nested_t = std::remove_cvref_t<decltype(nested)>;
   using deep_t   = std::remove_cvref_t<decltype(deep)>;
 
-  TTS_CONSTEXPR_EQUAL(kwk::is_nested_shape_v<flat_t>, false);
-  TTS_CONSTEXPR_EQUAL(kwk::is_nested_shape_v<nested_t>, true);
-  TTS_CONSTEXPR_EQUAL(kwk::is_nested_shape_v<deep_t>, true);
+  TTS_CONSTEXPR_EQUAL(kwk::is_nested_product_type_v<flat_t>, false);
+  TTS_CONSTEXPR_EQUAL(kwk::is_nested_product_type_v<nested_t>, true);
+  TTS_CONSTEXPR_EQUAL(kwk::is_nested_product_type_v<deep_t>, true);
 
-  // Total trait : `void`, scalars and bare (non-shape) products are never nested.
-  TTS_CONSTEXPR_EQUAL(kwk::is_nested_shape_v<void>, false);
-  TTS_CONSTEXPR_EQUAL(kwk::is_nested_shape_v<int>, false);
-  TTS_CONSTEXPR_EQUAL((kwk::is_nested_shape_v<kumi::tuple<int, kumi::tuple<int, int>>>), (false));
+  // Total trait : `void` and scalars are never nested ; a bare product is nested when one of
+  // its elements is itself a product.
+  TTS_CONSTEXPR_EQUAL(kwk::is_nested_product_type_v<void>, false);
+  TTS_CONSTEXPR_EQUAL(kwk::is_nested_product_type_v<int>, false);
+  TTS_CONSTEXPR_EQUAL((kwk::is_nested_product_type_v<kumi::tuple<int, kumi::tuple<int, int>>>),
+                      (true));
 };
 
 //==================================================================================================

@@ -56,6 +56,26 @@ namespace kwk
     concept dynamic_extent =
         kwk::is_wildcard_v<std::remove_cvref_t<T>> || std::integral<std::remove_cvref_t<T>>;
 
+    //====================================================================================================================
+    /**
+      @ingroup concepts
+      @brief Concept specifying a type represents a static (compile-time) extent.
+
+      A type `T` models `kwk::concepts::static_extent` if it is a static constant (a type holding a
+      compile-time value) whose value is integral. The wildcard `kwk::_` is a dynamic extent marker,
+      never a static extent.
+
+      ## Example types:
+      + kwk::constant<1>
+      + std::integral_constant<std::size_t, I>
+
+      @see @ref layout-utility
+    **/
+    //====================================================================================================================
+    template<typename T>
+    concept static_extent =
+        static_constant<T> && std::integral<typename std::remove_cvref_t<T>::value_type> &&
+        !kwk::is_wildcard_v<std::remove_cvref_t<T>>;
   }
 
   //====================================================================================================================
@@ -68,11 +88,9 @@ namespace kwk
     template<typename... Ts>
     using nested_extent = std::bool_constant<(is_nested_extent_v<Ts> && ...)>;
 
-    template<kumi::concepts::product_type T>
+    template<kumi::concepts::non_empty_product_type T>
     inline constexpr bool is_nested_extent_v<T> =
-        kumi::concepts::empty_product_type<T>
-            ? false
-            : kumi::apply_traits_t<kwk::__::nested_extent, T>::value;
+        kumi::apply_traits_t<kwk::__::nested_extent, T>::value;
   }
 
   namespace concepts

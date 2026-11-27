@@ -8,6 +8,7 @@
 //======================================================================================================================
 #pragma once
 
+#include <kiwaku/traits/dimension.hpp>
 #include <kiwaku/utility/layout/detail/compare.hpp>
 #include <kiwaku/utility/layout/storage_order.hpp>
 
@@ -166,7 +167,7 @@ namespace kwk
   template<concepts::deep_extent auto... D> using stride = stride_t<D...>;
 
   template<concepts::deep_extent... S>
-  stride_t(S...) -> stride_t<__::make_dimension<std::unwrap_ref_decay_t<S>>()...>;
+  stride_t(S...) -> stride_t<__::as_dimension_v<std::unwrap_ref_decay_t<S>>...>;
 
   //====================================================================================================================
   /**
@@ -307,7 +308,7 @@ template<auto... D> struct kumi::builder<kwk::stride<D...>>
   using type = kwk::stride<D...>;
 
   template<typename... Us>
-  using to = kwk::stride<kwk::__::make_dimension<std::unwrap_ref_decay_t<Us>>()...>;
+  using to = kwk::stride<kwk::__::as_dimension_v<std::unwrap_ref_decay_t<Us>>...>;
 
   template<typename... Args> [[nodiscard]] KUMI_ABI static constexpr auto make(Args&&... args)
   {

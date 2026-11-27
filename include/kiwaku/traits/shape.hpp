@@ -11,66 +11,10 @@
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/concepts/layout.hpp>
 #include <kiwaku/concepts/fully.hpp>
+#include <kiwaku/traits/product_type.hpp>
 
 namespace kwk
 {
-  //====================================================================================================================
-  /**
-    @ingroup traits
-    @brief Number of leaves of a (possibly nested) product type
-
-    `kwk::nested_size_v<T>` is the number of leaves of the product type `T` once fully flattened
-  : the flat arity of `T`. A flat product has as many leaves as elements; a nested product has one
-  per recursively terminal element.
-
-    ## Example types:
-    + kumi::tuple<int, int, int> (3 leaves)
-    + kumi::tuple<int, kumi::tuple<int, int>> (3 leaves)
-
-    ## Example:
-    @include doc/traits.cpp
-  **/
-  //====================================================================================================================
-  template<kumi::concepts::product_type T>
-  inline constexpr std::size_t nested_size_v = kumi::size_v<kumi::result::flatten_all_t<T>>;
-
-  //====================================================================================================================
-  /**
-    @ingroup traits
-    @brief Whether a shape denotes a nested (inner-grouped) space
-
-    `kwk::is_nested_shape_v<T>` is `true` when `T` is a `kwk::concepts::shape` whose innermost
-  (fastest) top-level extent is itself a product — the inner group : `shape{4_c, 4_c, shape{2_c,
-  2_c}}` is a 4x4 outer structure of 2x2 inner blocks. A shape with no extents, or whose innermost
-  extent is a scalar (a plain multidimensional flat shape), is not nested. `void` and non-shape
-  types are never nested.
-
-    ## Example types:
-    + kwk::shape{2_c, kwk::shape{3_c, 4_c}} (nested)
-    + kwk::shape{2_c, 3_c} (flat)
-
-    ## Example:
-    @include doc/traits.cpp
-  **/
-  //====================================================================================================================
-  template<typename T> inline constexpr bool is_nested_shape_v = false;
-
-  // The constrained partial specialization keeps the trait total : a non-shape argument (`void`,
-  // a scalar, a bare product) falls back to the `false` primary instead of ever instantiating the
-  // storage read — the same primary + specialization pattern as `__::is_nested_extent_v`.
-  template<kwk::concepts::shape Shape>
-  inline constexpr bool is_nested_shape_v<Shape> = []()
-  {
-    using st                = typename Shape::storage_type;
-    constexpr std::size_t S = kumi::size_v<st>;
-    if constexpr(S == 0) return false;
-    else
-    {
-      using innermost = kumi::element_t<S - 1, st>;
-      return kumi::concepts::product_type<innermost>;
-    }
-  }();
-
   namespace __
   {
     // Whether `Shape` denotes a STATICALLY nested shape : a nested shape whose innermost group has
@@ -97,11 +41,11 @@ namespace kwk
     // Number of elements inside the inner group (the innermost axis group, at any nesting depth)
     // of a (possibly nested) shape : the product of the flat inner-axis extents, read directly
     // from the shape's last top-level group (the inner group) — no whole-shape flatten, no
-    // storage-order assumption. 1 for a flat shape. SFINAE-guarded like `is_nested_shape_v` so a
+    // storage-order assumption. 1 for a flat shape. Guarded by the (total) product trait so a
     // `void` or non-shape argument never instantiates the extents read.
     template<typename Shape> consteval std::size_t inner_elems()
     {
-      if constexpr(is_nested_shape_v<Shape>)
+      if constexpr(is_nested_product_type_v<Shape>)
       {
         constexpr std::size_t S = kumi::size_v<Shape>;
         using inner             = kumi::element_t<S - 1, Shape>;
@@ -141,7 +85,7 @@ namespace kwk
     // innermost onto innermost, over these extents (`block_extent`).
     template<concepts::shape Shape> consteval std::size_t block_count() noexcept
     {
-      if constexpr(is_nested_shape_v<Shape>)
+      if constexpr(is_nested_product_type_v<Shape>)
       {
         constexpr std::size_t S = kumi::size_v<Shape>;
         using Inner             = kumi::element_t<S - 1, Shape>;
@@ -172,10 +116,11 @@ namespace kwk
     @ingroup traits
     @brief Whether a shape is a valid (static) nested reading
 
-    `kwk::is_static_nested_v<T>` is `true` when `T` is a nested shape (see `is_nested_shape_v`)
-  whose innermost group has all-static extents — the only case in which the nested byte stepping
-  (and its inner-element query) is well-defined. A nested shape whose inner group carries a dynamic
-  (wildcard) extent, a flat shape, `void` and non-shape types are `false`.
+    `kwk::is_static_nested_v<T>` is `true` when `T` is a nested shape (see
+  `is_nested_product_type_v`) whose innermost group has all-static extents — the only case in
+  which the nested byte stepping (and its inner-element query) is well-defined. A nested shape
+  whose inner group carries a dynamic (wildcard) extent, a flat shape, `void` and non-shape types
+  are `false`.
 
     ## Example types:
     + kwk::shape{2_c, kwk::shape{3_c, 4_c}} (static nested)

@@ -9,6 +9,7 @@
 #pragma once
 
 #include <kiwaku/detail/type_traits.hpp>
+#include <kiwaku/traits/dimension.hpp>
 #include <kiwaku/traits/shape.hpp>
 #include <kiwaku/utility/layout/detail/compare.hpp>
 
@@ -16,23 +17,6 @@ namespace kwk
 {
   namespace __
   {
-    template<auto N>
-    using normalize_dim =
-        __::conditional_t<kumi::concepts::product_type<decltype(N)>,
-                          decltype(N),
-                          __::conditional_t<N == kwk::_, kwk::config::size_type, constant<N>>>;
-
-    template<kwk::concepts::deep_extent auto... Extents>
-    using as_sequence_t =
-        decltype(kwk::__::compressed_tuple(std::declval<normalize_dim<Extents>>()...));
-
-    template<typename T> consteval auto make_dimension()
-    {
-      if constexpr(kumi::concepts::product_type<T>) return T {};
-      else if constexpr(concepts::dynamic_extent<T>) return _;
-      else return T::value;
-    }
-
     // Stores the indexes of the non-trivial (non-1) dimensions, to be used as an index map.
     consteval auto squeeze_dimensions(concepts::extent auto... Dims)
     {
@@ -278,7 +262,7 @@ namespace kwk
   **/
   //====================================================================================================================
   template<concepts::deep_extent... S>
-  shape_t(S&&...) -> shape_t<__::make_dimension<std::unwrap_ref_decay_t<S>>()...>;
+  shape_t(S&&...) -> shape_t<__::as_dimension_v<std::unwrap_ref_decay_t<S>>...>;
 
   //====================================================================================================================
   /**
@@ -457,7 +441,7 @@ template<auto... D> struct kumi::builder<kwk::shape<D...>>
   using type = kwk::shape<D...>;
 
   template<typename... Us>
-  using to = kwk::shape<kwk::__::make_dimension<std::unwrap_ref_decay_t<Us>>()...>;
+  using to = kwk::shape<kwk::__::as_dimension_v<std::unwrap_ref_decay_t<Us>>...>;
 
   template<typename... Args> [[nodiscard]] KUMI_ABI static constexpr auto make(Args&&... args)
   {

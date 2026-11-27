@@ -8,6 +8,8 @@
 //======================================================================================================================
 #pragma once
 
+#include <kiwaku/traits/dimension.hpp>
+#include <kiwaku/traits/product_type.hpp>
 #include <kiwaku/traits/shape.hpp>
 #include <kiwaku/utility/layout/axes.hpp>
 #include <kiwaku/utility/layout/storage_order.hpp>
@@ -109,7 +111,7 @@ namespace kwk
         // hierarchy and the flat-axis count (and so the indexing arity) are both preserved.
         constexpr std::size_t S = kumi::size_v<T>;
         using last              = kumi::element_t<S - 1, T>;
-        return Target<__::make_dimension<last>()>(get<S - 1>(t));
+        return Target<__::as_dimension_v<last>>(get<S - 1>(t));
       }
       else
       {

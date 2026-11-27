@@ -12,6 +12,7 @@
 #include <kiwaku/concepts/extent.hpp>
 #include <kiwaku/concepts/layout.hpp>
 #include <kiwaku/detail/detail.hpp>
+#include <kiwaku/traits/dimension.hpp>
 #include <kiwaku/utility/layout/shape.hpp>
 
 #include <kumi/kumi.hpp>
@@ -92,7 +93,7 @@ namespace kwk
   template<typename Element, concepts::extent auto Offset = kwk::_, std::size_t Leaf = 0>
   struct fiber_t
       : __::self_property<fiber_t<Element, Offset, Leaf>, __::topology_id, Element>
-      , __::compressed_tuple<__::normalize_dim<Offset>>
+      , __::compressed_tuple<as_normalized_dimension_t<Offset>>
   {
     //================================================================================================================
     /**
@@ -102,7 +103,7 @@ namespace kwk
       wildcard one. EBOs to zero bytes when static.
     **/
     //================================================================================================================
-    using storage_type                      = __::compressed_tuple<__::normalize_dim<Offset>>;
+    using storage_type = __::compressed_tuple<as_normalized_dimension_t<Offset>>;
 
     //================================================================================================================
     /**
@@ -281,8 +282,8 @@ namespace kwk
 
   //====================================================================================================================
   // CTAD : the kind leads (a fiber always names its scalar element), the trailing value is the
-  // offset, mapped to its NTTP by the shared `make_dimension` rule (a compile-time value keeps
+  // offset, mapped to its NTTP by the shared `as_dimension_v` rule (a compile-time value keeps
   // its constant, a runtime value — or the wildcard — becomes `kwk::_`).
   template<typename E, concepts::deep_extent S0>
-  fiber_t(E, S0&&) -> fiber_t<E, __::make_dimension<std::unwrap_ref_decay_t<S0>>()>;
+  fiber_t(E, S0&&) -> fiber_t<E, __::as_dimension_v<std::unwrap_ref_decay_t<S0>>>;
 } // namespace kwk

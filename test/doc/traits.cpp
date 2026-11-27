@@ -49,17 +49,18 @@ int            main()
   static_assert(kwk::is_wildcard_v<kwk::wildcard_t>);
   static_assert(!kwk::is_wildcard_v<int>);
 
-  // The nested-shape traits classify a shape by its innermost (fastest) top-level extent : a
-  // product there (the inner group) makes the shape nested; a static inner group makes it a
-  // valid nested reading. The leaf count is the flat arity of any (possibly nested) product.
+  // The nested-product traits classify a shape by whether any top-level extent is itself a
+  // product (an inner group) : a product there makes the shape nested; a static inner group
+  // makes it a valid nested reading. The leaf count is the flat arity of any (possibly nested)
+  // product.
   auto nst = kwk::shape {
       2_c, kwk::shape {3_c, 4_c}
   };
   auto fla = kwk::shape {2_c, 3_c};
   static_assert(kwk::nested_size_v<kumi::tuple<int, kumi::tuple<int, int>>> == 3);
-  static_assert(kwk::is_nested_shape_v<decltype(nst)>);
-  static_assert(!kwk::is_nested_shape_v<decltype(fla)>);
-  static_assert(!kwk::is_nested_shape_v<void>);
+  static_assert(kwk::is_nested_product_type_v<decltype(nst)>);
+  static_assert(!kwk::is_nested_product_type_v<decltype(fla)>);
+  static_assert(!kwk::is_nested_product_type_v<void>);
   static_assert(kwk::is_static_nested_v<decltype(nst)>);
   static_assert(!kwk::is_static_nested_v<decltype(fla)>);
 
@@ -70,7 +71,8 @@ int            main()
   std::cout << "associative is a finder opt    : "
             << kwk::is_finder_v<opt_t<decltype(kwk::associative(keys, 0))>> << "\n";
   std::cout << "kwk::_ is the wildcard extent  : " << kwk::is_wildcard_v<kwk::wildcard_t> << "\n";
-  std::cout << "nested shape is inner-grouped  : " << kwk::is_nested_shape_v<decltype(nst)> << "\n";
+  std::cout << "nested shape is inner-grouped  : "
+            << kwk::is_nested_product_type_v<decltype(nst)> << "\n";
   std::cout << "nested product leaf count      : "
             << kwk::nested_size_v<kumi::tuple<int, kumi::tuple<int, int>>> << "\n";
 }
