@@ -573,5 +573,5 @@ namespace kwk
     @include doc/container.cpp
   **/
   //====================================================================================================================
-  constexpr __::builder_t builder {};
+  inline constexpr __::builder_t builder {};
 }
