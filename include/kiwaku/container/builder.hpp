@@ -8,6 +8,7 @@
 //======================================================================================================================
 #pragma once
 
+#include <kiwaku/memory/algorithms/fill.hpp>
 #include <kiwaku/memory/blob.hpp>
 #include <kiwaku/utility/layout.hpp>
 #include <kiwaku/utility/layout/axes.hpp>
@@ -25,8 +26,6 @@
 #include <kiwaku/settings/layout.hpp>
 #include <kiwaku/settings/accessor.hpp>
 #include <kiwaku/settings/base_index.hpp>
-
-#include <cstring>
 
 namespace kwk
 {
@@ -211,140 +210,6 @@ namespace kwk
           [](auto&&... s)
           { return kwk::pipeline<std::remove_cvref_t<decltype(s)>...>(KWK_FWD(s)...); },
           chain);
-    }
-
-    // The initializer-list source : the one source the fill takes by shape (a borrowed
-    // `kwk::view` over an initializer list is rejected by construction, and the list names no
-    // layout — the inner sub-lists are flat).
-    template<typename E, typename Storage, typename Bundle, typename Axes, concepts::shape Shp>
-    static constexpr void fill_initializer_list(Storage&    storage,
-                                                Bundle&     bundle,
-                                                Axes const& ax,
-                                                Shp const&  shp,
-                                                auto const& src)
-    {
-      if constexpr(kumi::concepts::product_type<E>)
-      {
-        // Each inner sub-list fills its own leaf's fiber through the bundle's per-leaf address,
-        // so every layout (flat SoA, interleaved AoS, nested) fills the same way.
-        [ & ]<std::size_t... I>(std::index_sequence<I...>)
-        {
-          (src.template fill_field<I>(storage.data(), bundle, ax, shp), ...);
-        }(std::make_index_sequence<kumi::size_v<E>> {});
-      }
-      else src.fill_uniform(reinterpret_cast<E*>(storage.data()));
-    }
-
-    // The product memory source : a per-field pointer product (separated allocations) or a
-    // single pointer to records (AoS). Neither is a borrowable kiwaku layout — a record pointer
-    // names the C++ aggregate, and no storage order reproduces it for a nested kind over a nested
-    // shape — so the fill is direct : every leaf is read from the source and written through the
-    // bundle's per-leaf address over the space's axes, the destination layout (flat SoA,
-    // interleaved AoS, blocked) irrelevant to the write. The kind is read off the bundle (the
-    // caller threads no kind argument).
-    template<typename Storage, typename Bundle, typename Axes, concepts::shape Shp, typename Sp>
-    static constexpr void fill_product_memory(Storage&    storage,
-                                              Bundle&     bundle,
-                                              Axes const& ax,
-                                              Shp const&  shp,
-                                              Sp const&   sp,
-                                              std::size_t count)
-    {
-      using E               = typename Bundle::kind_type;
-      std::byte* const base = storage.data();
-      if constexpr(kumi::concepts::product_type<std::remove_cvref_t<Sp>>)
-      {
-        // A fiber-bundle source : one pointer per flattened leaf.
-        auto const lsrc = kumi::flatten_all(sp);
-        for(kwk::config::position_type k = 0; k < count; ++k)
-          [ & ]<std::size_t... I>(std::index_sequence<I...>)
-          {
-            ((bundle.template get<I>(base, k, ax, shp) = kumi::get<I>(lsrc)[ k ]), ...);
-          }(std::make_index_sequence<kwk::__::leaf_count_v<E>> {});
-      }
-      else
-      {
-        // An array-of-structures source : the record is read as its C++ aggregate and transposed
-        // across every flattened leaf.
-        using record_t          = std::remove_pointer_t<std::remove_cvref_t<Sp>>;
-        auto const* src_records = reinterpret_cast<record_t const*>(sp);
-        for(kwk::config::position_type k = 0; k < count; ++k)
-        {
-          auto const leaves = kwk::__::leafs_of<E>(src_records[ k ]);
-          [ & ]<std::size_t... I>(std::index_sequence<I...>)
-          {
-            ((bundle.template get<I>(base, k, ax, shp) = kumi::get<I>(leaves)), ...);
-          }(std::make_index_sequence<kwk::__::leaf_count_v<E>> {});
-        }
-      }
-    }
-
-    // A product table over a collection source : the flat double readout — each leaf is read
-    // from the source's own topology (its per-leaf origin, its axes and shape) at the flat index
-    // anchored at the rebase offset, and written through the destination bundle's per-leaf
-    // address. Layout-agnostic on both sides (the source's tiling and the table's are each
-    // addressed by their own bundle), accessor-independent (the pipeline applies at the read, on
-    // both sides, over an already-correct region), and correct for any (re-)tiling — the one
-    // fill a blocked source needs. The kind is read off the bundle (the caller threads no kind
-    // argument).
-    template<typename Storage, typename Bundle, typename Axes, concepts::shape Shp, typename Src>
-    static constexpr void fill_collection_product(Storage&                   storage,
-                                                  Bundle&                    bundle,
-                                                  Axes const&                ax,
-                                                  Shp const&                 shp,
-                                                  Src const&                 src,
-                                                  kwk::config::position_type offset,
-                                                  kwk::config::position_type count)
-    {
-      using E            = typename Bundle::kind_type;
-      auto const& s_topo = src.collection()->topology();
-      auto const& s_ax   = src.collection()->axes();
-      auto const& s_shp  = src.collection()->shape();
-      auto* const s_base = source_pointer(src);
-      [ & ]<std::size_t... L>(std::index_sequence<L...>)
-      {
-        for(kwk::config::position_type k = 0; k < count; ++k)
-          ((bundle.template get<L>(storage.data(), k, ax, shp) =
-                s_topo.template get<L>(s_base, offset + k, s_ax, s_shp)),
-           ...);
-      }(std::make_index_sequence<kwk::__::leaf_count_v<E>> {});
-    }
-
-    // A table over a function-backed source : the callable is read at each flat index (its own
-    // offset already re-based into the packed callable) and written through the bundle's
-    // per-leaf address — accessor-independent for every pipeline, because the table carries the
-    // source's pipeline and reads through it, so slot `f` holds `gen(f)` and a read at a
-    // position `p` resolves `pipeline(p)` into the very slot the source's view would call. A
-    // uniform kind writes straight through the bare fiber.
-    template<typename E,
-             typename Storage,
-             typename Bundle,
-             typename Axes,
-             concepts::shape Shp,
-             typename Gen>
-    static constexpr void fill_callable(Storage&                   storage,
-                                        Bundle&                    bundle,
-                                        Axes const&                ax,
-                                        Shp const&                 shp,
-                                        Gen const&                 gen,
-                                        kwk::config::position_type count)
-    {
-      if constexpr(kumi::concepts::product_type<E>)
-      {
-        [ & ]<std::size_t... L>(std::index_sequence<L...>)
-        {
-          for(kwk::config::position_type k = 0; k < count; ++k)
-          {
-            auto const vals = kwk::__::leafs_of<E>(gen(k));
-            ((bundle.template get<L>(storage.data(), k, ax, shp) = kumi::get<L>(vals)), ...);
-          }
-        }(std::make_index_sequence<kwk::__::leaf_count_v<E>> {});
-      }
-      else
-      {
-        for(kwk::config::position_type k = 0; k < count; ++k)
-          bundle(storage.data(), k, ax, shp) = gen(k);
-      }
     }
 
     // A table over a collection : a freshly-owned region with the source's `__::pipeline`
@@ -575,68 +440,49 @@ namespace kwk
         };
       }
 
-      // The fresh-region fill : lay the source's bytes out into a freshly-owned region, each
-      // source face on its own terms — an initializer list (no layout, no borrowable region),
-      // a product memory source (a per-field pointer product or a pointer to records — no
-      // borrowable kiwaku layout), a uniform source (a single contiguous fiber — the source's
-      // bytes are the table's bytes, copied raw), a product collection (the flat double
-      // readout through the source's own topology at the rebase offset), or a function-backed
-      // source (the flat fill). Every fill is layout-agnostic on the source side and accessor-
-      // independent : the table carries the source's pipeline and reads through it.
+      // The fresh-region fill : the single `kwk::fill` algorithm over the source's own kind —
+      // an initializer list, a product memory source, a uniform region, a product collection
+      // (the flat double readout at the rebase offset), or a function-backed source's packed
+      // generator (the one case where the bag's `source` slot is absent : a function-backed
+      // collection carries its value in the `callable` slot, and the table's fresh region is
+      // the flat fill of that generator). Every fill is layout-agnostic on the source side and
+      // accessor-independent : the table carries the source's pipeline and reads through it.
       template<typename Bag, typename Storage, typename Lay>
       static constexpr void fill_fresh_region(Bag const& bag, Storage& storage, Lay& lay)
       {
-        using element_e            = typename Lay::element_e;
-        constexpr bool owns_region = owns_region_of<Bag>;
-
-        auto const     src         = get<kwk::source>(bag);
-        auto const     gen_opt     = get<kwk::callable>(bag);
-
-        using src_t                = source_slot_t<decltype(src)>;
-        constexpr bool has_src     = !std::is_same_v<src_t, void>;
-        constexpr bool is_il       = is_initializer_list_source_v<src_t>;
-        constexpr bool is_coll     = is_collection_source_option<src_t>;
-        constexpr bool is_prod_mem = Lay::is_product && has_src && !is_coll && !is_il;
-        constexpr bool is_unif_mem = has_src && !is_il && !is_coll && !Lay::is_product;
-
-        // An initializer-list source fills the fresh region straight from the list.
-        if constexpr(owns_region && is_il)
-          fill_initializer_list<element_e>(storage, lay.bundle, lay.space_axes, lay.shp, src.value);
-
-        // A product memory source fills through the bundle's per-leaf address.
-        if constexpr(owns_region && is_prod_mem)
-          fill_product_memory(
-              storage, lay.bundle, lay.space_axes, lay.shp, source_pointer(src.value), lay.count);
-
-        // A uniform source's region IS its single contiguous fiber : the source's bytes are the
-        // table's bytes — a raw byte copy (a shifted / quantized / associative read resolves
-        // after the fill), const-aware (a const kind's constness lands in the fiber, the blob
-        // is always writable, so the bytes copy either way).
-        if constexpr(owns_region && is_unif_mem)
-          std::memcpy(storage.data(), source_pointer(src.value), lay.byte_size);
-
-        // A product table over a collection source : the flat double readout (each leaf read
-        // from the source's own topology at the rebase offset, written through the
-        // destination bundle's per-leaf address) — layout-agnostic on BOTH sides, correct for
-        // any pipeline, any offset and any (re-)tiling. A position copy through the source's
-        // own view would mis-address a BLOCKED layout : the re-based view re-derives its axes
-        // over the merged shape, and a blocked per-leaf byte address is not linear in the flat
-        // record index.
-        if constexpr(owns_region && is_coll)
-          fill_collection_product(storage,
-                                  lay.bundle,
-                                  lay.space_axes,
-                                  lay.shp,
-                                  src.value,
-                                  rebase_offset_of(bag),
-                                  lay.count);
-
-        // A function-backed source : the flat fill — the callable read at each flat index (its
-        // offset already re-based into the packed callable). The table carries the source's
-        // pipeline and reads through it, so the flat fill is correct for every pipeline.
-        if constexpr(owns_region && collection_table_of<Bag> && decltype(gen_opt)::has_value)
-          fill_callable<element_e>(
-              storage, lay.bundle, lay.space_axes, lay.shp, gen_opt.value.generator(), lay.count);
+        if constexpr(owns_region_of<Bag>)
+        {
+          auto const src     = get<kwk::source>(bag);
+          auto const gen_opt = get<kwk::callable>(bag);
+          using src_t        = source_slot_t<decltype(src)>;
+          if constexpr(!std::is_same_v<src_t, void>)
+          {
+            // An owning table holds ONE value source : a byte region and a packed callable are
+            // two. The double-spelling bag (a user naming both `source` and `callable` with an
+            // explicit pipeline — the one shape that routes the callable to this fill) is a
+            // contradiction, not a precedence : the function-backed table names its source, the
+            // region-backed one its byte region.
+            if constexpr(decltype(gen_opt)::has_value)
+              KWK_ERROR("[KWK] - a table owns one value source : a byte region and a callable "
+                        "are two (a function-backed table names its source, a region-backed "
+                        "one its byte region)");
+            kwk::fill(storage,
+                      lay.bundle,
+                      lay.space_axes,
+                      lay.shp,
+                      src.value,
+                      rebase_offset_of(bag),
+                      lay.count);
+          }
+          else if constexpr(collection_table_of<Bag> && decltype(gen_opt)::has_value)
+            kwk::fill(storage,
+                      lay.bundle,
+                      lay.space_axes,
+                      lay.shp,
+                      gen_opt.value.generator(),
+                      0,
+                      lay.count);
+        }
       }
 
       // The memory-backed pack : make the storage the bag's source selects, populate a

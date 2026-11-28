@@ -9,6 +9,10 @@
 #pragma once
 
 #include <kiwaku/detail/type_traits.hpp>
+#include <kiwaku/concepts/range.hpp>
+#include <kiwaku/settings/source/source_option.hpp>
+#include <kiwaku/utility/layout/shape.hpp>
+#include <kiwaku/utility/range.hpp>
 
 namespace kwk::__
 {

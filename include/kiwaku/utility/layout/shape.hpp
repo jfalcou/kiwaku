@@ -8,6 +8,7 @@
 //======================================================================================================================
 #pragma once
 
+#include <kiwaku/concepts/slicer.hpp>
 #include <kiwaku/detail/type_traits.hpp>
 #include <kiwaku/traits/dimension.hpp>
 #include <kiwaku/traits/shape.hpp>

@@ -9,6 +9,7 @@
 #pragma once
 
 #include <kiwaku/settings/callable.hpp>
+#include <kiwaku/utility/layout/shape.hpp>
 
 namespace kwk
 {

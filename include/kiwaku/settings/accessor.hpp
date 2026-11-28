@@ -10,6 +10,7 @@
 
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/traits/stage_traits.hpp>
+#include <kiwaku/utility/accessor/associative.hpp>
 #include <kiwaku/utility/accessor/space.hpp>
 
 #include <kumi/kumi.hpp>

@@ -11,6 +11,8 @@
 #include <kiwaku/settings/source.hpp>
 #include <kiwaku/concepts/range.hpp>
 #include <kiwaku/detail/type_traits.hpp>
+#include <kiwaku/concepts/pointer.hpp>
+#include <kiwaku/utility/layout/shape.hpp>
 #include <kumi/tuple.hpp>
 
 namespace kwk::__

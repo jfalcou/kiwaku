@@ -14,6 +14,8 @@
 #include <utility>
 #include <kiwaku/concepts/layout.hpp>
 #include <kiwaku/detail/abi.hpp>
+#include <kiwaku/utility/layout/shape.hpp>
+#include <kiwaku/settings/source/source_option.hpp>
 
 namespace kwk::__
 {
