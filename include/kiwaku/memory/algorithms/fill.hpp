@@ -17,7 +17,6 @@
 #include <cstddef>
 #include <cstring>
 #include <type_traits>
-#include <utility>
 
 namespace kwk
 {
@@ -116,14 +115,13 @@ namespace kwk
         // (a generator is the one source face that is not a bag slot option, and the
         // discriminator names the slot's `identifier_type`).
         if constexpr(kumi::concepts::product_type<E>)
-          [ & ]<std::size_t... L>(std::index_sequence<L...>)
+          for(kwk::config::position_type k = 0; k < count; ++k)
           {
-            for(kwk::config::position_type k = 0; k < count; ++k)
-            {
-              auto const vals = kwk::__::leafs_of<E>(src(k));
-              ((bundle.template get<L>(storage.data(), k, ax, shp) = kumi::get<L>(vals)), ...);
-            }
-          }(std::make_index_sequence<kwk::__::leaf_count_v<E>> {});
+            auto const vals = kwk::__::leafs_of<E>(src(k));
+            kumi::for_each([](auto& d_ref, auto const& s_v) { d_ref = s_v; },
+                           bundle.leaf_refs(storage.data(), k, ax, shp),
+                           vals);
+          }
         else
           for(kwk::config::position_type k = 0; k < count; ++k)
             bundle(storage.data(), k, ax, shp) = src(k);
@@ -137,13 +135,12 @@ namespace kwk
         auto const& s_ax   = src.collection()->axes();
         auto const& s_shp  = src.collection()->shape();
         auto* const s_base = source_pointer(src);
-        [ & ]<std::size_t... L>(std::index_sequence<L...>)
+        for(kwk::config::position_type k = 0; k < count; ++k)
         {
-          for(kwk::config::position_type k = 0; k < count; ++k)
-            ((bundle.template get<L>(storage.data(), k, ax, shp) =
-                  s_topo.template get<L>(s_base, off + k, s_ax, s_shp)),
-             ...);
-        }(std::make_index_sequence<kwk::__::leaf_count_v<E>> {});
+          kumi::for_each([](auto& d_ref, auto const& s_ref) { d_ref = s_ref; },
+                         bundle.leaf_refs(storage.data(), k, ax, shp),
+                         s_topo.leaf_refs(s_base, off + k, s_ax, s_shp));
+        }
       }
       else
       {
@@ -157,28 +154,30 @@ namespace kwk
         {
           if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(sp)>>)
           {
-            // A fiber-bundle source : one pointer per flattened leaf.
+            // A fiber-bundle source : one pointer per flattened leaf, the per-leaf reads paired
+            // with the destination's leaf references by the kumi for_each.
             auto const lsrc = kumi::flatten_all(sp);
             for(kwk::config::position_type k = 0; k < count; ++k)
-              [ & ]<std::size_t... L>(std::index_sequence<L...>)
-              {
-                ((bundle.template get<L>(storage.data(), k, ax, shp) = kumi::get<L>(lsrc)[ k ]),
-                 ...);
-              }(std::make_index_sequence<kwk::__::leaf_count_v<E>> {});
+            {
+              auto const srcs = kumi::map([ & ](auto const* p) { return p[ k ]; }, lsrc);
+              kumi::for_each([](auto& d_ref, auto const& s_v) { d_ref = s_v; },
+                             bundle.leaf_refs(storage.data(), k, ax, shp),
+                             srcs);
+            }
           }
           else
           {
             // An array-of-structures source : the record is read as its C++ aggregate and
-            // transposed across every flattened leaf.
+            // transposed across every flattened leaf, the leaf values paired with the
+            // destination's leaf references by the kumi for_each.
             using record_t          = std::remove_pointer_t<std::remove_cvref_t<decltype(sp)>>;
             auto const* src_records = reinterpret_cast<record_t const*>(sp);
             for(kwk::config::position_type k = 0; k < count; ++k)
             {
               auto const leaves = kwk::__::leafs_of<E>(src_records[ k ]);
-              [ & ]<std::size_t... L>(std::index_sequence<L...>)
-              {
-                ((bundle.template get<L>(storage.data(), k, ax, shp) = kumi::get<L>(leaves)), ...);
-              }(std::make_index_sequence<kwk::__::leaf_count_v<E>> {});
+              kumi::for_each([](auto& d_ref, auto const& s_v) { d_ref = s_v; },
+                             bundle.leaf_refs(storage.data(), k, ax, shp),
+                             leaves);
             }
           }
         }

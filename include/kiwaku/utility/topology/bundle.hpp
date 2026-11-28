@@ -116,16 +116,22 @@ namespace kwk
       else return aligned_prefix<Kind, I>(count); // the flat walk : `W = count`, a runtime value
     }
 
-    // Build the bundle's fiber tuple from the per-leaf origin value forms : leaf `I`'s fiber (the
-    // I-th explicit fiber type) built from its own value — the SAME construction for a static and
-    // a dynamic origin, the fiber's own ctor being the single normalization point (a static
-    // offset absorbs the value, validated by its `follow_mapping` constraint, a dynamic one
-    // stores it).
-    template<typename Fibers, std::size_t... I, typename... Offs>
-    constexpr auto build_bundle(std::index_sequence<I...>, Offs&&... offs)
+    // Build the bundle's fiber tuple from the per-leaf origin value forms : each explicit fiber
+    // type built from its own value — the SAME construction for a static and a dynamic origin,
+    // the fiber's own ctor being the single normalization point (a static offset absorbs the
+    // value, validated by its `follow_mapping` constraint, a dynamic one stores it). The kumi map
+    // over the fiber product — a type carrier, values ignored — and the origin forms reads each
+    // fiber's TYPE off the product's own element and forwards the origin to the fiber's ctor.
+    template<typename Fibers, typename... Offs> constexpr auto build_bundle(Offs&&... offs)
     {
-      return Fibers {(kumi::element_t<I, Fibers> {
-          typename kumi::element_t<I, Fibers>::element_type {}, KWK_FWD(offs)})...};
+      return kumi::map(
+          [ & ](auto const& fib, auto&& off)
+          {
+            using F = std::remove_cvref_t<decltype(fib)>;
+            return F {typename F::element_type {}, KWK_FWD(off)};
+          },
+          Fibers {},
+          kumi::tuple {KWK_FWD(offs)...});
     }
 
     //================================================================================================================
@@ -302,8 +308,7 @@ namespace kwk
       requires(sizeof...(Offs) == sizeof...(Fibers))
     constexpr bundle_t(Offs&&... offs) noexcept(
         std::is_nothrow_constructible_v<fibers_type, Fibers...>)
-        : fibers_type(__::build_bundle<fibers_type>(std::make_index_sequence<sizeof...(Fibers)> {},
-                                                    KWK_FWD(offs)...))
+        : fibers_type(__::build_bundle<fibers_type>(KWK_FWD(offs)...))
     {
     }
 
@@ -364,6 +369,41 @@ namespace kwk
 
     //================================================================================================================
     /**
+      @brief The flat depth-first tuple of *leaf references* of the `index`-th point
+
+      The per-leaf address is resolved by the bundle's single `get<I>` formula, each reference
+      kept (references are preserved explicitly — a `kumi::map` / `kumi::make_tuple` would decay
+      them to values, which would silently copy instead of alias). The BLOB-SIDE twin of
+      `__::leaf_refs_of` (the same walk over a value proxy) : the leaf-leaf pairing of the
+      population paths (`kwk::fill`) runs over this tuple.
+
+      @tparam Self the self type.
+      @tparam Base the base pointer type.
+      @tparam Axes the axes type carrying the byte readout.
+      @tparam Shp the shape of the space.
+      @param base the blob base pointer.
+      @param index the flat element index to address.
+      @param ax the space's axes.
+      @param shp the shape of the space.
+      @return the flat tuple of per-leaf references at `index`.
+    **/
+    //================================================================================================================
+    template<typename Self, typename Base, typename Axes, concepts::shape Shp>
+    [[nodiscard]] constexpr auto leaf_refs(this Self&                 self,
+                                           Base*                      base,
+                                           kwk::config::position_type index,
+                                           Axes const&                ax,
+                                           Shp const&                 shp)
+    {
+      return [ & ]<std::size_t... I>(std::index_sequence<I...>)
+      {
+        return kumi::tuple<decltype(self.template get<I>(base, index, ax, shp))...> {
+            self.template get<I>(base, index, ax, shp)...};
+      }(std::make_index_sequence<std::tuple_size_v<fibers_type>> {});
+    }
+
+    //================================================================================================================
+    /**
       @brief The `index`-th point of the space over the blob base
 
       A tuple of per-field typed references (one per fiber). The space's AXES are THREADED from
@@ -401,19 +441,12 @@ namespace kwk
     {
       // Product mode: leaf `I` sits at `data(base)[I]`, a byte pointer already offset to that
       // leaf's region; advance within the fiber by the axes' per-leaf byte step. The
-      // flat depth-first tuple of *leaf references* is then re-nested to mirror the kind's own
-      // structure (record of references for a record kind, tuple otherwise).
-      //
-      // Note: references are preserved explicitly — `kumi::tuple {..}` / `kumi::make_tuple`
-      // decay them to values, which would silently copy instead of alias. We build the flat
-      // tuple by explicitly typing each element as `leaf_t&` (or `leaf_t const&`).
-      auto leaves = [ & ]<std::size_t... I>(std::index_sequence<I...>)
-      {
-        // The per-leaf address is resolved by the bundle's single `get<I>` formula.
-        return kumi::tuple<decltype(self.template get<I>(base, index, ax, shp))...> {
-            self.template get<I>(base, index, ax, shp)...};
-      }(std::make_index_sequence<std::tuple_size_v<fibers_type>> {});
-      return kwk::__::build_nested<Kind, 0>(leaves);
+      // flat depth-first tuple of *leaf references* (`leaf_refs`) is then re-nested to mirror
+      // the kind's own structure (record of references for a record kind, tuple otherwise).
+      // The re-nesting is the one walk a kumi algorithm cannot do : `build_nested` must rebuild
+      // the KIND's own nesting from the flat leaves, which is a recursion over the kind, not a
+      // traversal of the leaf tuple.
+      return kwk::__::build_nested<Kind, 0>(self.leaf_refs(base, index, ax, shp));
     }
 
     //================================================================================================================
@@ -554,15 +587,12 @@ namespace kwk
                   "make_bundle is product-only : a uniform (scalar) space is the bare fiber "
                   "as_fiber_t<E>");
     using ax_t = __::axes_of<E, Shape, Order>;
+    // The per-leaf origin VALUE FORMS (a `constant` for an absorbed origin, a runtime
+    // `std::size_t` for a stored one) straight into the bundle's own origins ctor : ONE uniform
+    // construction — each fiber's own ctor normalizes its form on its own offset slot.
     return [ & ]<std::size_t... I>(std::index_sequence<I...>)
     {
-      // The per-leaf origin VALUE FORMS (a `constant` for an absorbed origin, a runtime
-      // `std::size_t` for a stored one) folded by `kumi::apply` into the bundle's own origins
-      // ctor : ONE uniform construction — each fiber's own ctor normalizes its form on its own
-      // offset slot.
-      auto origins = kumi::tuple {kwk::__::leaf_origin<E, I, ax_t, Shape>(count)...};
-      return kumi::apply(
-          [](auto&&... form) { return as_bundle_t<E, Order, Shape> {KWK_FWD(form)...}; }, origins);
+      return as_bundle_t<E, Order, Shape> {kwk::__::leaf_origin<E, I, ax_t, Shape>(count)...};
     }(std::make_index_sequence<__::leaf_count_v<E>> {});
   }
 }

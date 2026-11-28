@@ -49,17 +49,14 @@ namespace kwk
             if constexpr(kumi::concepts::product_type<T>)
             {
               auto refs = kwk::__::leaf_refs_of<T>(io[ idxs... ]);
-              [ & ]<std::size_t... L>(std::index_sequence<L...>)
-              {
-                ((
-                     [ & ]
-                     {
-                       using L_t = std::remove_const_t<std::decay_t<decltype(kumi::get<L>(refs))>>;
-                       initialize_<L_t>(const_cast<void*>(
-                           static_cast<void const*>(std::addressof(kumi::get<L>(refs)))));
-                     }()),
-                 ...);
-              }(std::make_index_sequence<kwk::__::leaf_count_v<T>> {});
+              kumi::for_each(
+                  [ & ](auto& r)
+                  {
+                    using L_t = std::remove_const_t<std::decay_t<decltype(r)>>;
+                    initialize_<L_t>(
+                        const_cast<void*>(static_cast<void const*>(std::addressof(r))));
+                  },
+                  refs);
             }
             else
               initialize_<std::remove_const_t<T>>(

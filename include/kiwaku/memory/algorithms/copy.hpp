@@ -43,15 +43,14 @@ namespace kwk
               // flattened-leaf model the bundle addresses with. A record containing a tuple
               // flattens to its leaves (kumi's own `flatten_all` cannot: it composes record
               // names), and the const source flattens to const references, so the pairing is
-              // one uniform rule for every product kind.
+              // one uniform rule for every product kind : the kumi for_each over the two
+              // reference tuples.
               auto out_p    = o[ idxs... ];
               auto in_p     = in[ idxs... ];
               auto out_refs = kwk::__::leaf_refs_of<typename Out::value_type>(out_p);
               auto in_refs  = kwk::__::leaf_refs_of<typename In::value_type>(in_p);
-              [ & ]<std::size_t... L>(std::index_sequence<L...>)
-              {
-                ((kumi::get<L>(out_refs) = kumi::get<L>(in_refs)), ...);
-              }(std::make_index_sequence<kwk::__::leaf_count_v<typename Out::value_type>> {});
+              kumi::for_each(
+                  [](auto& o_ref, auto const& i_ref) { o_ref = i_ref; }, out_refs, in_refs);
             }
             else o[ idxs... ] = in[ idxs... ];
           },
