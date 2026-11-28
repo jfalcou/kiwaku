@@ -93,14 +93,14 @@ TTS_CASE("Boundaries : extend(N) admits a ghost halo, N == 0 degenerates to clam
   kwk::shape sh {5_c};
 
   // The halo passes through unchanged; anything beyond the halo clamps onto the nearest hal cell.
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<1> {}(kumi::tuple {-1}, sh)), std::ptrdiff_t {-1});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<1> {}(kumi::tuple {-2}, sh)), std::ptrdiff_t {-1});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<1> {}(kumi::tuple {5}, sh)), std::ptrdiff_t {5});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<1> {}(kumi::tuple {6}, sh)), std::ptrdiff_t {5});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<1> {}(kumi::tuple {-1}, sh)), std::ptrdiff_t {-1});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<1> {}(kumi::tuple {-2}, sh)), std::ptrdiff_t {-1});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<1> {}(kumi::tuple {5}, sh)), std::ptrdiff_t {5});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<1> {}(kumi::tuple {6}, sh)), std::ptrdiff_t {5});
 
   // N == 0 is precisely clamp : nothing is extended, out-of-range clamps onto the edge.
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<0> {}(kumi::tuple {-1}, sh)), std::ptrdiff_t {0});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<0> {}(kumi::tuple {9}, sh)), std::ptrdiff_t {4});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<0> {}(kumi::tuple {-1}, sh)), std::ptrdiff_t {0});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<0> {}(kumi::tuple {9}, sh)), std::ptrdiff_t {4});
 };
 
 TTS_CASE("Boundaries : halo(rule) applies a caller-defined haloing component-wise")
@@ -124,9 +124,9 @@ TTS_CASE("Boundaries : halo(rule) applies a caller-defined haloing component-wis
   // halo is recognized as an *extension* boundary stage, so it pipes/behaves exactly like the
   // built-ins, and the domain-widening rules (extend, halo) are never restrictions.
   TTS_EXPECT(kwk::is_extension_v<kwk::__::boundary_option<kwk::__::halo_t<decltype(periodic)>>>);
-  TTS_EXPECT(kwk::is_extension_v<kwk::__::boundary_option<kwk::__::extend_t<1>>>);
+  TTS_EXPECT(kwk::is_extension_v<kwk::__::boundary_option<kwk::extend_t<1>>>);
   TTS_EXPECT(kwk::is_boundary_v<kwk::__::boundary_option<kwk::__::halo_t<decltype(periodic)>>>);
-  TTS_EXPECT(!kwk::is_restriction_v<kwk::__::boundary_option<kwk::__::extend_t<1>>>);
+  TTS_EXPECT(!kwk::is_restriction_v<kwk::__::boundary_option<kwk::extend_t<1>>>);
 };
 
 //==================================================================================================
@@ -176,10 +176,11 @@ TTS_CASE("Boundaries : domain(extent) reports the identity window for each built
     TTS_EQUAL(len(decltype(kwk::mirror)::domain(sh).box.shape(), kumi::index<0>), 4);
   }
 
-  // extend<N> : the identity window is the halo, widened by 2N and shifted left by N.
+  // extend<N> : the identity window is the halo, widened by 2N and shifted left by N. A const
+  // member : the window is read off the rule *value*, so the call is an instance call.
   {
     kwk::shape sh {5_c};
-    auto       w = decltype(kwk::extend<1>)::domain(sh);
+    auto       w = kwk::extend<1>.domain(sh);
     TTS_EQUAL(static_cast<std::ptrdiff_t>(kumi::get<0>(w.base)), -1);
     TTS_EQUAL(len(w.box.shape(), kumi::index<0>), 7);
     TTS_EQUAL(w.box.shape().size(), std::size_t {7});
@@ -189,7 +190,7 @@ TTS_CASE("Boundaries : domain(extent) reports the identity window for each built
   // extend<0> degenerates to clamp : base 0, box shape == extent.
   {
     kwk::shape sh {5_c};
-    auto       w0 = decltype(kwk::extend<0>)::domain(sh);
+    auto       w0 = kwk::extend<0>.domain(sh);
     TTS_EQUAL(static_cast<std::ptrdiff_t>(kumi::get<0>(w0.base)), 0);
     TTS_EQUAL(len(w0.box.shape(), kumi::index<0>), 5);
   }
@@ -197,7 +198,7 @@ TTS_CASE("Boundaries : domain(extent) reports the identity window for each built
   // Multi-dim : every axis gains its own origin and widened length.
   {
     kwk::shape sh {5_c, 3_c};
-    auto       w = decltype(kwk::extend<1>)::domain(sh);
+    auto       w = kwk::extend<1>.domain(sh);
     TTS_EQUAL(static_cast<std::ptrdiff_t>(kumi::get<0>(w.base)), -1);
     TTS_EQUAL(static_cast<std::ptrdiff_t>(kumi::get<1>(w.base)), -1);
     TTS_EQUAL(len(w.box.shape(), kumi::index<0>), 7);
@@ -284,21 +285,21 @@ TTS_CASE("Boundaries : extend<N> clamps both sides of the halo, per axis")
   kwk::shape sh {5_c};
 
   // N = 2 : the halo is [-2, 6]; beyond it, each side clamps onto its own halo edge.
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<2> {}(kumi::tuple {-1}, sh)), std::ptrdiff_t {-1});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<2> {}(kumi::tuple {-2}, sh)), std::ptrdiff_t {-2});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<2> {}(kumi::tuple {-3}, sh)), std::ptrdiff_t {-2});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<2> {}(kumi::tuple {5}, sh)), std::ptrdiff_t {5});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<2> {}(kumi::tuple {6}, sh)), std::ptrdiff_t {6});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<2> {}(kumi::tuple {7}, sh)), std::ptrdiff_t {6});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<2> {}(kumi::tuple {-1}, sh)), std::ptrdiff_t {-1});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<2> {}(kumi::tuple {-2}, sh)), std::ptrdiff_t {-2});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<2> {}(kumi::tuple {-3}, sh)), std::ptrdiff_t {-2});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<2> {}(kumi::tuple {5}, sh)), std::ptrdiff_t {5});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<2> {}(kumi::tuple {6}, sh)), std::ptrdiff_t {6});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<2> {}(kumi::tuple {7}, sh)), std::ptrdiff_t {6});
 
   // 2-D : each axis extends and clamps on its own extent.
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<2> {}(kumi::tuple {-1, 6}, kwk::shape {3_c, 4_c})),
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<2> {}(kumi::tuple {-1, 6}, kwk::shape {3_c, 4_c})),
             std::ptrdiff_t {-1});
-  TTS_EQUAL(kumi::get<1>(kwk::__::extend_t<2> {}(kumi::tuple {-1, 6}, kwk::shape {3_c, 4_c})),
+  TTS_EQUAL(kumi::get<1>(kwk::extend_t<2> {}(kumi::tuple {-1, 6}, kwk::shape {3_c, 4_c})),
             std::ptrdiff_t {5});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<2> {}(kumi::tuple {4, -3}, kwk::shape {3_c, 4_c})),
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<2> {}(kumi::tuple {4, -3}, kwk::shape {3_c, 4_c})),
             std::ptrdiff_t {4});
-  TTS_EQUAL(kumi::get<1>(kwk::__::extend_t<2> {}(kumi::tuple {4, -3}, kwk::shape {3_c, 4_c})),
+  TTS_EQUAL(kumi::get<1>(kwk::extend_t<2> {}(kumi::tuple {4, -3}, kwk::shape {3_c, 4_c})),
             std::ptrdiff_t {-2});
 };
 
@@ -321,8 +322,137 @@ TTS_CASE("Boundaries : size-2 dimensions keep their two-element fold")
   // clamp and extend on E = 2.
   TTS_EQUAL(kumi::get<0>(kwk::__::clamp_t {}(kumi::tuple {5}, kwk::shape {2_c})),
             std::ptrdiff_t {1});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<1> {}(kumi::tuple {2}, kwk::shape {2_c})),
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<1> {}(kumi::tuple {2}, kwk::shape {2_c})),
             std::ptrdiff_t {2});
-  TTS_EQUAL(kumi::get<0>(kwk::__::extend_t<1> {}(kumi::tuple {-2}, kwk::shape {2_c})),
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<1> {}(kumi::tuple {-2}, kwk::shape {2_c})),
             std::ptrdiff_t {-1});
+};
+
+//==================================================================================================
+// The per-dimension generalisation of extend : each ghost width may be static or dynamic, and
+// one width per axis is matched one-for-one against the position's flat leaf count. A single
+// width stays uniform (broadcast over every dimension), exactly as before.
+//==================================================================================================
+
+TTS_CASE("Boundaries : extend<2, 1> widens each axis by its own ghost count")
+{
+  // shape {3_c, 4_c}, ghosts {2, 1} : the halos are [-2, 4] on axis 0 and [-1, 4] on axis 1.
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<2, 1> {}(kumi::tuple {-1, 0}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {-1});
+  TTS_EQUAL(kumi::get<1>(kwk::extend_t<2, 1> {}(kumi::tuple {-1, 0}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {0});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<2, 1> {}(kumi::tuple {-3, 5}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {-2});
+  TTS_EQUAL(kumi::get<1>(kwk::extend_t<2, 1> {}(kumi::tuple {-3, 5}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {4});
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t<2, 1> {}(kumi::tuple {4, -2}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {4});
+  TTS_EQUAL(kumi::get<1>(kwk::extend_t<2, 1> {}(kumi::tuple {4, -2}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {-1});
+
+  // The option spelling rides the pipeline : the per-axis widths are what the stage carries.
+  TTS_EXPECT((kwk::is_extension_v<kwk::__::boundary_option<kwk::extend_t<2, 1>>>));
+  TTS_EXPECT((!kwk::is_restriction_v<kwk::__::boundary_option<kwk::extend_t<2, 1>>>));
+};
+
+TTS_CASE("Boundaries : extend_t reads its ghost widths at runtime (dynamic and mixed)")
+{
+  // Fully dynamic : the widths are stored on the rule, read at every call.
+  TTS_TYPE_IS(decltype(kwk::extend_t {2, 1}), (kwk::extend_t<kwk::_, kwk::_>));
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t {2, 1}(kumi::tuple {-3, 5}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {-2});
+  TTS_EQUAL(kumi::get<1>(kwk::extend_t {2, 1}(kumi::tuple {-3, 5}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {4});
+
+  // Mixed : the first width is static (absorbed, EBO'd), the second dynamic (stored).
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t {2_c, 1}(kumi::tuple {-3, 5}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {-2});
+  TTS_EQUAL(kumi::get<1>(kwk::extend_t {2_c, 1}(kumi::tuple {-3, 5}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {4});
+
+  // A single dynamic width broadcasts, exactly like the static uniform rule.
+  TTS_TYPE_IS(decltype(kwk::extend_t {2}), (kwk::extend_t<kwk::_>));
+  TTS_EQUAL(kumi::get<0>(kwk::extend_t {2}(kumi::tuple {-3, 5}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {-2});
+  TTS_EQUAL(kumi::get<1>(kwk::extend_t {2}(kumi::tuple {-3, 5}, kwk::shape {3_c, 4_c})),
+            std::ptrdiff_t {5});
+};
+
+TTS_CASE("Boundaries : a single width broadcasts, so extend_t {2} matches extend_t {2, 2}")
+{
+  // The uniform rule (one width) and the per-axis rule (the same width on every axis) agree on
+  // the mapping, on every axis, for a 2-D position.
+  kwk::shape  sh {3_c, 4_c};
+  kumi::tuple pos {-3, 5};
+  auto        u = kwk::extend_t {2}(pos, sh);
+  auto        p = kwk::extend_t {2, 2}(pos, sh);
+  TTS_EQUAL(kumi::get<0>(u), kumi::get<0>(p));
+  TTS_EQUAL(kumi::get<1>(u), kumi::get<1>(p));
+  TTS_EQUAL(kumi::get<0>(u), std::ptrdiff_t {-2});
+  TTS_EQUAL(kumi::get<1>(u), std::ptrdiff_t {5});
+};
+
+TTS_CASE("Boundaries : the per-dimension domain is a flat window, base -N_i and extent E_i + 2N_i")
+{
+  using namespace kwk::literals;
+
+  auto len = [](auto&& s, auto i) { return static_cast<std::ptrdiff_t>(get<i.value>(KWK_FWD(s))); };
+
+  // shape {3_c, 4_c}, ghosts {2, 1} : base (-2, -1), lengths (3 + 4, 4 + 2) = (7, 6).
+  {
+    kwk::shape sh {3_c, 4_c};
+    auto       w = kwk::extend_t {2, 1}.domain(sh);
+    TTS_EQUAL(static_cast<std::ptrdiff_t>(kumi::get<0>(w.base)), -2);
+    TTS_EQUAL(static_cast<std::ptrdiff_t>(kumi::get<1>(w.base)), -1);
+    TTS_EQUAL(len(w.box.shape(), kumi::index<0>), 7);
+    TTS_EQUAL(len(w.box.shape(), kumi::index<1>), 6);
+    TTS_EQUAL(len(w.box.stride(), kumi::index<0>), 1);
+    TTS_EQUAL(len(w.box.stride(), kumi::index<1>), 1);
+  }
+};
+
+TTS_CASE("Boundaries : a uniform extend still walks a nested position leaf-for-leaf")
+{
+  // A blocked shape {2, {3, 2}} with a uniform ghost of 1 : every leaf, at every nesting level,
+  // is clamped into its own halo [-1, e-1+1] — the historical nested behaviour, unchanged.
+  kwk::shape sh {
+      2_c, kwk::shape {3_c, 2_c}
+  };
+  auto r = kwk::extend_t<1> {
+  }(kumi::tuple {0, kumi::tuple {-1, 5}}, sh);
+  TTS_EQUAL(kumi::get<0>(r), std::ptrdiff_t {0});
+  TTS_EQUAL(kumi::get<0>(kumi::get<1>(r)), std::ptrdiff_t {-1});
+  TTS_EQUAL(kumi::get<1>(kumi::get<1>(r)), std::ptrdiff_t {2});
+};
+
+TTS_CASE("Boundaries : an all-static extend_t is empty (EBO) and a mismatched arity is rejected")
+{
+  // All-static ghost widths are absorbed into constants : nothing is stored.
+  TTS_CONSTEXPR_EQUAL(sizeof(kwk::extend_t<2, 1>), std::size_t {1});
+  TTS_CONSTEXPR_EQUAL(sizeof(kwk::extend_t<2>), std::size_t {1});
+
+  // A dynamic width is stored : one size_type per dynamic slot.
+  TTS_CONSTEXPR_EQUAL(sizeof(kwk::extend_t<kwk::_, kwk::_>),
+                      std::size_t {2} * sizeof(kwk::config::size_type));
+  TTS_CONSTEXPR_EQUAL(sizeof(kwk::extend_t<2, kwk::_>), sizeof(kwk::config::size_type));
+
+  // The width count must match the position's flat leaf count (or be a single broadcast width).
+  kwk::shape sh {3_c};
+  TTS_EXPECT_NOT_COMPILES(sh, { (kwk::extend_t<2, 1> {}(kumi::tuple {1}, sh)); });
+  TTS_EXPECT_NOT_COMPILES(sh, { (kwk::extend_t {2, 1}.domain(sh)); });
+
+  // A value constructor must agree with the static widths it is given (the shape/stride rule) :
+  // a matching constant or a wildcard is accepted, a plain runtime value or a mismatched
+  // constant is rejected. Checked with the SFINAE-safe constructibility trait.
+  TTS_EXPECT((std::constructible_from<kwk::extend_t<2>, decltype(2_c)>));
+  TTS_EXPECT((std::constructible_from<kwk::extend_t<2>, kwk::wildcard_t>));
+  TTS_EXPECT((!std::constructible_from<kwk::extend_t<2>, int>));
+  TTS_EXPECT((!std::constructible_from<kwk::extend_t<2>, decltype(3_c)>));
+  TTS_EXPECT((std::constructible_from<kwk::extend_t<2, 1>, kwk::wildcard_t, decltype(1_c)>));
+  TTS_EXPECT((!std::constructible_from<kwk::extend_t<2, 1>, decltype(3_c), int>));
+
+  // A wildcard or a matching constant stands in for a static width (the shape/stride rule : a
+  // plain runtime value never does), so this one compiles.
+  auto w = kwk::extend_t<2, 1> {kwk::_, 1_c};
+  TTS_EQUAL(kumi::get<0>(w(kumi::tuple {-3, 5}, kwk::shape {3_c, 4_c})), std::ptrdiff_t {-2});
 };

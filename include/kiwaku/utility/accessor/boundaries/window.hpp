@@ -56,15 +56,21 @@ namespace kwk
     @brief Builds a boundary stage from a rule strategy.
 
     A rule is a type with `operator()(position, shape)` mapping every index leaf onto a physical
-    one, plus a `static constexpr domain(shape)` reporting the identity window (the region where
-    the rule is the identity). `bounds` wraps it into the boundary option the view and the
-    settings consume.
+    one, plus a `domain(shape)` reporting the identity window (the region where the rule is the
+    identity) — a static member when the window is type-only, a const member when it depends on
+    the rule's own values (a dynamic ghost width). `bounds` wraps it into the boundary option the
+    view and the settings consume.
 
     @tparam T the rule strategy type.
-    @return the boundary option wrapping the rule (default-constructed when omitted).
+    @param t the rule value to store (a stateful rule carries it, e.g. a dynamic ghost width) ;
+            default-constructed when omitted.
+    @return the boundary option wrapping the rule.
   **/
   //====================================================================================================================
-  template<typename T> constexpr __::boundary_option<T> bounds(T = {}) { return {}; }
+  template<typename T> constexpr __::boundary_option<T> bounds(T t = {})
+  {
+    return __::boundary_option<T> {t};
+  }
 
   //====================================================================================================================
   /**
@@ -95,19 +101,24 @@ namespace kwk
 
   namespace __
   {
-    // Assemble the identity window from per-leaf origin/length transforms. The unit stride keeps
-    // the box an *index* domain (each close point is enumerated per axis and then addressed through
-    // the real stride by the accessor), not a physical memory layout. `origin` and `length` are
-    // leaf maps over the (possibly nested) shape.
-    template<kwk::concepts::shape Shape, typename OriginF, typename LengthF>
-    constexpr auto identity_window(Shape const& sh, OriginF origin, LengthF length)
+    // Assemble a window from an already-computed base and per-leaf lengths. The unit stride
+    // keeps the box an *index* domain (each close point is enumerated per axis and then addressed
+    // through the real stride by the accessor), not a physical memory layout.
+    template<kumi::concepts::product_type Base, kumi::concepts::product_type Lengths>
+    constexpr auto make_window(Base base, Lengths lengths)
     {
-      auto base    = __::map_position(sh, origin);
-      auto lengths = __::map_position(sh, length);
-      auto ones    = __::map_position(sh, [](auto) { return kwk::fixed<1>; });
+      auto ones = __::map_position(lengths, [](auto) { return kwk::fixed<1>; });
       return kwk::window {
           base, kwk::layout {as_shape(lengths), as_stride(ones)}
       };
+    }
+
+    // Assemble the identity window from per-leaf origin/length transforms : `origin` and
+    // `length` are leaf maps over the (possibly nested) shape.
+    template<kwk::concepts::shape Shape, typename OriginF, typename LengthF>
+    constexpr auto identity_window(Shape const& sh, OriginF origin, LengthF length)
+    {
+      return __::make_window(__::map_position(sh, origin), __::map_position(sh, length));
     }
   }
 

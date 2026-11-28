@@ -129,6 +129,68 @@ TTS_CASE("Ghost cells : a 2-D Cartesian rank reads its halo from the four neighb
   TTS_EQUAL(n1, std::size_t {4});
 };
 
+TTS_CASE("Ghost cells : a 2-D rank with a per-axis halo (extend<1, 2>)")
+{
+  using namespace kwk::literals;
+
+  // A 2x3 local rank whose halo is 1 cell wide in the row direction and 2 in the column
+  // direction : the 4x7 buffer carries the local 2x3 (101..113), the top/bottom neighbour rows
+  // (801..807, 811..817), the left/right neighbour columns (701..714). The view anchors the local
+  // block mid-buffer and carries the global row width (7) as its stride.
+  float global[ 28 ] = {
+      801.f, 802.f, 803.f, 804.f, 805.f, 806.f, 807.f, // top neighbour row
+      701.f, 702.f, 101.f, 102.f, 103.f, 703.f, 704.f, // left halos, local, right halos
+      711.f, 712.f, 111.f, 112.f, 113.f, 713.f, 714.f,
+      811.f, 812.f, 813.f, 814.f, 815.f, 816.f, 817.f // bottom neighbour row
+  };
+  auto v = kwk::view(kwk::source = &global[ 9 ],
+                     kwk::shape {2_c, 3_c},
+                     kwk::of_stride = kwk::stride {7_c, 1_c},
+                     kwk::extend<1, 2>);
+
+  // The local 2x3 block.
+  TTS_EQUAL((v[ 0, 0 ]), 101.f);
+  TTS_EQUAL((v[ 0, 2 ]), 103.f);
+  TTS_EQUAL((v[ 1, 0 ]), 111.f);
+  TTS_EQUAL((v[ 1, 2 ]), 113.f);
+
+  // The row halos (width 1) read the top/bottom neighbour rows, local columns only.
+  TTS_EQUAL((v[ -1, 0 ]), 803.f);
+  TTS_EQUAL((v[ -1, 2 ]), 805.f);
+  TTS_EQUAL((v[ 2, 0 ]), 813.f);
+  TTS_EQUAL((v[ 2, 2 ]), 815.f);
+
+  // The column halos (width 2) read the left/right neighbour columns, one cell at a time.
+  TTS_EQUAL((v[ 0, -1 ]), 702.f);
+  TTS_EQUAL((v[ 0, -2 ]), 701.f);
+  TTS_EQUAL((v[ 0, 3 ]), 703.f);
+  TTS_EQUAL((v[ 0, 4 ]), 704.f);
+  TTS_EQUAL((v[ 1, -2 ]), 711.f);
+  TTS_EQUAL((v[ 1, 4 ]), 714.f);
+
+  // Beyond the halo, each axis clamps onto its own halo edge : row -3 snaps to row -1, column 5
+  // snaps to column 4.
+  TTS_EQUAL((v[ -3, 0 ]), 803.f);
+  TTS_EQUAL((v[ 0, 5 ]), 704.f);
+  TTS_EQUAL((v[ -3, 5 ]), 807.f); // both clamped : (-1, 4) = global (0, 6)
+
+  // Each axis enumerates its own widened window : 2 + 2*1 rows, 3 + 2*2 columns.
+  std::size_t n0 = 0;
+  for(auto i: v->indexes(0))
+  {
+    (void)i;
+    ++n0;
+  }
+  std::size_t n1 = 0;
+  for(auto j: v->indexes(1))
+  {
+    (void)j;
+    ++n1;
+  }
+  TTS_EQUAL(n0, std::size_t {4});
+  TTS_EQUAL(n1, std::size_t {7});
+};
+
 TTS_CASE("Ghost cells : a quantized tap snaps before the halo pass-through")
 {
   using namespace kwk::literals;

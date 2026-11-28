@@ -95,9 +95,9 @@ namespace kwk
     @brief Boundary setting for kwk::table and kwk::view
 
     Sets the position transform (boundary) of the view: `kwk::boundary = kwk::clamp` (or
-    `kwk::wrap` / `kwk::mirror` / `kwk::extend<N>`) maps a logical position onto a physical one
-    before the traversal flattens it — out-of-range positions project back into the valid index
-    range of each dimension.
+    `kwk::wrap` / `kwk::mirror` / `kwk::extend<Ns...>`) maps a logical position onto a physical
+    one before the traversal flattens it — out-of-range positions project back into the valid
+    index range of each dimension (or, for `extend`, into its ghost halo, one width per axis).
 
     ## Example:
     @include doc/boundary.cpp

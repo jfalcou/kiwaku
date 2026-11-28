@@ -222,14 +222,16 @@ namespace kwk
 
       The identity region (`{ base, box }`) the last coordinate-coordinate stage maps to itself —
       the innermost boundary's window (the widened halo for `extend<N>` or `halo`), or the plain
-      extent `[0, E)` when no boundary stage precedes the traversal.
+      extent `[0, E)` when no boundary stage precedes the traversal. A const member : a boundary's
+      window may read its own (runtime) parameters, so it is reported off the stage *value*, not
+      the stage type.
 
       @tparam Shape the shape the domain is reported over.
       @param shape the shape.
       @return the `kwk::window` of the pipeline's identity region.
     **/
     //================================================================================================================
-    template<kwk::concepts::shape Shape> static constexpr auto domain(Shape const& shape)
+    template<kwk::concepts::shape Shape> constexpr auto domain(Shape const& shape) const
     {
       if constexpr(sizeof...(Stages) == 0)
         return __::identity_window(
@@ -257,7 +259,7 @@ namespace kwk
     constexpr auto indexes(Dim dim, Shape const& shape) const
       requires std::integral<Dim>
     {
-      auto const dom  = pipeline::domain(shape);
+      auto const dom  = domain(shape);
       auto const src  = dom.box.shape();
       auto const flat = kumi::flatten_all(src);
       // The extent is read in the (signed) size domain, so the resulting slicer composes with
@@ -279,11 +281,13 @@ namespace kwk
     // Walk backward from the (mandatory, terminal) traversal over the boundary-only stages : the
     // domain the chain exposes is the innermost boundary's window. A non-boundary stage (the
     // continuous quantizer, an adapter) is an origin/type-only remap, so the plain extent `[0, E)`
-    // is reported when the walk leaves the boundary prefix.
-    template<std::size_t I, typename Shape> static constexpr auto stage_domain(Shape const& shape)
+    // is reported when the walk leaves the boundary prefix. The window is read off the stage
+    // *value* : a boundary may carry runtime parameters (a dynamic ghost width) its window
+    // depends on, and a static rule's window is reachable through the value just the same.
+    template<std::size_t I, typename Shape> constexpr auto stage_domain(Shape const& shape) const
     {
       using stage_t = kumi::element_t<I, kumi::tuple<Stages...>>;
-      if constexpr(kwk::is_boundary_v<stage_t>) return stage_t::domain(shape);
+      if constexpr(kwk::is_boundary_v<stage_t>) return kumi::get<I>(stages).domain(shape);
       else if constexpr(I == 0)
         return __::identity_window(
             shape,

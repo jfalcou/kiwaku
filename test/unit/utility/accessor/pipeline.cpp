@@ -205,6 +205,16 @@ TTS_EQUAL(len(w.box.stride(), kumi::index<0>), 1);
   TTS_EQUAL(len(w.box.shape(), kumi::index<0>), 9);
   TTS_EQUAL(len(w.box.stride(), kumi::index<0>), 1);
 }
+
+// A per-dimension extend widens each axis by its own width : the window is read off the stage
+// *value* (a const member), flat, with base -N_i and extent E_i + 2N_i per axis.
+{
+  auto w = (kwk::extend<2, 1> | kwk::affine).domain(kwk::shape {3_c, 4_c});
+  TTS_EQUAL(static_cast<std::ptrdiff_t>(kumi::get<0>(w.base)), -2);
+  TTS_EQUAL(static_cast<std::ptrdiff_t>(kumi::get<1>(w.base)), -1);
+  TTS_EQUAL(len(w.box.shape(), kumi::index<0>), 7);
+  TTS_EQUAL(len(w.box.shape(), kumi::index<1>), 6);
+}
 }
 ;
 
