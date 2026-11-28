@@ -80,26 +80,29 @@ namespace kwk
       else return std::size_t {1};
     }
 
-    // Element count of the shape's innermost axis group : the inner group's element count for a
-    // statically nested shape, the last axis' extent for a flat one (when static), 0 otherwise
-    // (a dynamic inner group, or no extent). This is the block length the blocked readings (the
-    // field-penultimate arrangement, the tiled SoA) pace in units of — a fact of the SHAPE, read
-    // here next to the traits it is built from.
-    template<concepts::shape Shape> consteval std::size_t innermost_extent() noexcept
+    // Extent of the last FLAT axis of a (possibly nested) shape, 0 when that extent is dynamic
+    // (a wildcard) or the shape has no axis. A nested extent is descended into down to its own
+    // last extent, so the answer is always a single flat axis' extent — never a group product.
+    // This is the block length the blocked reading (the record axis spliced penultimate) paces in
+    // units of : the axes finer than the record axis are exactly the last flat axis.
+    template<typename Ext> consteval std::size_t last_extent_of() noexcept
     {
-      if constexpr(shape_is_static_nested_v<Shape>) return inner_elems<Shape>();
-      else
+      if constexpr(kumi::concepts::product_type<Ext>)
       {
-        using st                = typename Shape::storage_type;
-        constexpr std::size_t S = kumi::size_v<st>;
-        if constexpr(S == 0) return std::size_t {0};
-        else
-        {
-          using last = kumi::element_t<S - 1, st>;
-          if constexpr(requires { last::value; }) return static_cast<std::size_t>(last::value);
-          else return std::size_t {0};
-        }
+        constexpr std::size_t N = kumi::size_v<Ext>;
+        if constexpr(N == 0) return std::size_t {0};
+        else return last_extent_of<kumi::element_t<N - 1, Ext>>();
       }
+      else if constexpr(requires { Ext::value; }) return static_cast<std::size_t>(Ext::value);
+      else return std::size_t {0}; // a dynamic (wildcard) extent
+    }
+
+    template<concepts::shape Shape> consteval std::size_t last_extent() noexcept
+    {
+      using st                = typename Shape::storage_type;
+      constexpr std::size_t S = kumi::size_v<st>;
+      if constexpr(S == 0) return std::size_t {0};
+      else return last_extent_of<kumi::element_t<S - 1, st>>();
     }
 
     // Number of BLOCK levels a (possibly nested) shape provides : how many times the shape's last

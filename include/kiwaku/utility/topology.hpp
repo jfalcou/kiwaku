@@ -87,18 +87,15 @@ namespace kwk
 
     The single construction-time sizing fact of the (kind, shape, order) triple, read from the
     space's own axes' `region_bytes` — the aligned field blocks of a product (flat SoA, the
-    blocked run, or the record run), the plain walk for a uniform one. The one degenerate space
-    the axes cannot size is the 0-D uniform one (its axes name no element, `naxes == 0`) : there
-    the region is the plain `count * sizeof` walk. A product kind always carries its field axis,
-    so it is sized by the axes too — the `naxes > 0` test is the single discriminator.
+    blocked run, or the record run), the plain walk for a uniform one (its axes name the scalar
+    element as a one-leaf record, so the same formula covers it).
   **/
   //==================================================================================================================
   template<typename Kind, typename Order, concepts::shape Shape>
   static constexpr std::size_t region_bytes(kwk::config::position_type count) noexcept
   {
-    using Ax = __::axes_of<Kind, Shape, Order>;
-    if constexpr(Ax::naxes > 0) return Ax::template region_bytes<Shape>(count);
-    else return static_cast<std::size_t>(count) * sizeof(Kind);
+    using Ax = __::axes_of<Kind, Order>;
+    return Ax::template region_bytes<Shape>(count);
   }
 
   //==================================================================================================================

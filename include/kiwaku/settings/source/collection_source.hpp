@@ -210,21 +210,20 @@ namespace kwk
     // Whether the collection KEEPS THE PARENT'S multi-leaf axes whole (a field view, or a
     // sub-view of one) : a leaf-only kind cannot re-derive that record geometry, so the
     // sub-view carries the parent's axes verbatim (its leaf index is kept readout
-    // information). The type test is the discriminator : a plain scalar space's axes ARE
-    // `axes_of<its kind, its shape, any order>` (a uniform kind has no field slot, so the
-    // order is provably irrelevant), a field view's are not.
+    // information). The structural test is the discriminator : a plain scalar space's axes pace
+    // a one-leaf record (the kind itself), a field view's axes pace the PARENT's multi-leaf
+    // record — the record the axes name and the kind's own leaf count disagree.
     template<kwk::__::collection_like C>
     inline constexpr bool keeps_parent_axes_v = []()
     {
-      using kind_t  = source_components<C>::kind_t;
-      using shape_t = source_components<C>::shape_t;
-      using axes_t  = source_components<C>::axes_t;
-      return !std::is_same_v<axes_t, kwk::__::axes_of<kind_t, shape_t, kwk::__::soa_order_t>>;
+      using kind_t = source_components<C>::kind_t;
+      using axes_t = source_components<C>::axes_t;
+      return axes_t::leaf_count != kwk::__::leaf_count_v<kind_t>;
     }();
 
     // The storage order the collection source is laid out in, recovered from its stored layout :
-    //  - a product source carries its arrangement in its stored axes — the field axis' slot
-    //    names it exactly (`arrangement_order`, the same recovery a sub-view uses) ;
+    //  - a product source carries its order in its stored axes — the option type the axes were
+    //    inferred under, read directly (a view never changes the order) ;
     //  - a scalar source's order is read off its (shape, stride) : the canonical order whose
     //    stride matches — row-major when both match (a 1-D source, where the order is
     //    unobservable) or the shape is dynamic (the match defers to the runtime check in
@@ -272,7 +271,7 @@ namespace kwk
       using shape_t   = source_components<C>::shape_t;
       using stride_t  = source_components<C>::stride_t;
       using axes_t    = source_components<C>::axes_t;
-      using product_t = arrangement_order<axes_t>;
+      using product_t = typename axes_t::order;
 
       using type      = __::conditional_t<kumi::concepts::product_type<kind_t>,
                                           product_t,
@@ -296,32 +295,30 @@ namespace kwk
       else return kwk::aosoa_order;
     }
 
-    // The region fit of a required region (laid out by `ReqAxes` over `ReqShp`, `req_count`
-    // elements) against a source region (laid out by `BaseAxes` over `BaseShp`, `base_count`
-    // elements) : the required region's bytes against the source's, and the fit — never more
-    // bytes than the source, and for a product kind an EXACT byte match when `Exact` (the
-    // source's record count is kept, the byte copy paces the leaf blocks on it) : a re-based
-    // product (an `offset` present) is fit-only, the per-leaf fill / borrow handling the
-    // sub-count. The one shared computation of the type-level `region_fit` gate (which reads
-    // `fits`) and the runtime backstop in `check_collection_source` (which reads `required` /
-    // `available` to keep its two distinct messages).
+    // The region fit of a required region (laid out by `Axes` over `ReqShp`, `req_count`
+    // elements) against a source region (the same axes over `BaseShp`, `base_count` elements) :
+    // the required region's bytes against the source's, and the fit — never more bytes than the
+    // source, and for a product kind an EXACT byte match when `Exact` (the source's record count
+    // is kept, the byte copy paces the leaf blocks on it) : a re-based product (an `offset`
+    // present) is fit-only, the per-leaf fill / borrow handling the sub-count. Both regions are
+    // measured in the source's OWN axes : every valid source carries the axes its (kind,
+    // recovered order) derives, so one axes type serves both sides (a field view — the one source
+    // that keeps a foreign parent's axes — is not a valid source, `fresh_source` rejects it). The
+    // one shared computation of the type-level `region_fit` gate (which reads `fits`) and the
+    // runtime backstop in `check_collection_source` (which reads `required` / `available` to keep
+    // its two distinct messages).
     struct region_fit_result
     {
       std::size_t required;
       std::size_t available;
       bool        fits;
     };
-    template<typename Kind,
-             typename ReqAxes,
-             typename ReqShp,
-             typename BaseAxes,
-             typename BaseShp,
-             bool Exact = true>
+    template<typename Kind, typename Axes, typename ReqShp, typename BaseShp, bool Exact = true>
     static constexpr region_fit_result region_fit_of(kwk::config::position_type req_count,
                                                      kwk::config::position_type base_count) noexcept
     {
-      std::size_t const required  = ReqAxes::template region_bytes<ReqShp>(req_count);
-      std::size_t const available = BaseAxes::template region_bytes<BaseShp>(base_count);
+      std::size_t const required  = Axes::template region_bytes<ReqShp>(req_count);
+      std::size_t const available = Axes::template region_bytes<BaseShp>(base_count);
       return {required,
               available,
               required <= available &&
@@ -334,19 +331,14 @@ namespace kwk
     template<kwk::__::collection_like C, typename Shp, bool Exact = true>
     static constexpr bool region_fit() noexcept
     {
-      using kind_t    = source_components<C>::kind_t;
-      using order_t   = source_order_of_t<C>;
-      using shape_t   = source_components<C>::shape_t;
-      using req_axes  = kwk::__::axes_of<kind_t, Shp, order_t>;
-      // The source's own byte geometry : its derived (kind, shape, order) axes — the kept axes
-      // for every source except a field view, which keeps the PARENT's multi-leaf axes whole
-      // (a leaf-only kind cannot re-derive that record geometry). The runtime twin in
-      // `check_collection_source` measures the same fact.
-      using base_axes = kwk::__::axes_of<kind_t, shape_t, order_t>;
+      using kind_t   = source_components<C>::kind_t;
+      using order_t  = source_order_of_t<C>;
+      using shape_t  = source_components<C>::shape_t;
+      using src_axes = kwk::__::axes_of<kind_t, order_t>;
 
       if constexpr(!concepts::fully_static<Shp> || !concepts::fully_static<shape_t>) return true;
       else
-        return region_fit_of<kind_t, req_axes, Shp, base_axes, shape_t, Exact>(
+        return region_fit_of<kind_t, src_axes, Shp, shape_t, Exact>(
                    static_cast<kwk::config::position_type>(Shp {}.size()),
                    static_cast<kwk::config::position_type>(shape_t {}.size()))
             .fits;
@@ -451,7 +443,7 @@ namespace kwk
       using axes_t       = source_components<C>::axes_t;
       using topo_t       = source_components<C>::topo_t;
       using order_t      = source_order_of_t<C>;
-      using fresh_axes_t = kwk::__::axes_of<kind_t, shape_t, order_t>;
+      using fresh_axes_t = kwk::__::axes_of<kind_t, order_t>;
       using fresh_topo_t = kwk::as_topology_t<kind_t, order_t, shape_t>;
 
       return !requires { std::declval<C const&>()->finder(); } &&
@@ -604,7 +596,7 @@ namespace kwk
       {
         if constexpr(is_product && rebase && !owns_region)
         {
-          using new_axes_t = kwk::__::axes_of<kind_t, std::remove_cvref_t<decltype(shp)>, order_t>;
+          using new_axes_t      = kwk::__::axes_of<kind_t, order_t>;
           auto const new_bundle = [ & ]<std::size_t... I>(std::index_sequence<I...>)
           {
             return kwk::bundle<
@@ -752,13 +744,13 @@ namespace kwk
         if constexpr(!owns_region && axes_t::template blocked<shape_t>() &&
                      !axes_t::template nested_blocked<shape_t>())
         {
-          constexpr std::size_t W = kwk::__::innermost_extent<shape_t>();
+          constexpr std::size_t W = kwk::__::last_extent<shape_t>();
           // A blocked window keeps the source's block structure (its inner extent is the block,
           // the anchor lands on a block boundary) ; a flat window stays inside the source block
           // the anchor lands in.
           bool const            keeps_block =
               axes_t::template blocked<shp_t>()
-                  ? off % W == 0 && kwk::__::innermost_extent<shp_t>() == W
+                  ? off % W == 0 && kwk::__::last_extent<shp_t>() == W
                   : static_cast<std::size_t>(off % W) + static_cast<std::size_t>(span) <= W;
           if(!keeps_block)
             KWK_ERROR("[KWK] - a re-based view over a blocked (AoSoA / tiled) source must keep the "
@@ -771,9 +763,8 @@ namespace kwk
       }
       else if constexpr(!static_geom)
       {
-        using req_axes  = kwk::__::axes_of<kind_t, shp_t, order_t>;
-        using base_axes = kwk::__::axes_of<kind_t, shape_t, order_t>;
-        auto const fit  = region_fit_of<kind_t, req_axes, shp_t, base_axes, shape_t, true>(
+        using src_axes = kwk::__::axes_of<kind_t, order_t>;
+        auto const fit = region_fit_of<kind_t, src_axes, shp_t, shape_t, true>(
             static_cast<kwk::config::position_type>(shp.size()), source_count);
         if(fit.required > fit.available)
           KWK_ERROR("[KWK] - the view's region does not fit the source collection's region");

@@ -15,18 +15,15 @@
 // The reference below is plain explicit arithmetic over (leaf sizes, leaf alignments, inner-block
 // length, element count), written without any of the topology's geometry machinery:
 //
-//   flat SoA : one region per leaf, back-to-back, each leaf block aligned to its leaf
+//   flat SoA : one region per leaf, back-to-back, each leaf block aligned to its leaf — the SAME
+//              reading over a flat shape and over a nested (grid-of-tiles) one, where the record
+//              axis is spliced FIRST (each leaf's run spans the whole domain, the nesting only
+//              names the index coordinates)
 //              origin_J  = the aligned running sum of the preceding count·size blocks
 //              addr_J(i) = origin_J + i · size_J
 //              region    = the aligned footprint of the count-element runs (the running sum
 //              rounded up to the leaves' largest alignment — over-allocated, not packed)
-//   tiled SoA : one naturally-aligned inner block of W elements; each leaf sits at its ALIGNED
-//               intra-block offset (the aligned prefix of a W-element group), the blocks lay
-//               back-to-back at the block pitch P (the aligned footprint of a W-element group)
-//              origin_J  = the aligned prefix of the preceding leaves' W·size blocks (k = W)
-//              addr_J(i) = origin_J + (i / W) · P + (i % W) · size_J
-//              region    = (count / W) · P
-//   AoS      : count back-to-back naturally-aligned records — the same over a tiled shape, where
+//   AoS      : count back-to-back naturally-aligned records — the same over a nested shape, where
 //              a tile is just a block of the shared index domain (record i sits at i · R)
 //              origin_J  = the leaf's in-record offset (offsetof-style aligned running sum)
 //              addr_J(i) = i · R + origin_J
@@ -70,7 +67,6 @@ namespace
   enum class mode
   {
     flat_soa,
-    tiled_soa,
     aos
   };
 
@@ -143,31 +139,6 @@ namespace
     return aligned_prefix<Sizes, kumi::size_v<Sizes>>(count);
   }
 
-  //---- tiled SoA : one naturally-aligned inner block of W elements, blocks back-to-back
-  //----------------------------------------------------------
-  // The leaf's ALIGNED intra-block origin (the aligned prefix of a W-element group), the block
-  // pitch P (the aligned footprint of a W-element group), and the address / region that follow.
-  template<std::size_t W, typename Sizes, std::size_t J>
-  constexpr std::size_t tiled_origin() noexcept
-  {
-    return aligned_prefix<Sizes, J>(W);
-  }
-
-  template<std::size_t W, typename Sizes, std::size_t J>
-  constexpr std::size_t tiled_address(std::size_t i) noexcept
-  {
-    constexpr std::size_t N = kumi::size_v<Sizes>;
-    return tiled_origin<W, Sizes, J>() + (i / W) * aligned_prefix<Sizes, N>(W) +
-           (i % W) * sizeof(kumi::element_t<J, Sizes>);
-  }
-
-  template<std::size_t W, typename Sizes>
-  constexpr std::size_t tiled_region(std::size_t count) noexcept
-  {
-    constexpr std::size_t N = kumi::size_v<Sizes>;
-    return (count / W) * aligned_prefix<Sizes, N>(W);
-  }
-
   //---- AoS : back-to-back naturally-aligned records
   //--------------------------------------------------
   template<typename Sizes, std::size_t J> constexpr std::size_t aos_origin() noexcept
@@ -204,8 +175,7 @@ namespace
     }(std::make_index_sequence<kumi::size_v<K>> {});
   }
 
-  template<typename Sizes, mode M, std::size_t W, std::size_t Count, bool IsBundle>
-  void check(auto& v)
+  template<typename Sizes, mode M, std::size_t Count, bool IsBundle> void check(auto& v)
   {
     using topot             = std::remove_cvref_t<decltype(v->topology())>;
     constexpr std::size_t N = kumi::size_v<Sizes>;
@@ -217,8 +187,8 @@ namespace
     auto const&          topo = v->topology();
 
     // Built topology size : the bundle itself stores nothing — one EBO fiber base per leaf — so a
-    // static-origin bundle (tiled / AoS, origins absorbed into the fiber types) and a bare scalar
-    // fiber are one byte, and a flat-SoA bundle (its origins stored at runtime) is exactly one
+    // static-origin bundle (AoS, origins absorbed into the fiber types) and a bare scalar fiber
+    // are one byte, and a flat-SoA bundle (its origins stored at runtime) is exactly one
     // size_type per fiber. These pins keep the redesign from ever adding stored state.
     if constexpr(IsBundle)
     {
@@ -239,9 +209,6 @@ namespace
               ((TTS_EQUAL((topo.template offset<J>()),
                           ((std::size_t)flat_origin<Sizes, J>(Count)))),
                ...);
-            else if constexpr(M == mode::tiled_soa)
-              ((TTS_EQUAL((topo.template offset<J>()), ((std::size_t)tiled_origin<W, Sizes, J>()))),
-               ...);
             else
               ((TTS_EQUAL((topo.template offset<J>()), ((std::size_t)aos_origin<Sizes, J>()))),
                ...);
@@ -254,17 +221,14 @@ namespace
     }
 
     // The region span : the space's `region_bytes` sizing fact, over its axes and its shape —
-    // the aligned field blocks for a flat SoA region, the record / block walk for everything else,
-    // the plain contiguous walk for a single-leaf kind.
+    // the aligned field blocks for a flat SoA region, the record walk for AoS, the plain
+    // contiguous walk for a single-leaf kind.
     {
       using axt   = std::remove_cvref_t<decltype(v->axes())>;
       using shp_t = std::remove_cvref_t<decltype(v->shape())>;
       if constexpr(M == mode::flat_soa)
         TTS_EQUAL((axt::template region_bytes<shp_t>(Count)),
                   (std::size_t)flat_region<Sizes>(Count));
-      else if constexpr(M == mode::tiled_soa)
-        TTS_EQUAL((axt::template region_bytes<shp_t>(Count)),
-                  ((std::size_t)tiled_region<W, Sizes>(Count)));
       else
         TTS_EQUAL((axt::template region_bytes<shp_t>(Count)),
                   (std::size_t)aos_region<Sizes>(Count));
@@ -283,10 +247,6 @@ namespace
                 ((TTS_EQUAL(((std::size_t)(reinterpret_cast<std::uintptr_t>(&kumi::get<J>(r)) - b)),
                             ((std::size_t)flat_address<Sizes, J>(Count, i)))),
                  ...);
-              else if constexpr(M == mode::tiled_soa)
-                ((TTS_EQUAL(((std::size_t)(reinterpret_cast<std::uintptr_t>(&kumi::get<J>(r)) - b)),
-                            ((std::size_t)tiled_address<W, Sizes, J>(i)))),
-                 ...);
               else
                 ((TTS_EQUAL(((std::size_t)(reinterpret_cast<std::uintptr_t>(&kumi::get<J>(r)) - b)),
                             ((std::size_t)aos_address<Sizes, J>(i)))),
@@ -299,9 +259,6 @@ namespace
         if constexpr(M == mode::flat_soa)
           TTS_EQUAL(((std::size_t)(reinterpret_cast<std::uintptr_t>(&r) - b)),
                     ((std::size_t)flat_address<Sizes, 0>(Count, i)));
-        else if constexpr(M == mode::tiled_soa)
-          TTS_EQUAL(((std::size_t)(reinterpret_cast<std::uintptr_t>(&r) - b)),
-                    ((std::size_t)tiled_address<W, Sizes, 0>(i)));
         else
           TTS_EQUAL(((std::size_t)(reinterpret_cast<std::uintptr_t>(&r) - b)),
                     ((std::size_t)aos_address<Sizes, 0>(i)));
@@ -324,7 +281,7 @@ TTS_CASE("Baseline : flat SoA (float,double) 1D pins aligned origins, addresses,
   auto v = kwk::table(kwk::source = src, kwk::shape {5_c});
 
   // origins 0 / align_up(5·4, 8) = 24 ; region align_up(20,8) + 5·8 = 64 ; stored origins
-  check<K, mode::flat_soa, 0, 5, true>(v);
+  check<K, mode::flat_soa, 5, true>(v);
 };
 
 TTS_CASE("Baseline : flat SoA (char,double) 1D pins the aligned origin of a padded block")
@@ -336,7 +293,7 @@ TTS_CASE("Baseline : flat SoA (char,double) 1D pins the aligned origin of a padd
   auto v = kwk::table(kwk::source = src, kwk::shape {3_c});
 
   // origins 0 / align_up(3·1, 8) = 8 ; region align_up(3,8) + 3·8 = 32
-  check<K, mode::flat_soa, 0, 3, true>(v);
+  check<K, mode::flat_soa, 3, true>(v);
 };
 
 TTS_CASE("Baseline : flat SoA (int,long,double) 2D is readout-driven, byte-identical to 1D")
@@ -348,18 +305,16 @@ TTS_CASE("Baseline : flat SoA (int,long,double) 2D is readout-driven, byte-ident
   auto v = kwk::table(kwk::source = src, kwk::shape {2_c, 3_c});
 
   // origins 0 / 24 / 72 ; region 24 + 48 + 48 = 120 ; stored origins → 3·sizeof(size_type)
-  check<K, mode::flat_soa, 0, 6, true>(v);
+  check<K, mode::flat_soa, 6, true>(v);
 };
 
 //==================================================================================================
-// Tiled SoA : one naturally-aligned inner block of W elements per leaf group, blocks back-to-back
-// at the aligned block pitch. Aligned kinds (leaf sizes dividing the max alignment) keep the
-// packed numbers (P == W·Σ); unaligned mixes pin the aligned intra-block origins and pitch.
-// (The multi-group → multi-level generalization lands in a later feature with new baseline
-// numbers.)
+// SoA over a nested (grid-of-tiles) shape : the record axis is spliced FIRST, so the reading is
+// the flat SoA over the WHOLE domain — one aligned region per leaf, back-to-back — whatever the
+// nesting depth. The nesting only names the index coordinates; it never groups the field runs.
 //==================================================================================================
 
-TTS_CASE("Baseline : tiled SoA (int,long) 2x2 grid of 2x2 tiles (W=4)")
+TTS_CASE("Baseline : SoA (int,long) 2x2 grid of 2x2 tiles reads flat SoA over the whole domain")
 {
   using K  = kumi::tuple<int, long>;
 
@@ -370,11 +325,11 @@ TTS_CASE("Baseline : tiled SoA (int,long) 2x2 grid of 2x2 tiles (W=4)")
   for(std::size_t i = 0; i < 16; ++i) src.push_back(make_record<K>(i));
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
 
-  // origin_1 = 4 · sizeof(int) = 16 ; tile 4 · 12 = 48 ; region 16 · 12 = 192 ; static → 1
-  check<K, mode::tiled_soa, 4, 16, true>(v);
+  // origins 0 / 16·4 = 64 ; region align_up(64, 8) + 16·8 = 192 ; stored origins
+  check<K, mode::flat_soa, 16, true>(v);
 };
 
-TTS_CASE("Baseline : tiled SoA (float,double) 2x2x2x2 (W=8)")
+TTS_CASE("Baseline : SoA (float,double) 2x2x2x2 reads flat SoA over the whole domain")
 {
   using K  = kumi::tuple<float, double>;
 
@@ -385,11 +340,11 @@ TTS_CASE("Baseline : tiled SoA (float,double) 2x2x2x2 (W=8)")
   for(std::size_t i = 0; i < 16; ++i) src.push_back(make_record<K>(i));
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
 
-  // origin_1 = 8 · 4 = 32 ; tile 8 · 12 = 96 ; region 16 · 12 = 192
-  check<K, mode::tiled_soa, 8, 16, true>(v);
+  // origins 0 / 16·4 = 64 ; region align_up(64, 8) + 16·8 = 192
+  check<K, mode::flat_soa, 16, true>(v);
 };
 
-TTS_CASE("Baseline : tiled SoA (int,long,double) 2x3 grid of 2x3 tiles (W=6)")
+TTS_CASE("Baseline : SoA (int,long,double) 2x3 grid of 2x3 tiles reads flat SoA over the domain")
 {
   using K  = kumi::tuple<int, long, double>;
 
@@ -400,11 +355,11 @@ TTS_CASE("Baseline : tiled SoA (int,long,double) 2x3 grid of 2x3 tiles (W=6)")
   for(std::size_t i = 0; i < 36; ++i) src.push_back(make_record<K>(i));
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
 
-  // origins 0 / 24 / 72 ; tile 6 · 20 = 120 ; region 36 · 20 = 720
-  check<K, mode::tiled_soa, 6, 36, true>(v);
+  // origins 0 / 36·4 = 144 / 144 + 36·8 = 432 ; region 432 + 36·8 = 720
+  check<K, mode::flat_soa, 36, true>(v);
 };
 
-TTS_CASE("Baseline : tiled SoA (int,long) degenerate W=1 block is a naturally-aligned record")
+TTS_CASE("Baseline : SoA (int,long) nested single-element inner group reads flat SoA")
 {
   using K            = kumi::tuple<int, long>;
 
@@ -413,12 +368,11 @@ TTS_CASE("Baseline : tiled SoA (int,long) degenerate W=1 block is a naturally-al
   for(std::size_t i = 0; i < 3; ++i) src.push_back(make_record<K>(i));
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
 
-  // origin_1 = align_up(1·4, 8) = 8 ; pitch align_up(8 + 1·8, 8) = 16 ; region 3 · 16 = 48
-  check<K, mode::tiled_soa, 1, 3, true>(v);
+  // origins 0 / 3·4 = 16 ; region align_up(16, 8) + 3·8 = 48
+  check<K, mode::flat_soa, 3, true>(v);
 };
 
-TTS_CASE(
-    "Baseline : tiled SoA (char,double) 2x2 grid of 2x2 tiles pins the aligned intra-block rule")
+TTS_CASE("Baseline : SoA (char,double) 2x2 grid of 2x2 tiles reads flat SoA over the domain")
 {
   using K  = kumi::tuple<char, double>;
 
@@ -429,11 +383,11 @@ TTS_CASE(
   for(std::size_t i = 0; i < 16; ++i) src.push_back(make_record<K>(i));
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
 
-  // origin_1 = align_up(4·1, 8) = 8 ; pitch align_up(8 + 4·8, 8) = 40 ; region (16/4) · 40 = 160
-  check<K, mode::tiled_soa, 4, 16, true>(v);
+  // origins 0 / 16·1 = 16 ; region align_up(16, 8) + 16·8 = 144
+  check<K, mode::flat_soa, 16, true>(v);
 };
 
-TTS_CASE("Baseline : tiled SoA (char,int) 2x3 grid of 3-element tiles pins a mid-block alignment")
+TTS_CASE("Baseline : SoA (char,int) 2x3 grid of 3-element tiles reads flat SoA over the domain")
 {
   using K            = kumi::tuple<char, int>;
 
@@ -442,11 +396,11 @@ TTS_CASE("Baseline : tiled SoA (char,int) 2x3 grid of 3-element tiles pins a mid
   for(std::size_t i = 0; i < 18; ++i) src.push_back(make_record<K>(i));
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
 
-  // origin_1 = align_up(3·1, 4) = 4 ; pitch align_up(4 + 3·4, 4) = 16 ; region (18/3) · 16 = 96
-  check<K, mode::tiled_soa, 3, 18, true>(v);
+  // origins 0 / 18·1 = 18 → align_up(18, 4) = 20 ; region align_up(20, 4) + 18·4 = 96
+  check<K, mode::flat_soa, 18, true>(v);
 };
 
-TTS_CASE("Baseline : tiled SoA (char,double,char) 2x2 grid of 2-element tiles pins a 3-leaf block")
+TTS_CASE("Baseline : SoA (char,double,char) 2x2 grid of 2-element tiles reads flat SoA")
 {
   using K            = kumi::tuple<char, double, char>;
 
@@ -455,11 +409,11 @@ TTS_CASE("Baseline : tiled SoA (char,double,char) 2x2 grid of 2-element tiles pi
   for(std::size_t i = 0; i < 8; ++i) src.push_back(make_record<K>(i));
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
 
-  // origins 0 / 8 / 24 ; pitch align_up(24 + 2·1, 8) = 32 ; region (8/2) · 32 = 128
-  check<K, mode::tiled_soa, 2, 8, true>(v);
+  // origins 0 / 8·1 = 8 / 8 + 8·8 = 72 ; region 72 + 8·1 = 80
+  check<K, mode::flat_soa, 8, true>(v);
 };
 
-TTS_CASE("Baseline : tiled SoA (int,long) 3-deep shape is ONE 24-element inner block (W=24)")
+TTS_CASE("Baseline : SoA (int,long) 3-deep nested shape reads flat SoA over the whole domain")
 {
   using K  = kumi::tuple<int, long>;
 
@@ -470,8 +424,8 @@ TTS_CASE("Baseline : tiled SoA (int,long) 3-deep shape is ONE 24-element inner b
   for(std::size_t i = 0; i < 144; ++i) src.push_back(make_record<K>(i));
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
 
-  // origin_1 = 24 · sizeof(int) = 96 ; tile 24 · 12 = 288 ; region 144 · 12 = 1728
-  check<K, mode::tiled_soa, 24, 144, true>(v);
+  // origins 0 / 144·4 = 576 ; region 576 + 144·8 = 1728
+  check<K, mode::flat_soa, 144, true>(v);
 };
 
 //==================================================================================================
@@ -489,7 +443,7 @@ TTS_CASE("Baseline : AoS (int,long,double) 2D pins the in-record prefixes and re
       kwk::table(kwk::source = src, kwk::shape {2_c, 3_c}, kwk::storage_order = kwk::aos_order);
 
   // R = 24, origins 0 / 8 / 16 ; region 6 · 24 = 144 ; static → 1
-  check<K, mode::aos, 0, 6, true>(v);
+  check<K, mode::aos, 6, true>(v);
 };
 
 TTS_CASE("Baseline : AoS (char,double,int16_t) 1D pins a padded record")
@@ -501,7 +455,7 @@ TTS_CASE("Baseline : AoS (char,double,int16_t) 1D pins a padded record")
   auto v = kwk::table(kwk::source = src, kwk::shape {3_c}, kwk::storage_order = kwk::aos_order);
 
   // R = align_up(18, 8) = 24, origins 0 / 8 / 16 ; region 3 · 24 = 72
-  check<K, mode::aos, 0, 3, true>(v);
+  check<K, mode::aos, 3, true>(v);
 };
 
 TTS_CASE("Baseline : AoS (int,long,double) over a tiled shape keeps the flat record layout")
@@ -516,7 +470,7 @@ TTS_CASE("Baseline : AoS (int,long,double) over a tiled shape keeps the flat rec
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp, kwk::storage_order = kwk::aos_order);
 
   // unscaled in-record origins 0 / 8 / 16 ; region 36 · 24 = 864
-  check<K, mode::aos, 0, 36, true>(v);
+  check<K, mode::aos, 36, true>(v);
 };
 
 //==================================================================================================
@@ -530,7 +484,7 @@ TTS_CASE("Baseline : scalar table (double) flat 1D is a contiguous walk at origi
   auto v = kwk::table(kwk::source = src, kwk::shape {5_c});
 
   // region 5 · 8 = 40 ; bare fiber → 1
-  check<kumi::tuple<double>, mode::flat_soa, 0, 5, false>(v);
+  check<kumi::tuple<double>, mode::flat_soa, 5, false>(v);
 };
 
 TTS_CASE("Baseline : scalar table (double) tiled shape stays a contiguous walk")
@@ -543,5 +497,5 @@ TTS_CASE("Baseline : scalar table (double) tiled shape stays a contiguous walk")
   });
 
   // region 8 · 8 = 64
-  check<kumi::tuple<double>, mode::tiled_soa, 4, 8, false>(v);
+  check<kumi::tuple<double>, mode::flat_soa, 8, false>(v);
 };

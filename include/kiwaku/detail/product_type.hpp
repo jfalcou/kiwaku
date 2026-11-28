@@ -131,65 +131,6 @@ namespace kwk::__
     else return false;
   }();
 
-  // The (min, max) path lengths from a kind to its leaves : a scalar is depth 0 (it is a leaf), a
-  // flat product (all-scalar elements) is depth 1, a nested product is `1 +` its elements' depths.
-  // A BALANCED nested kind has every leaf at the same depth (min == max) — the regular nesting the
-  // nested byte readout paces against (innermost onto innermost). An UNBALANCED kind (a product
-  // element beside a scalar one, e.g. a record with a tuple field and a scalar field) has leaves at
-  // different depths and reads as its flat leaves (the single-`W` walk), never the nested readout.
-  template<typename T> struct leaf_depth_range
-  {
-    static constexpr std::size_t min_depth = 0;
-    static constexpr std::size_t max_depth = 0;
-  };
-  template<kumi::concepts::product_type T> struct leaf_depth_range<T>
-  {
-    // An empty product (the 0-D scalar's record) has no leaves : depth 1, like a flat product.
-    static constexpr std::size_t min_depth = []()
-    {
-      if constexpr(kumi::size_v<T> == 0) return std::size_t {1};
-      else
-      {
-        constexpr auto m = []<std::size_t... I>(std::index_sequence<I...>)
-        {
-          std::size_t r = leaf_depth_range<element_value_t<T, 0>>::min_depth;
-          ((r = r < leaf_depth_range<element_value_t<T, I>>::min_depth
-                    ? r
-                    : leaf_depth_range<element_value_t<T, I>>::min_depth),
-           ...);
-          return r;
-        };
-        return std::size_t {1} + m(std::make_index_sequence<kumi::size_v<T>> {});
-      }
-    }();
-    static constexpr std::size_t max_depth = []()
-    {
-      if constexpr(kumi::size_v<T> == 0) return std::size_t {1};
-      else
-      {
-        constexpr auto m = []<std::size_t... I>(std::index_sequence<I...>)
-        {
-          std::size_t r = leaf_depth_range<element_value_t<T, 0>>::max_depth;
-          ((r = r > leaf_depth_range<element_value_t<T, I>>::max_depth
-                    ? r
-                    : leaf_depth_range<element_value_t<T, I>>::max_depth),
-           ...);
-          return r;
-        };
-        return std::size_t {1} + m(std::make_index_sequence<kumi::size_v<T>> {});
-      }
-    }();
-  };
-  template<typename T>
-  inline constexpr std::size_t leaf_depth_min_v = leaf_depth_range<T>::min_depth;
-  template<typename T>
-  inline constexpr std::size_t leaf_depth_max_v = leaf_depth_range<T>::max_depth;
-  // Whether a kind is a BALANCED nested product : every leaf at the same depth, and that depth >= 2
-  // (a flat product is depth 1, a scalar depth 0 — neither is a nested readout).
-  template<typename T>
-  inline constexpr bool is_balanced_nested_v =
-      (leaf_depth_min_v<T> >= 2) && (leaf_depth_min_v<T> == leaf_depth_max_v<T>);
-
   // The flattened leaf count of each top-level element of a product `R`, as the value array the
   // descent below runs over (a compile-time constant, runtime-indexable).
   template<typename R> consteval auto element_leaf_counts()

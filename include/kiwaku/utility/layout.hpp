@@ -705,8 +705,8 @@ namespace kwk
     @return the `layout_t` pairing `s` with its canonical stride.
   **/
   //====================================================================================================================
-  template<kwk::concepts::shape Shp, storage_order_descriptor order>
-  constexpr auto make_layout(Shp const& s, storage_order_option<order> const& o) noexcept
+  template<kwk::concepts::shape Shp, typename Opt>
+  constexpr auto make_layout(Shp const& s, Opt const& o) noexcept
   {
     return kwk::layout_t {s, kwk::to_stride(s, o)};
   }

@@ -119,13 +119,15 @@ TTS_CASE("Weird record : flat AoS interleaves the padded record, slicing paces b
   TTS_EQUAL(*reinterpret_cast<int const*>(b + 24 + 16), 8);
 };
 
-TTS_CASE("Weird AoSoA : tiled SoA packs the padded record, grid/tile slices re-anchor per leaf")
+TTS_CASE("Weird record : SoA over a nested shape reads flat, grid/tile slices re-anchor per leaf")
 {
   using namespace kwk::literals;
-  using K  = kumi::tuple<double, int, char, int>; // packed sum 17, record R = 24
+  using K  = kumi::tuple<double, int, char, int>; // sizes 8 + 4 + 1 + 4
 
-  // 2x3 grid of 4x2 SoA tiles : flat axes [g0, g1, t0, t1] of extents [2, 3, 4, 2] (C order),
-  // 48 records. Intra-tile origins pack at 8 * {0, 8, 12, 13} = {0, 64, 96, 104}.
+  // 2x3 grid of 4x2 tiles : flat axes [g0, g1, t0, t1] of extents [2, 3, 4, 2] (C order),
+  // 48 records. The record axis is spliced FIRST (SoA), so the reading is the flat SoA over the
+  // WHOLE domain : 48 elements per leaf — double[0..384) int[384..576) char[576..624)
+  // int[624..816).
   auto shp = kwk::shape {
       2_c, 3_c, kwk::shape {4_c, 2_c}
   };
@@ -135,9 +137,9 @@ TTS_CASE("Weird AoSoA : tiled SoA packs the padded record, grid/tile slices re-a
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
   TTS_EQUAL(v->size(), 48u);
   TTS_EQUAL(v->topology().offset<0>(), 0u);
-  TTS_EQUAL(v->topology().offset<1>(), 64u);
-  TTS_EQUAL(v->topology().offset<2>(), 96u);
-  TTS_EQUAL(v->topology().offset<3>(), 104u);
+  TTS_EQUAL(v->topology().offset<1>(), 384u);
+  TTS_EQUAL(v->topology().offset<2>(), 576u);
+  TTS_EQUAL(v->topology().offset<3>(), 624u);
 
   // Full-coordinate reads : flat C element e = g0*24 + g1*8 + t0*2 + t1.
   for(int g0 = 0; g0 < 2; ++g0)
@@ -153,18 +155,18 @@ TTS_CASE("Weird AoSoA : tiled SoA packs the padded record, grid/tile slices re-a
           TTS_EQUAL(kumi::get<3>(r), e + 7);
         }
 
-  // Physical tile (0,0) : record r sits at 17r inside the tile (packed, not padded to R) :
-  // double at 8r, int at 64+4r, char at 96+r, int at 104+4r. Tiles back-to-back at 136 bytes.
+  // Physical flat-SoA layout : the field runs span the whole domain — double at 8e, int at
+  // 384 + 4e, char at 576 + e, int at 624 + 4e.
   auto const* b = reinterpret_cast<unsigned char const*>(v->storage().data());
   TTS_EQUAL(*reinterpret_cast<double const*>(b), 0.0);
-  TTS_EQUAL(*reinterpret_cast<int const*>(b + 64), 0);
-  TTS_EQUAL(b[ 96 ], 0);
-  TTS_EQUAL(*reinterpret_cast<int const*>(b + 104), 7);
-  TTS_EQUAL(*reinterpret_cast<int const*>(b + 108), 8);
-  TTS_EQUAL(*reinterpret_cast<int const*>(b + 92), 700);      // record 7's int leaf 1 : 64 + 4*7
-  TTS_EQUAL(b[ 103 ], 2);                                     // record 7's char        : 96 + 7
-  TTS_EQUAL(*reinterpret_cast<double const*>(b + 136), 12.0); // tile (0,1) : element 8
-  TTS_EQUAL(*reinterpret_cast<double const*>(b + 408), 36.0); // tile (1,0) : element 24
+  TTS_EQUAL(*reinterpret_cast<int const*>(b + 384), 0);
+  TTS_EQUAL(b[ 576 ], 0);
+  TTS_EQUAL(*reinterpret_cast<int const*>(b + 624), 7);
+  TTS_EQUAL(*reinterpret_cast<int const*>(b + 628), 8);
+  TTS_EQUAL(*reinterpret_cast<int const*>(b + 412), 700);     // element 7's int leaf 1 : 384 + 4*7
+  TTS_EQUAL(b[ 583 ], 2);                                     // element 7's char        : 576 + 7
+  TTS_EQUAL(*reinterpret_cast<double const*>(b + 64), 12.0);  // element 8
+  TTS_EQUAL(*reinterpret_cast<double const*>(b + 192), 36.0); // element 24
 
   // Tile sub-view : tile (1,2) holds elements 40..47.
   auto tile = v[ 1, 2 ];
@@ -175,8 +177,8 @@ TTS_CASE("Weird AoSoA : tiled SoA packs the padded record, grid/tile slices re-a
   TTS_EQUAL(kumi::get<2>(r43), 3);
   TTS_EQUAL(kumi::get<3>(r43), 50);
 
-  // Field views over the full tiled shape pace the grid axes by the packed sum (17) and the tile
-  // axes by the leaf size.
+  // Field views over the full nested shape : the leaf runs are contiguous over the whole domain,
+  // so each scalar lands on its own fibre.
   auto f1 = kwk::get<1>(v);
   TTS_EQUAL(f1->kind(), (kwk::as<int>()));
   TTS_EQUAL((f1[ 1, 2, 1, 1 ]), 4300);
@@ -189,7 +191,8 @@ TTS_CASE("Weird AoSoA : tiled SoA packs the padded record, grid/tile slices re-a
   for(int t0 = 0; t0 < 4; ++t0)
     for(int t1 = 0; t1 < 2; ++t1) TTS_EQUAL((f1v[ t0, t1 ]), (40 + 2 * t0 + t1) * 100);
 
-  // Field view sliced across the grid (still blocked) : row 0 = 3 tiles, 24 elements.
+  // Field view sliced across the grid (the leaf run is contiguous) : row 0 = 3 tiles, 24
+  // elements.
   auto f1g = f1[ 0 ];
   TTS_EQUAL(f1g->size(), 24u);
   TTS_EQUAL((f1g[ 1, 0, 1 ]), 900);
@@ -304,15 +307,15 @@ TTS_CASE("Weird SoAoS : 3-deep tiled interleaved shape keeps the padded record, 
   TTS_EQUAL(kumi::get<3>(r44), 47);
 };
 
-TTS_CASE("Weird copy : coordinate-wise transpose between tiled SoA (AoSoA) and tiled interleaved "
-         "(SoAoS)")
+TTS_CASE("Weird copy : coordinate-wise transpose between flat SoA (C domain) and AoS (Fortran "
+         "domain)")
 {
   using namespace kwk::literals;
-  using K  = kumi::tuple<int, double>; // R = 16, packed sum 12
+  using K  = kumi::tuple<int, double>; // R = 16
 
-  // Same shape, opposite index domains : SoA reads the blocked C domain (grid strides [12, 6] by
-  // the tile size, tile strides [2, 1]), SoAoS the blocked Fortran domain (grid strides [1, 2],
-  // tile Fortran strides [1, 3] scaled by the grid count : [4, 12]). The copy is coordinate-wise
+  // Same shape, opposite index domains : the flat-SoA source reads the C domain (strides [12, 6,
+  // 2, 1]), each leaf a contiguous run over the whole domain ; the AoS destination reads the
+  // Fortran domain (strides [1, 2, 4, 12]), the records contiguous. The copy is coordinate-wise
   // : out[c] = in[c], each side addressing c in its own domain.
   auto shp = kwk::shape {
       2_c, 2_c, kwk::shape {3_c, 2_c}
@@ -320,27 +323,27 @@ TTS_CASE("Weird copy : coordinate-wise transpose between tiled SoA (AoSoA) and t
   std::vector<K> src;
   for(int i = 0; i < 24; ++i) src.push_back(kumi::tuple {i, i * 0.5});
 
-  auto aosoa = kwk::table(kwk::source = src, kwk::of_shape = shp);
-  TTS_EQUAL(aosoa->topology().offset<0>(), 0u);
-  TTS_EQUAL(aosoa->topology().offset<1>(), 24u);
+  auto soa = kwk::table(kwk::source = src, kwk::of_shape = shp);
+  TTS_EQUAL(soa->topology().offset<0>(), 0u);
+  TTS_EQUAL(soa->topology().offset<1>(), 96u); // 24 * sizeof(int)
   auto soaos = kwk::table(kwk::as<K>(), kwk::of_shape = shp, kwk::storage_order = kwk::aos_order);
   TTS_EQUAL(soaos->topology().offset<0>(), 0u);
   TTS_EQUAL(soaos->topology().offset<1>(), 8u);
 
-  // AoSoA -> SoAoS : the destination coordinate holds the SOURCE's C-order element.
-  kwk::copy(soaos, aosoa);
+  // flat SoA -> AoS : the destination coordinate holds the SOURCE's C-order element.
+  kwk::copy(soaos, soa);
   for(int g0 = 0; g0 < 2; ++g0)
     for(int g1 = 0; g1 < 2; ++g1)
       for(int t0 = 0; t0 < 3; ++t0)
         for(int t1 = 0; t1 < 2; ++t1)
         {
-          int const  e = g0 * 12 + g1 * 6 + t0 * 2 + t1; // blocked C : the grid paces by the tile
+          int const  e = g0 * 12 + g1 * 6 + t0 * 2 + t1; // flat C : the C-order element
           auto const r = soaos[ g0, g1, t0, t1 ];
           TTS_EQUAL(kumi::get<0>(r), e);
           TTS_EQUAL(kumi::get<1>(r), e * 0.5);
         }
 
-  // SoAoS -> AoSoA : the destination coordinate holds the SOURCE's Fortran-order element.
+  // AoS -> flat SoA : the destination coordinate holds the SOURCE's Fortran-order element.
   auto src_f =
       kwk::table(kwk::source = src, kwk::of_shape = shp, kwk::storage_order = kwk::aos_order);
   auto dst_c = kwk::table(kwk::as<K>(), kwk::of_shape = shp);
@@ -350,8 +353,7 @@ TTS_CASE("Weird copy : coordinate-wise transpose between tiled SoA (AoSoA) and t
       for(int t0 = 0; t0 < 3; ++t0)
         for(int t1 = 0; t1 < 2; ++t1)
         {
-          int const e =
-              g0 + 2 * g1 + 4 * t0 + 12 * t1; // blocked Fortran : tile [1, 3] x grid count
+          int const  e = g0 + 2 * g1 + 4 * t0 + 12 * t1; // Fortran : the record run paces it
           auto const r = dst_c[ g0, g1, t0, t1 ];
           TTS_EQUAL(kumi::get<0>(r), e);
           TTS_EQUAL(kumi::get<1>(r), e * 0.5);
@@ -369,7 +371,7 @@ TTS_CASE("Weird copy : from a tile sub-view (tiled source) into a flat destinati
   std::vector<K> src;
   for(int i = 0; i < 24; ++i) src.push_back(kumi::tuple {i, i * 0.5});
 
-  // SoA-tiled source : tile (1,0) holds C elements 12..17.
+  // flat-SoA source : tile (1,0) holds C elements 12..17.
   auto v    = kwk::table(kwk::source = src, kwk::of_shape = shp);
   auto tile = v[ 1, 0 ];
   TTS_EQUAL(tile->size(), 6u);
@@ -384,7 +386,7 @@ TTS_CASE("Weird copy : from a tile sub-view (tiled source) into a flat destinati
       TTS_EQUAL(kumi::get<1>(r), e * 0.5);
     }
 
-  // SoAoS source : tile (1,1) starts at Fortran element 3, inner strides {4, 12}.
+  // AoS source : tile (1,1) starts at Fortran element 3, inner strides {4, 12}.
   auto v2 = kwk::table(kwk::source = src, kwk::of_shape = shp, kwk::storage_order = kwk::aos_order);
   auto tile2 = v2[ 1, 1 ];
   TTS_EQUAL(tile2->size(), 6u);
@@ -393,7 +395,7 @@ TTS_CASE("Weird copy : from a tile sub-view (tiled source) into a flat destinati
   for(int t0 = 0; t0 < 3; ++t0)
     for(int t1 = 0; t1 < 2; ++t1)
     {
-      int const  e = 3 + 4 * t0 + 12 * t1; // blocked Fortran : tile [1, 3] x grid count
+      int const  e = 3 + 4 * t0 + 12 * t1; // Fortran : the record run paces it
       auto const r = dst2[ t0, t1 ];
       TTS_EQUAL(kumi::get<0>(r), e);
       TTS_EQUAL(kumi::get<1>(r), e * 0.5);

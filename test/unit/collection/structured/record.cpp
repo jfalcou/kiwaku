@@ -14,8 +14,8 @@
 //==================================================================================================
 // Labeled record kinds (record-proxy) : a `kumi::record` with named fields flattens to the same
 // SoA leaves, and the element proxy mirrors the labeled nesting — a record of references that
-// unpacks by name and writes through to the blob. Covered over flat, tiled (AoSoA) and 3-deep
-// tiled shapes.
+// unpacks by name and writes through to the blob. Covered over flat, nested and 3-deep nested
+// shapes.
 //==================================================================================================
 TTS_CASE("Record kind : nested record field names via a labeled record wrapper")
 {
@@ -50,15 +50,16 @@ TTS_CASE("Record kind : nested record field names via a labeled record wrapper")
   TTS_EQUAL(kumi::get<0>(kumi::get<kumi::name<"v"> {}>(rec)), 1.f);
 };
 
-TTS_CASE("Record kind : labeled record containing a tuple, over a tiled (AoSoA) shape")
+TTS_CASE("Record kind : labeled record containing a tuple, over a nested shape (flat SoA)")
 {
   using namespace kwk::literals;
   using V  = kumi::tuple<float, double>;
   using K  = kumi::record<kumi::field<kumi::name<"vec">, V>, kumi::field<kumi::name<"tag">, int>>;
-  // flattened leaves : float@0 double@8 int@16 (R = 24, packed sum 16)
+  // flattened leaves : float@0 double@8 int@16 (record footprint R = 24)
 
-  // 2x3 grid of 2x2 SoA tiles : flat axes [g0, g1, t0, t1] of extents [2, 3, 2, 2], 24 records.
-  // Intra-tile origins pack at 4 * {0, 4, 12} = {0, 16, 48}.
+  // A 2x3 grid of 2x2 tiles : flat axes [g0, g1, t0, t1] of extents [2, 3, 2, 2], 24 records. The
+  // record axis is spliced FIRST (SoA), so the reading is the flat SoA over the WHOLE domain :
+  // 24 elements per leaf, leaf 1 after 24·4 = 96 (aligned), leaf 2 after 96 + 24·8 = 288.
   auto shp = kwk::shape {
       2_c, 3_c, kwk::shape {2_c, 2_c}
   };
@@ -73,8 +74,8 @@ TTS_CASE("Record kind : labeled record containing a tuple, over a tiled (AoSoA) 
   TTS_EQUAL(v->size(), 24u);
   TTS_EQUAL(v->kind(), (kwk::as<K>()));
   TTS_EQUAL(v->topology().offset<0>(), 0u);
-  TTS_EQUAL(v->topology().offset<1>(), 16u);
-  TTS_EQUAL(v->topology().offset<2>(), 48u);
+  TTS_EQUAL(v->topology().offset<1>(), 96u);
+  TTS_EQUAL(v->topology().offset<2>(), 288u);
 
   // Full-coordinate reads through the named-field proxy : e = g0*12 + g1*4 + t0*2 + t1.
   for(int g0 = 0; g0 < 2; ++g0)
@@ -111,7 +112,7 @@ TTS_CASE("Record kind : labeled record containing a tuple, over a tiled (AoSoA) 
   TTS_EQUAL((f1[ 0, 2, 0, 1 ]), 13.5);
   TTS_EQUAL((f2[ 1, 1, 1, 1 ]), 133);
 
-  // Sliced field views down to a tile pace by the leaf size, not the product byte sum.
+  // Sliced field views down to a tile pace by the leaf size.
   auto f1v = f1[ 1, 2 ]; // elements 20..23
   TTS_EQUAL(f1v->size(), 4u);
   for(int t0 = 0; t0 < 2; ++t0)
@@ -130,7 +131,7 @@ TTS_CASE("Record kind : labeled record containing a tuple, over a tiled (AoSoA) 
   TTS_EQUAL((f2[ 1, 0, 1, 0 ]), -9);
   TTS_EQUAL(kumi::get<0>(kumi::get<kumi::name<"vec"> {}>(r14)), 3.5f); // sibling untouched
 
-  // Copy into a fresh tiled region of the same shape.
+  // Copy into a fresh region of the same nested shape.
   auto dst = kwk::table(kwk::as<K>(), kwk::of_shape = shp);
   kwk::copy(dst, v);
   auto const rc  = dst[ 0, 2, 1, 1 ]; // element 11
@@ -140,14 +141,17 @@ TTS_CASE("Record kind : labeled record containing a tuple, over a tiled (AoSoA) 
   TTS_EQUAL(kumi::get<kumi::name<"tag"> {}>(rc), 77);
 };
 
-TTS_CASE("Record kind : labeled record containing a tuple, over a 3-deep tiled (AoSoA) shape")
+TTS_CASE("Record kind : labeled record containing a tuple, over a 3-deep nested shape (nested "
+         "readout)")
 {
   using namespace kwk::literals;
   using V  = kumi::tuple<float, double>;
   using K  = kumi::record<kumi::field<kumi::name<"vec">, V>, kumi::field<kumi::name<"tag">, int>>;
-  // leaves float@0 double@8 int@16 ; intra-tile origins pack at 16 * {0, 4, 12} = {0, 64, 192}
+  // leaves float@0 double@8 int@16 ; the NESTED readout : the record's top-level elements (vec,
+  // tag) pace the shape's block hierarchy (16, then 4) — vec.x @ 0, vec.y @ 16 (after 4 floats in
+  // the first sub-block), tag @ 192 (after the 16-element vec run : 4 sub-blocks · 48).
 
-  // 3-deep : 2x3 grid of 2x2 grids of 2x2 SoA tiles. Flat axes [g0, g1, a0, a1, b0, b1] of
+  // 3-deep : 2x3 grid of 2x2 grids of 2x2 tiles. Flat axes [g0, g1, a0, a1, b0, b1] of
   // extents [2, 3, 2, 2, 2, 2] (C order), 96 records.
   auto shp = kwk::shape {
       2_c, 3_c, kwk::shape {2_c, 2_c, kwk::shape {2_c, 2_c}}
@@ -162,7 +166,7 @@ TTS_CASE("Record kind : labeled record containing a tuple, over a 3-deep tiled (
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
   TTS_EQUAL(v->size(), 96u);
   TTS_EQUAL(v->topology().offset<0>(), 0u);
-  TTS_EQUAL(v->topology().offset<1>(), 64u);
+  TTS_EQUAL(v->topology().offset<1>(), 16u);
   TTS_EQUAL(v->topology().offset<2>(), 192u);
 
   // Full-coordinate reads : e = g0*48 + g1*16 + a0*8 + a1*4 + b0*2 + b1.
@@ -191,13 +195,13 @@ TTS_CASE("Record kind : labeled record containing a tuple, over a 3-deep tiled (
   TTS_EQUAL(kumi::get<0>(kumi::get<kumi::name<"vec"> {}>(r95)), 47.5f);
   TTS_EQUAL(kumi::get<kumi::name<"tag"> {}>(r95), 285);
 
-  // Field views over the 3-deep shape ; slicing keeps the blocked pacing while a slice down to
-  // the tile paces by the leaf size.
+  // Field views over the 3-deep nested readout ; slicing keeps the nested pacing while a slice
+  // down to the innermost tile paces by the leaf size.
   auto f2 = kwk::get<2>(v);
   TTS_EQUAL(f2->kind(), (kwk::as<int>()));
   TTS_EQUAL((f2[ 1, 2, 0, 0, 0, 0 ]), 240);
   TTS_EQUAL((f2[ 0, 1, 1, 1, 1, 1 ]), 93);
-  auto f2b = f2[ 1, 2 ]; // still blocked : inner {2, 2, {2, 2}}
+  auto f2b = f2[ 1, 2 ]; // still nested : inner {2, 2, {2, 2}}
   TTS_EQUAL((f2b[ 1, 0, 1, 1 ]), 273);
   auto f2t = f2[ 1, 2, 1, 1 ]; // flat tile {2, 2} : elements 92..95
   TTS_EQUAL(f2t->size(), 4u);

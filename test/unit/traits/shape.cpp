@@ -91,39 +91,39 @@ TTS_CASE("traits : is_static_nested_v marks the valid nested readings")
 };
 
 //==================================================================================================
-// `kwk::__::innermost_extent` : the block length the blocked readings (the field-penultimate
-// arrangement, the tiled SoA) pace in units of — the inner group's element count for a statically
-// nested shape, the last axis' extent for a static flat one, 0 otherwise (a dynamic inner group or
-// a 0-D shape). It is a fact of the SHAPE, read off the same traits it is built from.
+// `kwk::__::last_extent` : the extent of the shape's last FLAT axis — the block length the blocked
+// reading (the record axis spliced penultimate) paces in units of. A nested extent is descended
+// into down to its own last extent, so the answer is a single flat axis' extent — never a group
+// product. 0 when that extent is dynamic (a wildcard) or the shape has no axis.
 //==================================================================================================
-TTS_CASE("traits : innermost_extent reads the shape's flat inner-block length")
+TTS_CASE("traits : last_extent reads the shape's last flat axis extent")
 {
   using namespace kwk::literals;
 
-  // Statically nested : the inner group's element count (the product of its flattened extents).
+  // Statically nested : the last flat axis inside the inner group (NOT the inner group's product).
   auto nested = kwk::shape {
       2_c, kwk::shape {3_c, 4_c}
   };
   using nested_t = std::remove_cvref_t<decltype(nested)>;
-  TTS_CONSTEXPR_EQUAL((kwk::__::innermost_extent<nested_t>()), std::size_t {12});
+  TTS_CONSTEXPR_EQUAL((kwk::__::last_extent<nested_t>()), std::size_t {4});
 
   // Flat static : the last axis' extent.
   using flat_t = kwk::shape<2, 4>;
-  TTS_CONSTEXPR_EQUAL((kwk::__::innermost_extent<flat_t>()), std::size_t {4});
+  TTS_CONSTEXPR_EQUAL((kwk::__::last_extent<flat_t>()), std::size_t {4});
 
   // Flat dynamic : no static extent — 0 (the blocked reading never engages).
   using flat_dyn_t = std::remove_cvref_t<decltype(kwk::shape {2_c, 3})>;
-  TTS_CONSTEXPR_EQUAL((kwk::__::innermost_extent<flat_dyn_t>()), std::size_t {0});
+  TTS_CONSTEXPR_EQUAL((kwk::__::last_extent<flat_dyn_t>()), std::size_t {0});
 
-  // Nested with a dynamic inner group : not a static nested reading — 0.
+  // Nested with a dynamic last extent : 0.
   auto nested_dyn = kwk::shape {
       2_c, kwk::shape {3_c, kwk::_}
   };
   using nested_dyn_t = std::remove_cvref_t<decltype(nested_dyn)>;
-  TTS_CONSTEXPR_EQUAL((kwk::__::innermost_extent<nested_dyn_t>()), std::size_t {0});
+  TTS_CONSTEXPR_EQUAL((kwk::__::last_extent<nested_dyn_t>()), std::size_t {0});
 
   // 0-D : no extent at all — 0.
-  TTS_CONSTEXPR_EQUAL((kwk::__::innermost_extent<kwk::shape<>>()), std::size_t {0});
+  TTS_CONSTEXPR_EQUAL((kwk::__::last_extent<kwk::shape<>>()), std::size_t {0});
 };
 
 //==================================================================================================

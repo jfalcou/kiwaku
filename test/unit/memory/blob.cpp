@@ -38,12 +38,11 @@ TTS_CASE("fiber - a flat strictly-positive array (a uniform space is a bare fibe
   // The space's axes : a scalar kind over a flat shape is the contiguous `index · sizeof`
   // walk — the axes (read with the shape) the read takes in place of the shape.
   auto const shp  = kwk::shape {4u};
-  using shp_t     = std::remove_cvref_t<decltype(shp)>;
-  auto    ax      = kwk::__::axes_of<double, shp_t, kwk::__::soa_order_t> {};
+  auto       ax   = kwk::__::axes_of<double, kwk::__::soa_order_t> {};
 
   // operator() returns a reference into the array; a flat shape is the contiguous reading
   // (index * sizeof), which for a homogeneous array is exactly the contiguous layout.
-  double* a       = reinterpret_cast<double*>(base);
+  double*    a    = reinterpret_cast<double*>(base);
   a[ 0 ]          = 1.5;
   a[ 2 ]          = 3.5;
   double const v0 = uniform(base, 0u, ax, shp);
@@ -57,9 +56,8 @@ TTS_CASE("fiber - a flat strictly-positive array (a uniform space is a bare fibe
 
   // A nested shape reads the same contiguous region (a one-leaf space has no outer/inner
   // distinction).
-  auto const nested      = kwk::shape {2u, 2u};
-  using nested_shp_t     = std::remove_cvref_t<decltype(nested)>;
-  auto         nested_ax = kwk::__::axes_of<double, nested_shp_t, kwk::__::soa_order_t> {};
+  auto const   nested    = kwk::shape {2u, 2u};
+  auto         nested_ax = kwk::__::axes_of<double, kwk::__::soa_order_t> {};
   double const t3        = uniform(base, 3u, nested_ax, nested);
   TTS_EQUAL(t3, a[ 3 ]);
 };
@@ -99,11 +97,10 @@ TTS_CASE("bundle - product mode: one SoA fiber per field, the byte world is the 
 
   auto const shp = kwk::shape {2u};
   // The space's axes : flat SoA over (int, double) — each leaf paces by its own size.
-  using shp_t    = std::remove_cvref_t<decltype(shp)>;
-  auto ax        = kwk::__::axes_of<record, shp_t, kwk::__::soa_order_t> {};
+  auto       ax  = kwk::__::axes_of<record, kwk::__::soa_order_t> {};
 
-  auto r0        = product(base, 0u, ax, shp);
-  auto r1        = product(base, 1u, ax, shp);
+  auto       r0  = product(base, 0u, ax, shp);
+  auto       r1  = product(base, 1u, ax, shp);
   TTS_EQUAL(kumi::get<0>(r0), 7);
   TTS_EQUAL(kumi::get<1>(r0), 1.25);
   TTS_EQUAL(kumi::get<0>(r1), 9);
@@ -140,7 +137,7 @@ TTS_CASE("bundle - field views are bare fibers over the parent's axes kept whole
   // A flat shape's leaf step is the plain `index · sizeof(leaf)` walk.
   TTS_TYPE_IS((kwk::as_fiber_t<int>), (kwk::fiber_t<int, 0>));
   using flat_sht = kwk::shape<1>;
-  using flat_axt = kwk::__::axes_of<record, flat_sht, kwk::__::soa_order_t>;
+  using flat_axt = kwk::__::axes_of<record, kwk::__::soa_order_t>;
   TTS_EQUAL((flat_axt::step<flat_sht>(std::size_t {3}, sizeof(int))),
             std::size_t {12}); // 3 · sizeof(int)
   TTS_EQUAL((flat_axt::step<flat_sht>(std::size_t {3}, sizeof(long))),
@@ -155,7 +152,7 @@ TTS_CASE("bundle - field views are bare fibers over the parent's axes kept whole
       bundle<record, kwk::fiber_t<int, 0>, kwk::fiber_t<long, 8>, kwk::fiber_t<double, 16>>;
   // Constructible with (redundant) origins — the absorbed static origins validate them.
   [[maybe_unused]] aosp aos {kwk::_, kwk::_, kwk::_};
-  using aos_axt = kwk::__::axes_of<record, flat_sht, kwk::__::aos_order_t>;
+  using aos_axt = kwk::__::axes_of<record, kwk::__::aos_order_t>;
   TTS_EQUAL((aos_axt::step<flat_sht>(std::size_t {2}, sizeof(int))),
             std::size_t {48}); // 2 · R, R = 24
   TTS_EQUAL((aos_axt::step<flat_sht>(std::size_t {2}, sizeof(double))),

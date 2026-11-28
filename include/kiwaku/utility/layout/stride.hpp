@@ -212,17 +212,22 @@ namespace kwk
     @return the canonical `stride_t` of `t` for the given order.
   **/
   //====================================================================================================================
-  template<kumi::concepts::product_type T, storage_order_descriptor order>
-  constexpr auto to_stride(T&& t, storage_order_option<order> const&) noexcept
+  // The descriptor rides on the template parameters (defaulted from the option's type) rather
+  // than on a local variable : the generate-lambdas below use `O.generator(...)` as a template
+  // argument, and GCC 16 ICEs (tsubst_expr) when that call reaches a REFERENCE-CAPTURED local
+  // descriptor instead of a template parameter. The option's RULE is deliberately not read here
+  // : the stride is the spatial fact, independent of the record axis' splice position.
+  template<kumi::concepts::product_type T, typename Opt, storage_order_descriptor O = Opt::desc>
+  constexpr auto to_stride(T&& t, Opt const&) noexcept
   {
     if constexpr(kumi::concepts::empty_product_type<T>) return kwk::stride_t {};
-    else if constexpr(order == kwk::row_major_order)
+    else if constexpr(O == kwk::row_major_order)
     {
       auto&& strd = as_stride(
           kumi::exclusive_scan_right(kumi::function::multiplies, kumi::flatten_all(t), fixed<1>));
       return kwk::__::layout_cast<T>(KWK_FWD(strd));
     }
-    else if constexpr(order == kwk::column_major_order)
+    else if constexpr(O == kwk::column_major_order)
     {
       auto&& strd = as_stride(
           kumi::exclusive_scan_left(kumi::function::multiplies, kumi::flatten_all(t), fixed<1>));
@@ -236,7 +241,7 @@ namespace kwk
       auto           flat = kumi::flatten_all(KWK_FWD(t));
       constexpr auto N    = kumi::size_v<decltype(flat)>;
       constexpr auto perm = kumi::generate<N>(
-          [ & ](auto i) { return kumi::index<order.generator(static_cast<int>(i), N)>; });
+          [ & ](auto i) { return kumi::index<O.generator(static_cast<int>(i), N)>; });
 
       auto permuted = kumi::apply([ & ]<std::size_t... I>(kumi::index_t<I>...)
                                   { return kumi::reorder<I...>(KWK_FWD(flat)); },
@@ -248,7 +253,7 @@ namespace kwk
       // TRUE inverse (the preimage) : applying the descriptor again would only invert it for
       // self-inverse (involution) orders.
       constexpr auto inv = kumi::generate<N>(
-          [ & ](auto i) { return kumi::index<__::inv_slot<static_cast<int>(i), 0, N, order>()>; });
+          [ & ](auto i) { return kumi::index<__::inv_slot<static_cast<int>(i), 0, N, O>()>; });
 
       auto unpermuted = kumi::apply(
           [ & ]<std::size_t... P>(kumi::index_t<P>...) { return kumi::reorder<P...>(tmp); }, inv);

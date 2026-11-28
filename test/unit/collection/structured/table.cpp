@@ -642,14 +642,14 @@ TTS_CASE("Product kind : the balanced nested kind is order-invariant (the readou
     }
 };
 
-TTS_CASE(
-    "Product kind : the unbalanced nested kind over a nested shape reads the flat single-W walk")
+TTS_CASE("Product kind : the unbalanced nested kind over a nested shape reads the nested readout")
 {
   using namespace kwk::literals;
   // A scalar leaf beside a nested pair : the leaves sit at different depths (1 and 2), so the
-  // kind is NOT balanced — the nested readout's gate is false and the space reads its flat leaves
-  // through the standard blocked single-W walk (W = the inner group, 4 elements), exactly as a
-  // flat 3-leaf record would.
+  // kind is NOT balanced — but the nested readout's gate is keyed on (the kind carries a nested
+  // element, the shape carries a block hierarchy of depth >= 2), not on the balance : the space
+  // paces its top-level elements (the int, the pair) against the shape's two block levels (2,
+  // then 4), innermost onto innermost.
   using K  = kumi::tuple<int, kumi::tuple<int, int>>;
   using S  = kwk::shape_t<kwk::shape(2_c, kwk::shape(2_c))>;
   auto shp = S {};
@@ -664,15 +664,21 @@ TTS_CASE(
   TTS_EQUAL(v->size(), 4u);
   TTS_EQUAL(v->kind(), (kwk::as<K>()));
 
-  // The flat single-W blocked walk : W = 4 (the inner group), P = the aligned 4-element footprint
-  // of the 3-leaf record = 48. Leaf J of element e at origin_J + (e/4)*48 + (e%4)*4 ; e < 4 so
-  // (e/4) = 0 — origins {0, 16, 32}, pitch 4.
-  std::size_t const origin[ 3 ] = {0, 16, 32};
+  // The nested readout : the int paces 2-element sub-blocks of 8 bytes (16 over the 4-element
+  // block), the pair its 16-byte sub-blocks (32 over the block) — one 4-element block is 48
+  // bytes. Origins {0, 16, 24} ; leaf J of element e at origin_J + (e/4)*48 + (e%4)/2 * the
+  // leaf's sub-block footprint (8 for the int, 16 for the pair's leaves) + (e%4)%2*4.
+  TTS_EQUAL(v->topology().offset<0>(), 0u);
+  TTS_EQUAL(v->topology().offset<1>(), 16u);
+  TTS_EQUAL(v->topology().offset<2>(), 24u);
+  std::size_t const origin[ 3 ] = {0, 16, 24};
+  std::size_t const pitch[ 3 ]  = {8, 16, 16};
   auto const*       b           = reinterpret_cast<unsigned char const*>(v->storage().data());
   for(int e = 0; e < 4; ++e)
     for(int j = 0; j < 3; ++j)
     {
-      std::size_t const off = origin[ j ] + (std::size_t(e) / 4) * 48 + (std::size_t(e) % 4) * 4;
+      std::size_t const off = origin[ j ] + (std::size_t(e) / 4) * 48 +
+                              (std::size_t(e) % 4) / 2 * pitch[ j ] + (std::size_t(e) % 4) % 2 * 4;
       TTS_EQUAL(*reinterpret_cast<int const*>(b + off), 100 * (j + 1) + e);
     }
 

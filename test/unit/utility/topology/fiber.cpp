@@ -123,8 +123,7 @@ TTS_CASE("Fiber : the read path — index * byte_stride over the blob base")
   fiber<float, 8u> f {};
   auto const       shp = kwk::shape {4u};
   // The space's axes : a scalar kind is the contiguous `index · sizeof(float)` walk.
-  using shp_t          = std::remove_cvref_t<decltype(shp)>;
-  auto ax              = __::axes_of<float, shp_t, __::soa_order_t> {};
+  auto             ax  = __::axes_of<float, __::soa_order_t> {};
 
   // data() is the region's base : the blob base plus the (possibly runtime) origin.
   TTS_EQUAL(static_cast<void const*>(f.data(blob.data())),
@@ -136,14 +135,13 @@ TTS_CASE("Fiber : the read path — index * byte_stride over the blob base")
 
   // A nested shape reads the same contiguous region (a one-leaf space has no outer/inner
   // distinction).
-  auto const nested  = kwk::shape {2u, 2u};
-  using nested_shp_t = std::remove_cvref_t<decltype(nested)>;
-  auto nested_ax     = __::axes_of<float, nested_shp_t, __::soa_order_t> {};
+  auto const nested    = kwk::shape {2u, 2u};
+  auto       nested_ax = __::axes_of<float, __::soa_order_t> {};
   TTS_EQUAL(f(blob.data(), 2u, nested_ax, nested), 3.f);
 
-  // The axes' step : the index-dependent byte offset inside the region.
-  TTS_EQUAL((std::remove_cvref_t<decltype(ax)>::step<std::remove_cvref_t<decltype(shp)>>(
-                std::size_t {3}, sizeof(float))),
+  // The axes' step : the index-dependent byte offset inside the region (read with the shape).
+  using shp_t = std::remove_cvref_t<decltype(shp)>;
+  TTS_EQUAL((std::remove_cvref_t<decltype(ax)>::step<shp_t>(std::size_t {3}, sizeof(float))),
             std::size_t {3} * sizeof(float));
 };
 
@@ -210,7 +208,7 @@ TTS_CASE("Bundle : a uniform kind is a bare fiber, never a one-fiber bundle")
   // The region's byte size is the space's axes' `region_bytes` sizing fact : count * sizeof(Kind)
   // for a uniform kind, whatever the shape.
   using shp_t = kwk::shape_t<7u>;
-  using ax_t  = kwk::__::axes_of<K, shp_t, kwk::__::soa_order_t>;
+  using ax_t  = kwk::__::axes_of<K, kwk::__::soa_order_t>;
   TTS_EQUAL((ax_t::region_bytes<shp_t>(std::size_t {7})), std::size_t {7} * sizeof(float));
 };
 

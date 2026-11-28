@@ -544,10 +544,9 @@ namespace kwk
         // the read site : a field view (or a sub-view of one) keeps the parent's axes carried in
         // the bag (a leaf-only kind cannot re-derive the parent's multi-leaf record geometry),
         // every other space derives them from its (kind, shape, order) once, here.
-        auto space_axes =
-            get<__::axes>(bag)
-                .or_else([ & ] { return kwk::__::axes_of<element_e, shapetype, order_t> {}; })
-                .value;
+        auto space_axes = get<__::axes>(bag)
+                              .or_else([ & ] { return kwk::__::axes_of<element_e, order_t> {}; })
+                              .value;
         return build_layout<std::remove_cvref_t<decltype(kind)>,
                             shapetype,
                             stridetype,

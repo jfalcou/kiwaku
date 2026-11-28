@@ -17,6 +17,33 @@
 
 namespace kwk
 {
+  namespace __
+  {
+    //================================================================================================================
+    // The SPLICE RULE : where the record axis (the leaf axis of a product kind) splices into the
+    // ordered list of the space's spatial axes (slowest to fastest). The three rules are the three
+    // arrangements :
+    //   + splice_first       : the record axis is FIRST  — SoA (each leaf a contiguous fiber).
+    //   + splice_penultimate : the record axis is PENULTIMATE — AoSoA (the field run is grouped
+    //     into blocks over the last spatial axis).
+    //   + splice_last        : the record axis is LAST   — AoS (records interleaved).
+    //
+    // The rule is a fact of the storage-order OPTION (a type parameter, not of the descriptor) :
+    // two orders that pace the spatial axes the same way (the same descriptor) can still differ
+    // in the record axis' splice position, and are then distinct option types. A scalar space
+    // carries no record axis, so the rule is unobservable there.
+    //================================================================================================================
+    struct splice_first
+    {
+    };
+    struct splice_penultimate
+    {
+    };
+    struct splice_last
+    {
+    };
+  } // namespace __
+
   //====================================================================================================================
   /**
     @class storage_order_descriptor
@@ -73,12 +100,6 @@ namespace kwk
   inline constexpr storage_order_descriptor __column_major_desc = [](int i, int n)
   { return n - 1 - i; };
 
-  // The AoSoA descriptor : the identity (row-major) spatial permutation — it is a DISTINCT
-  // function pointer from `__row_major_desc` (a separately-written stateless lambda), so
-  // `aosoa_order` is a distinct storage-order type from `soa_order` even though both pace the
-  // spatial axes the same way : what differs is the field axis' position, read off the type below.
-  inline constexpr storage_order_descriptor __aosoa_desc = [](int i, int) { return i; };
-
   //====================================================================================================================
   /**
     @class storage_order_option
@@ -86,25 +107,29 @@ namespace kwk
     @brief Compile-time storage order option
 
     An empty (EBO-able) option carrying a `storage_order_descriptor` as a non-type template
-    parameter — the order is a compile-time permutation of the dimensions, so storing it in a
+    parameter and a splice rule as a type parameter — the order is a compile-time permutation of
+    the dimensions plus the record axis' splice position among them, so storing it in a
     collection costs zero bytes and threading it to the topology's read is a zero-cost,
     compile-time-typed argument. The presets `kwk::row_major_order`, `kwk::column_major_order`,
     `kwk::soa_order` and `kwk::aos_order` are values of this type.
 
     @tparam O the storage order descriptor carried by the option.
+    @tparam Rule the splice rule (the record axis' position among the spatial axes) :
+            `__::splice_first` (the default), `__::splice_penultimate` or `__::splice_last`.
 
     ## Example:
     @include doc/layout.cpp
   **/
   //====================================================================================================================
-  template<storage_order_descriptor O>
-  struct storage_order_option : __::self_property<storage_order_option<O>, __::storage_order_id>
+  template<storage_order_descriptor O, typename Rule = __::splice_first>
+  struct storage_order_option
+      : __::self_property<storage_order_option<O, Rule>, __::storage_order_id>
   {
     //================================================================================================================
     /**
       @brief The storage order descriptor carried by the option
 
-      The function-pointer NTTP is the option's single fact. The member is NOT named `order` :
+      The function-pointer NTTP is the option's spatial fact. The member is NOT named `order` :
       that name belongs to the `order()` member below, matching the `kind()` / `shape()` idiom.
     **/
     //================================================================================================================
@@ -135,19 +160,30 @@ namespace kwk
       return std::forward_like<Self>(static_cast<self_t&>(self));
     }
 
-    template<storage_order_descriptor P>
-    constexpr bool operator==(storage_order_option<P> const&) const noexcept
+    template<storage_order_descriptor P, typename R>
+    constexpr bool operator==(storage_order_option<P, R> const&) const noexcept
     {
-      return O == P;
+      return O == P && std::is_same_v<Rule, R>;
     }
 
     template<typename CharT, typename Traits>
     friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                          storage_order_option const&) noexcept
     {
-      if constexpr(O == __row_major_desc) return os << "Storage Order : Row Major";
-      else if constexpr(O == __column_major_desc) return os << "Storage Order : Column Major";
-      else if constexpr(O == __aosoa_desc) return os << "Storage Order : AoSoA";
+      if constexpr(O == __row_major_desc)
+      {
+        if constexpr(std::is_same_v<Rule, __::splice_first>)
+          return os << "Storage Order : Row Major";
+        else if constexpr(std::is_same_v<Rule, __::splice_penultimate>)
+          return os << "Storage Order : AoSoA";
+        else return os << "Storage Order : Custom";
+      }
+      else if constexpr(O == __column_major_desc)
+      {
+        if constexpr(std::is_same_v<Rule, __::splice_last>)
+          return os << "Storage Order : Column Major";
+        else return os << "Storage Order : Custom";
+      }
       else return os << "Storage Order : Custom";
     }
   };
@@ -160,7 +196,7 @@ namespace kwk
     @brief Row-major storage order : the last dimension is the fastest (stride 1)
   **/
   //====================================================================================================================
-  inline constexpr storage_order_option<__row_major_desc>    row_major_order {};
+  inline constexpr storage_order_option<__row_major_desc, __::splice_first>   row_major_order {};
 
   //====================================================================================================================
   /**
@@ -168,7 +204,7 @@ namespace kwk
     @brief Column-major storage order : the first dimension is the fastest (stride 1)
   **/
   //====================================================================================================================
-  inline constexpr storage_order_option<__column_major_desc> column_major_order {};
+  inline constexpr storage_order_option<__column_major_desc, __::splice_last> column_major_order {};
 
   //====================================================================================================================
   /**
@@ -178,12 +214,13 @@ namespace kwk
     SoA / AoS storage-order tags — public, user-facing constants. Both are *values* of the same
     `storage_order_option<...>` type as `row_major_order` / `column_major_order`, so they double
     as the bundle's order tag AND the layout storage-order option. SoA (structure-of-arrays /
-    per-*leaf* contiguous) is the canonical default and maps to the row-major descriptor; AoS
-    (array-of-structures / interleaved records) maps to the column-major descriptor, which
-    transposes a product kind so its leaf axis becomes the fast one.
+    per-*leaf* contiguous) is the canonical default and splices the record axis FIRST (the
+    row-major descriptor); AoS (array-of-structures / interleaved records) splices it LAST (the
+    column-major descriptor), which transposes a product kind so its leaf axis becomes the fast
+    one.
   **/
   //====================================================================================================================
-  inline constexpr storage_order_option<__row_major_desc>    soa_order {};
+  inline constexpr storage_order_option<__row_major_desc, __::splice_first>   soa_order {};
 
   //====================================================================================================================
   /**
@@ -191,21 +228,22 @@ namespace kwk
     @brief AoS (array-of-structures) storage order : product records are interleaved.
   **/
   //====================================================================================================================
-  inline constexpr storage_order_option<__column_major_desc> aos_order {};
+  inline constexpr storage_order_option<__column_major_desc, __::splice_last> aos_order {};
 
   //====================================================================================================================
   /**
     @ingroup layout-utility
     @brief AoSoA (array-of-structures-of-arrays) storage order : the field run is grouped into
-    blocks over the innermost axis
+    blocks over the last spatial axis
 
-    The spatial axes pace as for SoA (the identity / row-major permutation), but the field axis
-    sits just before the innermost axis, so the product record is stored as blocks of a SoA field
-    run over the innermost axis. It is a byte-world arrangement distinct from SoA on a flat shape
-    (which SoA reads flat) and identical to the tiled SoA reading over a nested shape.
+    The spatial axes pace as for SoA (the identity / row-major descriptor), but the record axis
+    splices PENULTIMATE — just before the last spatial axis — so the product record is stored as
+    blocks of a SoA field run over that axis. It is a byte-world arrangement distinct from SoA on
+    a flat shape (which SoA reads flat) : the descriptor is shared with `soa_order`, the splice
+    rule is what makes the two option types differ.
   **/
   //====================================================================================================================
-  inline constexpr storage_order_option<__aosoa_desc>        aosoa_order {};
+  inline constexpr storage_order_option<__row_major_desc, __::splice_penultimate> aosoa_order {};
 
   namespace __
   {

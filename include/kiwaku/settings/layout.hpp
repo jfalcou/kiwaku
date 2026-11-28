@@ -44,10 +44,12 @@ namespace kwk
 
     struct storage_order_id : kumi::identifier<storage_order_id>
     {
-      template<storage_order_descriptor O>
-      constexpr auto operator=(storage_order_option<O>) const noexcept
+      // Both parameters : the descriptor (a NTTP) and the splice rule (a type) — a single-NTTP
+      // overload would silently stop matching a non-default-rule option (the penultimate splice).
+      template<storage_order_descriptor O, typename R>
+      constexpr auto operator=(storage_order_option<O, R>) const noexcept
       {
-        return storage_order_option<O> {};
+        return storage_order_option<O, R> {};
       }
 
       template<typename Func>

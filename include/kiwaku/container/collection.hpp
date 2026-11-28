@@ -161,9 +161,10 @@ namespace kwk
     // sub-view through the builder with the collection as a collection source, and the re-base is
     // nothrow when neither of its type-settleable throw sources can fire :
     //  - the blocked-rebase gate, which throws KWK_ERROR when the collection's own reading is
-    //    blocked (AoSoA / tiled) over its own shape and not NESTED-blocked (a nested-blocked
-    //    reading paces its leaves through a block-length hierarchy the single-`W` gate cannot
-    //    express, so its re-base is left to its own composition);
+    //    blocked (the record axis spliced penultimate over a static last extent) over its own
+    //    shape and not NESTED-blocked (a nested-blocked reading paces its leaves through a
+    //    block-length hierarchy the single-`W` gate cannot express, so its re-base is left to its
+    //    own composition);
     //  - the canonical-stride backstop, which only exists for a dynamic (shape, stride) — a
     //    fully static geometry compiles it out.
     // The re-base's remaining checks (the offset bound, the region fit) are value-dependent and

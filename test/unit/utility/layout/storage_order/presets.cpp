@@ -12,38 +12,47 @@
 
 //==================================================================================================
 // The storage-order PRESETS over a structure (product) kind. The presets are values of the same
-// `storage_order_option` type — `row_major_order` / `soa_order` (c-order, the field axis first),
-// `column_major_order` / `aos_order` (fortran-order, the field axis last) and `aosoa_order` (the
-// field axis penultimate, a distinct type from `soa_order` even though it paces the spatial axes
-// the same way) — and they double as the layout storage-order option a built table carries. On a
-// structure kind the preset's observable effect is the field axis' POSITION among the space's
-// axes : these cases pin, for every preset, the inferred axes' tuple (the exact permutation), the
-// descriptor the preset carries, and the physical byte layout a built table lays down.
+// `storage_order_option` type — `row_major_order` / `soa_order` (c-order, the record axis spliced
+// first), `column_major_order` / `aos_order` (fortran-order, the record axis spliced last) and
+// `aosoa_order` (the record axis spliced penultimate, a distinct type from `soa_order` even though
+// it paces the spatial axes the same way) — and they double as the layout storage-order option a
+// built table carries. On a structure kind the preset's observable effect is the record axis'
+// SPLICE POSITION among the space's spatial axes : these cases pin, for every preset, the inferred
+// axes' type (the (record, order) fact), the descriptor the preset carries, and the physical byte
+// layout a built table lays down.
 //==================================================================================================
 
 TTS_CASE("Storage-order presets : the option values and their descriptors")
 {
   using namespace kwk;
 
-  // c-order (row-major) and SoA are the SAME descriptor : the field axis is first.
+  // c-order (row-major) and SoA are the SAME option : the same descriptor, the record axis spliced
+  // first.
   TTS_EQUAL(row_major_order, soa_order);
   TTS_EQUAL(row_major_order.desc, soa_order.desc);
   TTS_TYPE_IS((std::remove_cv_t<decltype(soa_order)>), (__::soa_order_t));
 
-  // fortran-order (column-major) and AoS are the SAME descriptor : the field axis is last.
+  // fortran-order (column-major) and AoS are the SAME option : the same descriptor, the record
+  // axis spliced last.
   TTS_EQUAL(column_major_order, aos_order);
   TTS_EQUAL(column_major_order.desc, aos_order.desc);
   TTS_TYPE_IS((std::remove_cv_t<decltype(aos_order)>), (__::aos_order_t));
 
-  // AoSoA paces the spatial axes as SoA does (the identity permutation), but it is a DISTINCT
-  // descriptor (a separately-written lambda, a different function pointer), so it is a distinct
-  // storage-order type : what differs is the field axis' position, read off the type.
-  TTS_EXPECT(aosoa_order.desc != soa_order.desc);
+  // AoSoA paces the spatial axes as SoA does (the SAME descriptor), but the record axis splices
+  // PENULTIMATE instead of first, so it is a distinct storage-order type : what differs is the
+  // splice rule, read off the type.
+  TTS_EQUAL(aosoa_order.desc, soa_order.desc);
   TTS_TYPE_IS((std::remove_cv_t<decltype(aosoa_order)>), (__::aosoa_order_t));
-  // Same spelling, distinct type : the function pointer is the type's single fact.
+  // Same descriptor, distinct type : the splice rule is the type's second fact.
   TTS_CONSTEXPR_EQUAL((std::is_same_v<std::remove_cv_t<decltype(aosoa_order)>,
                                       std::remove_cv_t<decltype(soa_order)>>),
                       false);
+  // The option types the three preset aliases name : the descriptor plus the splice rule, fully
+  // spelled (the rule is a type-level fact of the option, not a carried value).
+  TTS_TYPE_IS((__::soa_order_t), (storage_order_option<__row_major_desc, __::splice_first>));
+  TTS_TYPE_IS((__::aos_order_t), (storage_order_option<__column_major_desc, __::splice_last>));
+  TTS_TYPE_IS((__::aosoa_order_t),
+              (storage_order_option<__row_major_desc, __::splice_penultimate>));
 
   // The descriptors' dimension mapping : row-major keeps each dimension in place, column-major
   // reverses them.
@@ -53,7 +62,7 @@ TTS_CASE("Storage-order presets : the option values and their descriptors")
   TTS_EQUAL(aosoa_order.desc(1, 4), 1); // the identity spatial permutation
 };
 
-TTS_CASE("Storage-order presets on a structure : each preset fixes the field axis' position")
+TTS_CASE("Storage-order presets on a structure : each preset splices the record axis at a slot")
 {
   using namespace kwk::literals;
   using K = kumi::tuple<int, long>; // leaves 4 + 8 bytes, record size R = 16
@@ -61,18 +70,16 @@ TTS_CASE("Storage-order presets on a structure : each preset fixes the field axi
   std::vector<K> src;
   for(int i = 0; i < 6; ++i) src.push_back(kumi::tuple {i, i * 1000L});
 
-  // Two spatial axes, so the three presets give three distinct field slots : first (0), last (2)
-  // and penultimate (1).
+  // Two spatial axes, so the three presets splice the record axis at three distinct positions :
+  // first (0), last (2) and penultimate (1).
   auto shp = kwk::shape {2_c, 3_c};
 
-  // c-order / SoA : the field axis is FIRST — (field, axis<0>, axis<1>).
+  // c-order / SoA : the record axis is spliced FIRST.
   {
     auto v =
         kwk::table(kwk::source = src, kwk::of_shape = shp, kwk::storage_order = kwk::soa_order);
     TTS_TYPE_IS((std::remove_cvref_t<decltype(v->axes())>),
-                (kwk::__::axes_t<kwk::__::axis_<kwk::__::field_id, K>,
-                                 kwk::__::axis_<0, K>,
-                                 kwk::__::axis_<1, K>>));
+                (kwk::__::axes_t<K, kwk::__::soa_order_t>));
     TTS_EQUAL((kwk::get<0>(v)[ 0, 0 ]), (0));
     TTS_EQUAL((kwk::get<1>(v)[ 1, 2 ]), (5000L)); // flat index 1 * 3 + 2 = 5
   }
@@ -87,14 +94,12 @@ TTS_CASE("Storage-order presets on a structure : each preset fixes the field axi
                                                   ->axes())>));
   }
 
-  // fortran-order / AoS : the field axis is LAST — (axis<0>, axis<1>, field).
+  // fortran-order / AoS : the record axis is spliced LAST.
   {
     auto v =
         kwk::table(kwk::source = src, kwk::of_shape = shp, kwk::storage_order = kwk::aos_order);
     TTS_TYPE_IS((std::remove_cvref_t<decltype(v->axes())>),
-                (kwk::__::axes_t<kwk::__::axis_<0, K>,
-                                 kwk::__::axis_<1, K>,
-                                 kwk::__::axis_<kwk::__::field_id, K>>));
+                (kwk::__::axes_t<K, kwk::__::aos_order_t>));
     TTS_EQUAL((kwk::get<0>(v)[ 1, 1 ]), (3));     // AoS strides {1, 2} : flat 1 + 2 * 1 = 3
     TTS_EQUAL((kwk::get<1>(v)[ 0, 2 ]), (4000L)); // flat 0 + 2 * 2 = 4
   }
@@ -108,14 +113,12 @@ TTS_CASE("Storage-order presets on a structure : each preset fixes the field axi
                                                   ->axes())>));
   }
 
-  // AoSoA : the field axis is PENULTIMATE — (axis<0>, field, axis<1>).
+  // AoSoA : the record axis is spliced PENULTIMATE.
   {
     auto v =
         kwk::table(kwk::source = src, kwk::of_shape = shp, kwk::storage_order = kwk::aosoa_order);
     TTS_TYPE_IS((std::remove_cvref_t<decltype(v->axes())>),
-                (kwk::__::axes_t<kwk::__::axis_<0, K>,
-                                 kwk::__::axis_<kwk::__::field_id, K>,
-                                 kwk::__::axis_<1, K>>));
+                (kwk::__::axes_t<K, kwk::__::aosoa_order_t>));
     TTS_EQUAL((kwk::get<0>(v)[ 0, 1 ]), (1));
     TTS_EQUAL((kwk::get<1>(v)[ 0, 2 ]), (2000L));
   }
@@ -218,7 +221,7 @@ TTS_CASE("Storage-order preset : aosoa_order from an initializer-list source, wi
   using f0axt = std::remove_cvref_t<decltype(f0->axes())>;
   using f0sht = std::remove_cvref_t<decltype(f0->shape())>;
   TTS_CONSTEXPR_EQUAL((f0axt::blocked<f0sht>()), true);
-  TTS_EQUAL((kwk::__::innermost_extent<f0sht>()), std::size_t {4});
+  TTS_EQUAL((kwk::__::last_extent<f0sht>()), std::size_t {4});
   TTS_EQUAL((kwk::__::aligned_prefix<f0axt::record, kwk::__::leaf_count_v<f0axt::record>>(4)),
             std::size_t {32});
   TTS_EQUAL((f0[ 0, 1 ]), (1));

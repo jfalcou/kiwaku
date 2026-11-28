@@ -11,17 +11,19 @@
 #include <vector>
 
 //==================================================================================================
-// Tiled / blocked (AoSoA) product shapes. A nested shape `{grid..., tile...}` describes a grid of
-// SoA tiles : the grid axes pace by the whole product footprint, the inner tile axes by each leaf's
-// own `sizeof`. The bundle (not the collection) is the single authority for this addressing, so a
-// tiled region populates and reads with no layout special-casing anywhere in the collection.
+// Product shapes over a nested (grid-of-tiles) geometry. The canonical table is built in SoA, so
+// the record axis is spliced FIRST : the reading is the flat SoA over the WHOLE domain — one
+// aligned region per leaf, back-to-back — whatever the nesting depth. The nesting only names the
+// index coordinates (grid, then tile); it never groups the field runs. The bundle (not the
+// collection) is the single authority for this addressing, so a nested region populates and reads
+// with no layout special-casing anywhere in the collection.
 //==================================================================================================
-TTS_CASE("Product kind : tiled (AoSoA) shape populates and reads layout-agnostically")
+TTS_CASE("Product kind : a nested shape in SoA populates and reads layout-agnostically")
 {
   using namespace kwk::literals;
   using K  = kumi::tuple<int, long>;
 
-  // 2x2 grid of 2x2 SoA tiles : flat axes [g0, g1, t0, t1], 16 records.
+  // A 2x2 grid of 2x2 tiles : flat axes [g0, g1, t0, t1], 16 records.
   auto shp = kwk::shape {
       2_c, 2_c, kwk::shape {2_c, 2_c}
   };
@@ -29,7 +31,8 @@ TTS_CASE("Product kind : tiled (AoSoA) shape populates and reads layout-agnostic
   std::vector<K> src;
   for(long i = 0; i < 16; ++i) src.push_back(kumi::tuple {(int)i, i * 1000L});
 
-  // Populate an AoSoA (SoA-tiled) region from an interleaved array-of-structures memory source.
+  // Populate a flat-SoA region (the record axis spliced first) from an interleaved
+  // array-of-structures memory source.
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
   TTS_EQUAL(v->size(), 16);
 
@@ -45,14 +48,14 @@ TTS_CASE("Product kind : tiled (AoSoA) shape populates and reads layout-agnostic
           TTS_EQUAL((long)kumi::get<1>(r), e * 1000L);
         }
 
-  // Physical tile layout : inside tile (0,0) leaf 0 steps by `sizeof(int)` and leaf 1's intra-tile
-  // origin is at `4 * sizeof(int)` — the SoA tiling of the record {int, long}.
+  // Physical flat-SoA layout : leaf 0's 16 ints, then leaf 1's 16 longs at the aligned origin
+  // 16 * sizeof(int) = 64 — the field runs span the WHOLE domain, tiles included.
   auto const* b = reinterpret_cast<unsigned char const*>(v->storage().data());
-  TTS_EQUAL(*reinterpret_cast<int const*>(b), 0);                     // flat 0 : leaf0 elem (0,0)
-  TTS_EQUAL(*reinterpret_cast<int const*>(b + sizeof(int)), 1);       // flat 1 : leaf0 elem (0,1)
-  TTS_EQUAL(*reinterpret_cast<int const*>(b + 2 * sizeof(int)), 2);   // flat 2 : leaf0 elem (1,0)
-  TTS_EQUAL(*reinterpret_cast<long const*>(b + 4 * sizeof(int)), 0L); // leaf1 elem (0,0)
-  TTS_EQUAL(*reinterpret_cast<long const*>(b + 4 * sizeof(int) + sizeof(long)), 1000L);
+  TTS_EQUAL(*reinterpret_cast<int const*>(b), 0);                   // flat 0 : leaf0 elem (0,0)
+  TTS_EQUAL(*reinterpret_cast<int const*>(b + sizeof(int)), 1);     // flat 1 : leaf0 elem (0,1)
+  TTS_EQUAL(*reinterpret_cast<int const*>(b + 2 * sizeof(int)), 2); // flat 2 : leaf0 elem (1,0)
+  TTS_EQUAL(*reinterpret_cast<long const*>(b + 64), 0L);            // leaf1 elem (0,0)
+  TTS_EQUAL(*reinterpret_cast<long const*>(b + 72), 1000L);         // leaf1 elem (0,1)
 };
 
 TTS_CASE("Product kind : tiled shape sub-view re-anchors to the selected tile")
@@ -68,7 +71,7 @@ TTS_CASE("Product kind : tiled shape sub-view re-anchors to the selected tile")
   auto v    = kwk::table(kwk::source = src, kwk::of_shape = shp);
 
   // Select tile (1,0) : a 2x2 sub-view whose records are flat indices 8..11. Re-anchoring re-bases
-  // each leaf fibre onto the correct tile (a grid-axis slip) rather than a linear byte stride.
+  // each leaf fibre onto the tile's first element (a flat offset into the leaf's whole-domain run).
   auto tile = v[ 1, 0 ];
   TTS_EQUAL(tile->size(), 4);
   for(int t0 = 0; t0 < 2; ++t0)
@@ -87,13 +90,13 @@ TTS_CASE("Product kind : tiled shape sub-view re-anchors to the selected tile")
   TTS_EQUAL((int)kumi::get<0>(rp), -1);
 };
 
-TTS_CASE("Product kind : a tile sub-view re-derives its axes from its own (flat) shape")
+TTS_CASE("Product kind : a tile sub-view reads flat, the axes being the (kind, order) fact")
 {
   using namespace kwk::literals;
   using K  = kumi::tuple<int, long>; // leaves 4 + 8 bytes
 
-  // A 2x2 grid of 2x2 tiles : the parent's inner group is 4 records, so its SoA block pitch is
-  // 4 * (4 + 8) = 48 and each leaf paces by its own size (4 / 8).
+  // A 2x2 grid of 2x2 tiles : the record axis is spliced FIRST (SoA), so the reading is the flat
+  // walk over the whole domain — each leaf paces by its own size (4 / 8), whatever the nesting.
   auto shp = kwk::shape {
       2_c, 2_c, kwk::shape {2_c, 2_c}
   };
@@ -101,25 +104,25 @@ TTS_CASE("Product kind : a tile sub-view re-derives its axes from its own (flat)
   for(long i = 0; i < 16; ++i) src.push_back(kumi::tuple {(int)i, i * 1000L});
   auto v     = kwk::table(kwk::source = src, kwk::of_shape = shp);
 
-  // The parent's byte world : the axes derived from the (kind, shape, order) triple — the
-  // blocked reading over the nested shape's inner group, derived ONCE for the whole space : W
-  // = 4 (the innermost extent), the block pitch P = the aligned footprint of one 4-element
-  // block = 4 * (4 + 8) = 48, leaf 0 paces by sizeof(int) = 4, leaf 1 by sizeof(long) = 8.
+  // The parent's byte world : the axes are the (kind, order) fact, read with the shape at the
+  // read site — the flat walk over the nested shape : SoA never blocks, the last flat extent is
+  // 2, the region is the whole domain's flat footprint (16 ints, then 16 aligned longs) = 192,
+  // leaf 0 paces by sizeof(int) = 4, leaf 1 by sizeof(long) = 8.
   using vshp = std::remove_cvref_t<decltype(v->shape())>;
-  using vaxt = kwk::__::axes_of<K, vshp, kwk::__::soa_order_t>;
-  TTS_CONSTEXPR_EQUAL((vaxt::blocked<vshp>()), true);
-  TTS_EQUAL((kwk::__::innermost_extent<vshp>()), std::size_t {4});
-  TTS_EQUAL((kwk::__::aligned_prefix<vaxt::record, kwk::__::leaf_count_v<vaxt::record>>(4)),
-            std::size_t {48});
+  using vaxt = kwk::__::axes_of<K, kwk::__::soa_order_t>;
+  TTS_CONSTEXPR_EQUAL((vaxt::blocked<vshp>()), false);
+  TTS_EQUAL((kwk::__::last_extent<vshp>()), std::size_t {2});
+  TTS_EQUAL((vaxt::region_bytes<vshp>(std::size_t {16})), std::size_t {192});
   TTS_EQUAL((vaxt::step<vshp>(std::size_t {1}, sizeof(int))), std::size_t {4});
   TTS_EQUAL((vaxt::step<vshp>(std::size_t {1}, sizeof(long))), std::size_t {8});
 
-  // Selecting a tile flattens the sub-view onto the inner group : its OWN shape is flat, so the
-  // re-derived axes are NOT blocked over it — the reading degenerates to the plain flat walk of
-  // a freshly-built flat table of the kind.
+  // Selecting a tile flattens the sub-view onto the inner group : its OWN shape is flat. The
+  // axes are shape-agnostic, so the sub-view re-derives the SAME (kind, order) axes — and the
+  // reading is the plain flat walk, on the flat shape as on the nested one.
   auto tile  = v[ 1, 0 ];
   using tshp = std::remove_cvref_t<decltype(tile->shape())>;
-  using taxt = kwk::__::axes_of<K, tshp, kwk::__::soa_order_t>;
+  using taxt = kwk::__::axes_of<K, kwk::__::soa_order_t>;
+  TTS_TYPE_IS((taxt), (vaxt));
   TTS_CONSTEXPR_EQUAL((taxt::blocked<tshp>()), false);
   TTS_EQUAL((taxt::step<tshp>(std::size_t {1}, sizeof(int))), std::size_t {4});
 
@@ -153,8 +156,7 @@ TTS_CASE("Product kind : tiled shape get<I> field views read and write through")
   TTS_EQUAL(f0->kind(), (kwk::as<int>()));
   TTS_EQUAL(f1->kind(), (kwk::as<long>()));
 
-  // A single leaf view paces the grid axes by the product footprint, so every scalar lands on its
-  // own fibre.
+  // A single leaf view paces the flat walk, so every scalar lands on its own fibre.
   for(int g0 = 0; g0 < 2; ++g0)
     for(int g1 = 0; g1 < 2; ++g1)
       for(int t0 = 0; t0 < 2; ++t0)
@@ -171,7 +173,7 @@ TTS_CASE("Product kind : tiled shape get<I> field views read and write through")
   TTS_EQUAL((long)kumi::get<1>(r), 42L);
 };
 
-TTS_CASE("Product kind : kwk::copy between tiled (AoSoA) regions of the same shape")
+TTS_CASE("Product kind : kwk::copy between nested-shape flat-SoA regions of the same shape")
 {
   using namespace kwk::literals;
   using K  = kumi::tuple<int, long>;
@@ -182,13 +184,13 @@ TTS_CASE("Product kind : kwk::copy between tiled (AoSoA) regions of the same sha
   std::vector<K> src;
   for(long i = 0; i < 16; ++i) src.push_back(kumi::tuple {(int)(i + 100), (i + 200) * 1L});
 
-  // A tiled source, and an empty tiled destination of the same shape.
+  // A nested-shape source, and an empty destination of the same shape (both flat SoA).
   auto s   = kwk::table(kwk::source = src, kwk::of_shape = shp);
   auto dst = kwk::table(kwk::as<K>(), kwk::of_shape = shp);
   kwk::copy(dst, s);
 
   // Every record lands on the correct grid/tile coordinate — the copy honours the bundle's
-  // blocked addressing, exactly like the population paths.
+  // flat addressing, exactly like the population paths.
   for(int g0 = 0; g0 < 2; ++g0)
     for(int g1 = 0; g1 < 2; ++g1)
       for(int t0 = 0; t0 < 2; ++t0)
@@ -222,11 +224,11 @@ TTS_CASE("Product kind : complex tiled layout (2x3 grid x 2x3 tile) with a heter
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
   TTS_EQUAL(v->size(), 36);
 
-  // Intra-tile fiber origins : 6 tile elements per leaf, so leaf 1 starts after 6 * sizeof(int)
-  // and leaf 2 after that plus 6 * sizeof(long).
+  // Flat-SoA fiber origins over the whole domain : 36 elements per leaf, so leaf 1 starts after
+  // 36 * sizeof(int) and leaf 2 after that plus 36 * sizeof(long).
   TTS_EQUAL(v->topology().offset<0>(), 0u);
-  TTS_EQUAL(v->topology().offset<1>(), 24u);
-  TTS_EQUAL(v->topology().offset<2>(), 72u);
+  TTS_EQUAL(v->topology().offset<1>(), 144u);
+  TTS_EQUAL(v->topology().offset<2>(), 432u);
 
   // Full-coordinate reads reconstruct every record in flat C order.
   for(int g0 = 0; g0 < 2; ++g0)
@@ -253,8 +255,8 @@ TTS_CASE("Product kind : complex tiled layout (2x3 grid x 2x3 tile) with a heter
       TTS_EQUAL((long)kumi::get<1>(r), e * 1000L);
     }
 
-  // Field views pace the grid axes by the whole product footprint, so each scalar lands on its
-  // own fibre.
+  // Field views over the flat-SoA parent : each leaf run is contiguous over the whole domain, so
+  // every scalar lands on its own fibre.
   auto f0 = kwk::get<0>(v);
   auto f1 = kwk::get<1>(v);
   auto f2 = kwk::get<2>(v);
@@ -282,12 +284,12 @@ TTS_CASE("Product kind : complex tiled layout (2x3 grid x 2x3 tile) with a heter
   kumi::get<2>(tile[ 1, 2 ]) = -9.0; // flat 35
   TTS_EQUAL((double)kumi::get<2>(v[ 1, 2, 1, 2 ]), -9.0);
 
-  // Physical tile (0,0) : leaf 0's 6 ints, then leaf 1's 6 longs at byte 24, then leaf 2's 6
-  // doubles at byte 72 — the SoA tiling of the heterogeneous record.
+  // Physical flat-SoA layout : leaf 0's 36 ints, then leaf 1's 36 longs at byte 144, then leaf
+  // 2's 36 doubles at byte 432 — the field runs span the whole domain, tiles included.
   auto const* b = reinterpret_cast<unsigned char const*>(v->storage().data());
   TTS_EQUAL(*reinterpret_cast<int const*>(b), 0);
-  TTS_EQUAL(*reinterpret_cast<long const*>(b + 24), 0L);
-  TTS_EQUAL(*reinterpret_cast<double const*>(b + 72), 0.0);
+  TTS_EQUAL(*reinterpret_cast<long const*>(b + 144), 0L);
+  TTS_EQUAL(*reinterpret_cast<double const*>(b + 432), 0.0);
 };
 
 TTS_CASE("Product kind : 3-deep asymmetric nested tiles with a heterogeneous record")
@@ -306,9 +308,10 @@ TTS_CASE("Product kind : 3-deep asymmetric nested tiles with a heterogeneous rec
   auto v = kwk::table(kwk::source = src, kwk::of_shape = shp);
   TTS_EQUAL(v->size(), 144);
 
-  // Leaf 1's intra-tile origin : 24 tile elements * sizeof(int) = 96.
+  // Flat-SoA fiber origins over the whole domain : leaf 1's origin is after all 144 ints
+  // (144 * sizeof(int) = 576, already aligned to 8).
   TTS_EQUAL(v->topology().offset<0>(), 0u);
-  TTS_EQUAL(v->topology().offset<1>(), 96u);
+  TTS_EQUAL(v->topology().offset<1>(), 576u);
 
   // Full-coordinate reads reconstruct every record in flat C order.
   for(int g0 = 0; g0 < 2; ++g0)
@@ -324,18 +327,16 @@ TTS_CASE("Product kind : 3-deep asymmetric nested tiles with a heterogeneous rec
               TTS_EQUAL((long)kumi::get<1>(r), e * 100L);
             }
 
-  // Field views over a 3-deep shape pace the inner blocks by the parent's block pitch
-  // (P = 24·12 = 288 for this aligned kind) — ONE projected number regardless of the nesting
-  // depth.
+  // Field views over a 3-deep shape pace the flat walk — the leaf's own size, ONE projected
+  // number regardless of the nesting depth.
   auto f0 = kwk::get<0>(v);
   auto f1 = kwk::get<1>(v);
   TTS_EQUAL(f0->size(), 144);
   TTS_EQUAL(f1->kind(), (kwk::as<long>()));
   // The field view is the BARE FIBER of the leaf's element at origin 0, carrying the field's leaf
-  // index, and it keeps the parent's axes whole — the parent's blocked reading over its
-  // 24-element inner group (W = 24, the block pitch P = the aligned footprint of one 24-element
-  // block = 288) and the leaf's own per-element step (the leaf's sizeof, threaded into `step`) —
-  // one descriptor, at any depth.
+  // index, and it keeps the parent's axes whole — the flat walk (SoA never blocks, whatever the
+  // nesting depth) and the leaf's own per-element step (the leaf's sizeof, threaded into `step`)
+  // — one descriptor, at any depth.
   using f0topo = std::remove_cvref_t<decltype(f0->topology())>;
   using f1topo = std::remove_cvref_t<decltype(f1->topology())>;
   TTS_TYPE_IS((f0topo), (kwk::fiber_t<int, 0, 0>));
@@ -348,13 +349,12 @@ TTS_CASE("Product kind : 3-deep asymmetric nested tiles with a heterogeneous rec
   using f0sht = std::remove_cvref_t<decltype(f0->shape())>;
   using f1sht = std::remove_cvref_t<decltype(f1->shape())>;
   TTS_TYPE_IS((f0axt), (f1axt));
-  TTS_CONSTEXPR_EQUAL((f0axt::blocked<f0sht>()), true);
-  TTS_EQUAL((kwk::__::innermost_extent<f0sht>()), std::size_t {24});
-  TTS_EQUAL((kwk::__::aligned_prefix<f0axt::record, kwk::__::leaf_count_v<f0axt::record>>(24)),
-            std::size_t {288});
+  TTS_CONSTEXPR_EQUAL((f0axt::blocked<f0sht>()), false);
+  TTS_EQUAL((kwk::__::last_extent<f0sht>()), std::size_t {2});
+  TTS_EQUAL((f0axt::region_bytes<f0sht>(std::size_t {144})), std::size_t {1728});
   TTS_EQUAL((f0axt::step<f0sht>(std::size_t {1}, sizeof(int))), std::size_t {4});
   TTS_EQUAL((f0axt::step<f0sht>(std::size_t {1}, sizeof(long))), std::size_t {8});
-  // The f1 view reads the same blocked facts with its own shape.
+  // The f1 view reads the same flat facts with its own shape.
   TTS_EQUAL((f1axt::step<f1sht>(std::size_t {1}, sizeof(long))), std::size_t {8});
   for(int g0 = 0; g0 < 2; ++g0)
     for(int g1 = 0; g1 < 3; ++g1)

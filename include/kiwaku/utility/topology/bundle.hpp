@@ -39,21 +39,21 @@ namespace kwk
     //================================================================================================================
     // Storage layout : whether a product kind is stored structure-of-arrays (SoA, the canonical
     // default), interleaved arrays-of-structures (AoS), or blocked (AoSoA). The choice is a
-    // *transpose* of the [leaf x element] array : SoA lays the leaf axis slow (each field
-    // contiguous, per-fiber byte stride = sizeof(leaf)), AoS lays it fast (records interleaved,
-    // per-fiber byte stride = the flattened record size R and origin = the leaf's offset within an
-    // interleaved record), AoSoA groups the field run into blocks over the innermost axis.
+    // *splice* of the record axis into the ordered list of the space's spatial axes : SoA splices
+    // it first (the leaf axis slowest, each field contiguous, per-fiber byte stride =
+    // sizeof(leaf)), AoS splices it last (records interleaved, per-fiber byte stride = the
+    // flattened record size R and origin = the leaf's offset within an interleaved record), AoSoA
+    // splices it penultimate (the field run grouped into blocks over the last axis).
     //
     // There is NO bespoke layout vocabulary : the layout is the *arrangement* — the space's AXES
-    // (`__::axes_t`, a type-level tuple of the individual axes, the field axis among them) and the
-    // storage order that fixes the field axis' position. The order is a CONSTRUCTION-TIME VALUE,
-    // consumed into the fibers' per-leaf origins — it is never a bundle type parameter, and the
-    // read takes no order argument. The byte-step pattern the arrangement transposes a product
-    // kind into is the space's AXES themselves (`__::axes_t`, in `utility/layout/axes.hpp`) —
-    // the single `step<Shape>(index, elsize)` formula — which the read receives together with
-    // the shape. The concrete
-    // storage-order types `soa_order_t` / `aos_order_t` / `aosoa_order_t` are the public tags'
-    // own types (see `utility/layout/storage_order.hpp`).
+    // (`__::axes_t`, naming the record and the record axis' splice position) and the storage
+    // order whose splice rule selects it. The order is a CONSTRUCTION-TIME VALUE, consumed into
+    // the fibers' per-leaf origins — it is never a bundle type parameter, and the read takes no
+    // order argument. The byte-step pattern the arrangement transposes a product kind into is the
+    // space's AXES themselves (`__::axes_t`, in `utility/layout/axes.hpp`) — the single
+    // `step<Shape>(index, elsize)` formula — which the read receives together with the shape. The
+    // concrete storage-order types `soa_order_t` / `aos_order_t` / `aosoa_order_t` are the public
+    // tags' own types (see `utility/layout/storage_order.hpp`).
     //================================================================================================================
 
     // The byte-geometry facts (the record size `R`, the aligned prefix fold `aligned_prefix`)
@@ -82,15 +82,15 @@ namespace kwk
 
     // Byte origin of leaf `I` of a product `Kind`, for `count` elements, selected by the space's
     // AXES over `Shp` — as its VALUE FORM : a `constant<V>` when the origin is a compile-time
-    // constant (a record-run record prefix, a blocked intra-block prefix), a runtime
-    // `std::size_t` otherwise (a flat-SoA origin depends on the runtime element count). Like
-    // `shape`'s `3_c` vs `5`, the static/dynamic form is a property of the VALUE, not a special
-    // case of the construction : the fiber's offset NTTP absorbs it (via `as_dimension_v` over
-    // this form, the shape's own extent rule) and the fiber's own ctor normalizes it. ONE
-    // aligned-scan rule (`aligned_prefix`) with the per-leaf element count `W` the axes'
-    // `block_extent` selects over the shape — the leaf's origin is always the aligned prefix of a
-    // `W`-element group, and the three arrangements are three values of `W` (the record run
-    // `W = 1`, the blocked reading `W` the inner group, the flat walk `W = count`) :
+    // constant (a record-run record prefix, a blocked intra-block prefix, the nested readout's
+    // recursive group prefix), a runtime `std::size_t` otherwise (a flat-SoA origin depends on
+    // the runtime element count). Like `shape`'s `3_c` vs `5`, the static/dynamic form is a
+    // property of the VALUE, not a special case of the construction : the fiber's offset NTTP
+    // absorbs it (via `as_dimension_v` over this form, the shape's own extent rule) and the
+    // fiber's own ctor normalizes it. ONE aligned-scan rule (`aligned_prefix`) with the per-leaf
+    // element count `W` — the leaf's origin is always the aligned prefix of a `W`-element group,
+    // and the three arrangements are three values of `W` (the record run `W = 1`, the blocked
+    // reading `W` the shape's last flat extent, the flat walk `W = count`) :
     template<typename Kind, std::size_t I, typename Axes, concepts::shape Shp>
     constexpr auto leaf_origin(kwk::config::position_type count)
     {
@@ -100,15 +100,20 @@ namespace kwk
         // a compile-time constant independent of the element count.
         return kwk::constant<nested_origin<Kind, I, block_count<Shp>() - 1, Shp>()> {};
       }
-      else if constexpr(Axes::field_pos == Axes::naxes - 1 || Axes::template blocked<Shp>())
+      else if constexpr(Axes::template blocked<Shp>())
       {
-        // The record run or the blocked reading : `W` is a compile-time constant (1, or the inner
-        // group's extent), so the origin is a compile-time constant.
-        constexpr std::size_t W =
-            (Axes::field_pos == Axes::naxes - 1) ? std::size_t {1} : innermost_extent<Shp>();
+        // The blocked reading : `W` is a compile-time constant (the shape's last flat extent), so
+        // the origin is a compile-time constant.
+        constexpr std::size_t W = last_extent<Shp>();
         return kwk::constant<aligned_prefix<Kind, I>(W)> {};
       }
-      else return aligned_prefix<Kind, I>(count); // flat : `W = count`, a runtime value
+      else if constexpr(Axes::template splice_position<Shp::flat_ndim>() == Shp::flat_ndim)
+      {
+        // The record run : `W = 1`, a compile-time constant, so the origin is a compile-time
+        // constant.
+        return kwk::constant<aligned_prefix<Kind, I>(std::size_t {1})> {};
+      }
+      else return aligned_prefix<Kind, I>(count); // the flat walk : `W = count`, a runtime value
     }
 
     // Build the bundle's fiber tuple from the per-leaf origin value forms : leaf `I`'s fiber (the
@@ -204,7 +209,7 @@ namespace kwk
     // leaf origins of this very type) — one explicit fiber per flattened leaf (its own origin
     // dimension, `as_dimension_v` over the origin's value form : the absorbed static value, or
     // the wildcard for a stored one). The index-dependent byte step is NOT a bundle type
-    // parameter : it is the space's AXES (`__::axes_of<E, Shape, Order>`), which the read
+    // parameter : it is the space's AXES (`__::axes_of<E, Order>`), which the read
     // receives together with the shape — the bundle holds only its fibers.
     // Product-only : a uniform (scalar) kind's topology is the single bare fiber `as_fiber_t<E>`,
     // never a bundle.
@@ -215,7 +220,7 @@ namespace kwk
       static_assert(kumi::concepts::product_type<E>,
                     "as_bundle_t is product-only : a uniform (scalar) kind is the bare fiber "
                     "as_fiber_t<E>, not a bundle");
-      using ax_t = __::axes_of<E, Shape, Order>;
+      using ax_t = __::axes_of<E, Order>;
       using type = bundle_t<E,
                             kwk::fiber_t<kumi::element_t<I, leaves_t<E>>,
                                          __::as_dimension_v<decltype(leaf_origin<E, I, ax_t, Shape>(
@@ -548,7 +553,7 @@ namespace kwk
     static_assert(kumi::concepts::product_type<E>,
                   "make_bundle is product-only : a uniform (scalar) space is the bare fiber "
                   "as_fiber_t<E>");
-    using ax_t = __::axes_of<E, Shape, Order>;
+    using ax_t = __::axes_of<E, Order>;
     return [ & ]<std::size_t... I>(std::index_sequence<I...>)
     {
       // The per-leaf origin VALUE FORMS (a `constant` for an absorbed origin, a runtime
