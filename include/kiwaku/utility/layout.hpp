@@ -185,7 +185,9 @@ namespace kwk
     } inline constexpr unscale_stride;
 
     // Elementwise (Euclidean) remainder of `a`'s leaves by `b`'s leaves. `b` is broadcast: a single
-    // leaf of `b` is applied against every leaf of `a`; otherwise the leaf counts must match.
+    // leaf of `b` is applied against every leaf of `a`; otherwise the leaf counts must match. The
+    // per-leaf remainder is a plain kumi map over the flattened leaves — the two-product form for
+    // the matched arity, the one-product form against the broadcast divisor.
     template<kumi::concepts::product_type A, kumi::concepts::product_type B>
     constexpr auto leaf_remainder(A const& a, B const& b)
     {
@@ -197,17 +199,16 @@ namespace kwk
 
       if constexpr(nb_b == 1)
       {
-        auto b0 = get<0>(bs);
-        return [ & ]<std::size_t... I>(std::index_sequence<I...>)
-        { return kumi::tuple {(get<I>(as) % b0)...}; }(std::make_index_sequence<nb_a> {});
+        auto const b0 = get<0>(bs);
+        return kumi::map([ &b0 ](auto const& leaf) { return leaf % b0; }, as);
       }
       else
       {
         static_assert(nb_a == nb_b,
                       "[KWK] - elementwise remainders require equal flat arity (or a single "
                       "broadcast divisor)");
-        return [ & ]<std::size_t... I>(std::index_sequence<I...>)
-        { return kumi::tuple {(get<I>(as) % get<I>(bs))...}; }(std::make_index_sequence<nb_a> {});
+        return kumi::map(
+            [](auto const& a_leaf, auto const& b_leaf) { return a_leaf % b_leaf; }, as, bs);
       }
     }
 

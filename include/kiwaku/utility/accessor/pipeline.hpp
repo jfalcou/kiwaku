@@ -261,14 +261,17 @@ namespace kwk
       auto const src  = dom.box.shape();
       auto const flat = kumi::flatten_all(src);
       // The extent is read in the (signed) size domain, so the resulting slicer composes with
-      // the (signed) offsets of `kwk::extremum` descriptors without sign-compare friction.
-      auto const len  = [ & ]<std::size_t... I>(std::index_sequence<I...>) -> kwk::config::size_type
-      {
-        return ((static_cast<kwk::config::size_type>(dim) == static_cast<kwk::config::size_type>(I)
-                     ? static_cast<kwk::config::size_type>(kumi::get<I>(flat))
-                     : kwk::config::size_type {0}) +
-                ...);
-      }(std::make_index_sequence<kumi::size_v<std::remove_cvref_t<decltype(flat)>>> {});
+      // the (signed) offsets of `kwk::extremum` descriptors without sign-compare friction. The
+      // (runtime) dimension is matched against the leaf index the kumi for_each_index hands out,
+      // so the picked extent is the one of `dim`.
+      auto       len  = kwk::config::size_type {0};
+      kumi::for_each_index(
+          [ & ](auto const& idx, auto const& e)
+          {
+            if(static_cast<kwk::config::size_type>(idx) == static_cast<kwk::config::size_type>(dim))
+              len = static_cast<kwk::config::size_type>(e);
+          },
+          flat);
       return kwk::slicer {kwk::fixed<0>, len, kwk::fixed<1>};
     }
 
