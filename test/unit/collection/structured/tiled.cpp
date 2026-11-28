@@ -109,7 +109,7 @@ TTS_CASE("Product kind : a tile sub-view reads flat, the axes being the (kind, o
   // 2, the region is the whole domain's flat footprint (16 ints, then 16 aligned longs) = 192,
   // leaf 0 paces by sizeof(int) = 4, leaf 1 by sizeof(long) = 8.
   using vshp = std::remove_cvref_t<decltype(v->shape())>;
-  using vaxt = kwk::__::axes_of<K, kwk::__::soa_order_t>;
+  using vaxt = kwk::__::axes_of<K, vshp, kwk::__::soa_order_t>;
   TTS_CONSTEXPR_EQUAL((vaxt::blocked<vshp>()), false);
   TTS_EQUAL((kwk::__::last_extent<vshp>()), std::size_t {2});
   TTS_EQUAL((vaxt::region_bytes<vshp>(std::size_t {16})), std::size_t {192});
@@ -117,12 +117,18 @@ TTS_CASE("Product kind : a tile sub-view reads flat, the axes being the (kind, o
   TTS_EQUAL((vaxt::step<vshp>(std::size_t {1}, sizeof(long))), std::size_t {8});
 
   // Selecting a tile flattens the sub-view onto the inner group : its OWN shape is flat. The
-  // axes are shape-agnostic, so the sub-view re-derives the SAME (kind, order) axes — and the
-  // reading is the plain flat walk, on the flat shape as on the nested one.
+  // axes are the product of one axis per extent of the shape (plus the field axis), so the
+  // tile re-derives its OWN product over its flat shape : the field axis spliced first (SoA)
+  // and two spatial axes, not the parent's five. The reading is the same plain flat walk on
+  // the flat shape as on the nested one.
   auto tile  = v[ 1, 0 ];
   using tshp = std::remove_cvref_t<decltype(tile->shape())>;
-  using taxt = kwk::__::axes_of<K, kwk::__::soa_order_t>;
-  TTS_TYPE_IS((taxt), (vaxt));
+  using taxt = kwk::__::axes_of<K, tshp, kwk::__::soa_order_t>;
+  TTS_TYPE_IS((std::remove_cvref_t<decltype(tile->axes())>), (taxt));
+  TTS_TYPE_IS((taxt),
+              (kwk::__::axes_t<kwk::__::axis_<kwk::__::field_id, K>,
+                               kwk::__::axis_<0, K>,
+                               kwk::__::axis_<1, K>>));
   TTS_CONSTEXPR_EQUAL((taxt::blocked<tshp>()), false);
   TTS_EQUAL((taxt::step<tshp>(std::size_t {1}, sizeof(int))), std::size_t {4});
 

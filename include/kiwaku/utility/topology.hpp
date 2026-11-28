@@ -94,7 +94,7 @@ namespace kwk
   template<typename Kind, typename Order, concepts::shape Shape>
   static constexpr std::size_t region_bytes(kwk::config::position_type count) noexcept
   {
-    using Ax = __::axes_of<Kind, Order>;
+    using Ax = __::axes_of<Kind, Shape, Order>;
     return Ax::template region_bytes<Shape>(count);
   }
 

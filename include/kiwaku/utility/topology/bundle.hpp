@@ -107,7 +107,7 @@ namespace kwk
         constexpr std::size_t W = last_extent<Shp>();
         return kwk::constant<aligned_prefix<Kind, I>(W)> {};
       }
-      else if constexpr(Axes::template splice_position<Shp::flat_ndim>() == Shp::flat_ndim)
+      else if constexpr(Axes::field_pos == Shp::flat_ndim)
       {
         // The record run : `W = 1`, a compile-time constant, so the origin is a compile-time
         // constant.
@@ -209,7 +209,7 @@ namespace kwk
     // leaf origins of this very type) — one explicit fiber per flattened leaf (its own origin
     // dimension, `as_dimension_v` over the origin's value form : the absorbed static value, or
     // the wildcard for a stored one). The index-dependent byte step is NOT a bundle type
-    // parameter : it is the space's AXES (`__::axes_of<E, Order>`), which the read
+    // parameter : it is the space's AXES (`__::axes_of<E, Shape, Order>`), which the read
     // receives together with the shape — the bundle holds only its fibers.
     // Product-only : a uniform (scalar) kind's topology is the single bare fiber `as_fiber_t<E>`,
     // never a bundle.
@@ -220,7 +220,7 @@ namespace kwk
       static_assert(kumi::concepts::product_type<E>,
                     "as_bundle_t is product-only : a uniform (scalar) kind is the bare fiber "
                     "as_fiber_t<E>, not a bundle");
-      using ax_t = __::axes_of<E, Order>;
+      using ax_t = __::axes_of<E, Shape, Order>;
       using type = bundle_t<E,
                             kwk::fiber_t<kumi::element_t<I, leaves_t<E>>,
                                          __::as_dimension_v<decltype(leaf_origin<E, I, ax_t, Shape>(
@@ -553,7 +553,7 @@ namespace kwk
     static_assert(kumi::concepts::product_type<E>,
                   "make_bundle is product-only : a uniform (scalar) space is the bare fiber "
                   "as_fiber_t<E>");
-    using ax_t = __::axes_of<E, Order>;
+    using ax_t = __::axes_of<E, Shape, Order>;
     return [ & ]<std::size_t... I>(std::index_sequence<I...>)
     {
       // The per-leaf origin VALUE FORMS (a `constant` for an absorbed origin, a runtime

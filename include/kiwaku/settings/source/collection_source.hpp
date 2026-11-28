@@ -271,7 +271,7 @@ namespace kwk
       using shape_t   = source_components<C>::shape_t;
       using stride_t  = source_components<C>::stride_t;
       using axes_t    = source_components<C>::axes_t;
-      using product_t = typename axes_t::order;
+      using product_t = __::arrangement_order<axes_t>;
 
       using type      = __::conditional_t<kumi::concepts::product_type<kind_t>,
                                           product_t,
@@ -334,7 +334,7 @@ namespace kwk
       using kind_t   = source_components<C>::kind_t;
       using order_t  = source_order_of_t<C>;
       using shape_t  = source_components<C>::shape_t;
-      using src_axes = kwk::__::axes_of<kind_t, order_t>;
+      using src_axes = kwk::__::axes_of<kind_t, shape_t, order_t>;
 
       if constexpr(!concepts::fully_static<Shp> || !concepts::fully_static<shape_t>) return true;
       else
@@ -443,7 +443,7 @@ namespace kwk
       using axes_t       = source_components<C>::axes_t;
       using topo_t       = source_components<C>::topo_t;
       using order_t      = source_order_of_t<C>;
-      using fresh_axes_t = kwk::__::axes_of<kind_t, order_t>;
+      using fresh_axes_t = kwk::__::axes_of<kind_t, shape_t, order_t>;
       using fresh_topo_t = kwk::as_topology_t<kind_t, order_t, shape_t>;
 
       return !requires { std::declval<C const&>()->finder(); } &&
@@ -596,7 +596,7 @@ namespace kwk
       {
         if constexpr(is_product && rebase && !owns_region)
         {
-          using new_axes_t      = kwk::__::axes_of<kind_t, order_t>;
+          using new_axes_t = kwk::__::axes_of<kind_t, std::remove_cvref_t<decltype(shp)>, order_t>;
           auto const new_bundle = [ & ]<std::size_t... I>(std::index_sequence<I...>)
           {
             return kwk::bundle<
@@ -763,7 +763,7 @@ namespace kwk
       }
       else if constexpr(!static_geom)
       {
-        using src_axes = kwk::__::axes_of<kind_t, order_t>;
+        using src_axes = kwk::__::axes_of<kind_t, shape_t, order_t>;
         auto const fit = region_fit_of<kind_t, src_axes, shp_t, shape_t, true>(
             static_cast<kwk::config::position_type>(shp.size()), source_count);
         if(fit.required > fit.available)

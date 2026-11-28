@@ -79,7 +79,9 @@ TTS_CASE("Storage-order presets on a structure : each preset splices the record 
     auto v =
         kwk::table(kwk::source = src, kwk::of_shape = shp, kwk::storage_order = kwk::soa_order);
     TTS_TYPE_IS((std::remove_cvref_t<decltype(v->axes())>),
-                (kwk::__::axes_t<K, kwk::__::soa_order_t>));
+                (kwk::__::axes_t<kwk::__::axis_<kwk::__::field_id, K>,
+                                 kwk::__::axis_<0, K>,
+                                 kwk::__::axis_<1, K>>));
     TTS_EQUAL((kwk::get<0>(v)[ 0, 0 ]), (0));
     TTS_EQUAL((kwk::get<1>(v)[ 1, 2 ]), (5000L)); // flat index 1 * 3 + 2 = 5
   }
@@ -99,7 +101,9 @@ TTS_CASE("Storage-order presets on a structure : each preset splices the record 
     auto v =
         kwk::table(kwk::source = src, kwk::of_shape = shp, kwk::storage_order = kwk::aos_order);
     TTS_TYPE_IS((std::remove_cvref_t<decltype(v->axes())>),
-                (kwk::__::axes_t<K, kwk::__::aos_order_t>));
+                (kwk::__::axes_t<kwk::__::axis_<0, K>,
+                                 kwk::__::axis_<1, K>,
+                                 kwk::__::axis_<kwk::__::field_id, K>>));
     TTS_EQUAL((kwk::get<0>(v)[ 1, 1 ]), (3));     // AoS strides {1, 2} : flat 1 + 2 * 1 = 3
     TTS_EQUAL((kwk::get<1>(v)[ 0, 2 ]), (4000L)); // flat 0 + 2 * 2 = 4
   }
@@ -118,7 +122,9 @@ TTS_CASE("Storage-order presets on a structure : each preset splices the record 
     auto v =
         kwk::table(kwk::source = src, kwk::of_shape = shp, kwk::storage_order = kwk::aosoa_order);
     TTS_TYPE_IS((std::remove_cvref_t<decltype(v->axes())>),
-                (kwk::__::axes_t<K, kwk::__::aosoa_order_t>));
+                (kwk::__::axes_t<kwk::__::axis_<0, K>,
+                                 kwk::__::axis_<kwk::__::field_id, K>,
+                                 kwk::__::axis_<1, K>>));
     TTS_EQUAL((kwk::get<0>(v)[ 0, 1 ]), (1));
     TTS_EQUAL((kwk::get<1>(v)[ 0, 2 ]), (2000L));
   }
