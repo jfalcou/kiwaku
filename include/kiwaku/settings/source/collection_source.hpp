@@ -207,6 +207,20 @@ namespace kwk
       using acc_t    = std::remove_cvref_t<decltype(std::declval<C const&>()->accessor())>;
     };
 
+    // A bag that re-bases a PARAMETRIC collection source : the curve over the sub-region is not
+    // the source's curve restricted to the slice, so the construction is refused at the type
+    // level. The factory constraint (`valid_options`) already rejects such a bag; this is the
+    // signature-level backstop for the sub-view / slicer routes, which call the builder directly
+    // (unconstrained). The concept is SFINAE-safe : a bag whose source is not a parametric
+    // collection fails one of the three terms (not a collection, no offset, or not parametric)
+    // and is simply false.
+    template<typename Bag>
+    concept parametric_rebase =
+        bag_holds_collection<Bag> &&
+        decltype(get<kwk::offset>(std::declval<Bag const&>()))::has_value &&
+        source_components<std::remove_cv_t<typename source_slot_t<decltype(get<kwk::source>(
+            std::declval<Bag const&>()))>::element_type>>::acc_t::parametric_sink;
+
     // Whether the collection KEEPS THE PARENT'S multi-leaf axes whole (a field view, or a
     // sub-view of one) : a leaf-only kind cannot re-derive that record geometry, so the
     // sub-view carries the parent's axes verbatim (its leaf index is kept readout
@@ -378,7 +392,9 @@ namespace kwk
     // One user option field against the collection source : the ALLOWLIST of the fields a view /
     // table may carry alongside the source, each on its own terms —
     //   + `kwk::source`       : the source itself (its compatibility is `fresh_source`'s) ;
-    //   + `kwk::offset`       : the flat element anchor of the sub-view / sub-table (a rebase) ;
+    //   + `kwk::offset`       : the flat element anchor of the sub-view / sub-table (a rebase) —
+    //                           over a non-parametric source only (the curve over the sub-region
+    //                           is not the source's curve restricted to the slice) ;
     //   + `kwk::of_shape`     : the region must fit the source's, and only over a FLAT,
     //                           non-parametric source (one contiguous, canonically-strided
     //                           region — the curve over a re-shaped parametric source is not the
@@ -410,9 +426,12 @@ namespace kwk
       constexpr bool parametric_base = base_acc_t::parametric_sink;
       constexpr bool flat_base       = kumi::size_v<base_shape_t> == kumi::size_v<flat_shape_t>;
 
-      if constexpr(std::is_same_v<id_t, source_id> || std::is_same_v<id_t, offset_id> ||
-                   std::is_same_v<id_t, accessor_id> || std::is_same_v<id_t, stride_id>)
+      if constexpr(std::is_same_v<id_t, source_id> || std::is_same_v<id_t, accessor_id> ||
+                   std::is_same_v<id_t, stride_id>)
         return true;
+      else if constexpr(std::is_same_v<id_t, offset_id>)
+        // The curve over the sub-region is not the source's curve restricted to the slice.
+        return !parametric_base;
       else if constexpr(std::is_same_v<id_t, shape_id>)
         return region_fit<C, val_t, !Rebase>() &&
                (std::is_same_v<val_t, base_shape_t> || (flat_base && !parametric_base));
@@ -637,8 +656,6 @@ namespace kwk
     // `static_assert` here would be a hard error even in a SFINAE context. Only the facts a
     // value decides remain :
     //  - the source is laid out in its canonical stride, where its (shape, stride) is dynamic;
-    //  - a parametric source is not re-based (an `offset` present) — the curve over the
-    //    sub-region is not the source's curve restricted to the slice;
     //  - the offset does not run past the source's region;
     //  - a re-based view over a blocked (AoSoA / tiled) source keeps the source's block
     //    structure (anchors on a block boundary, the window paces its blocks whole or stays
@@ -654,7 +671,6 @@ namespace kwk
       using shape_t              = source_components<Col>::shape_t;
       using stride_t             = source_components<Col>::stride_t;
       using kind_t               = source_components<Col>::kind_t;
-      using acc_t                = source_components<Col>::acc_t;
       using axes_t               = source_components<Col>::axes_t;
 
       constexpr bool rebase      = decltype(get<kwk::offset>(bag))::has_value;
@@ -668,16 +684,6 @@ namespace kwk
         if(col->stride() != kwk::to_stride(col->shape(), order_constant<order_t>()))
           KWK_ERROR("[KWK] - a view / table over a collection source requires the source laid out "
                     "in its canonical stride");
-
-      // A PARAMETRIC SOURCE cannot be re-based : its curve is defined over the source's own
-      // region, and the curve over the sub-region is not the source's curve restricted to the
-      // slice (the slicer route rejects it here). A user-replaced pipeline (`kwk::__::pipeline`)
-      // is a NEW curve over the merged region, not the source's curve riding the slice — a
-      // different choice this gate does not police (a parametric PRODUCT table is caught by the
-      // builder's population gate instead).
-      if constexpr(acc_t::parametric_sink && rebase)
-        KWK_ERROR("[KWK] - a parametric traversal cannot be offset : the curve over the sub-region "
-                  "is not the source's curve restricted to the slice");
 
       auto const shp             = get<kwk::of_shape>(bag).value_or(col->shape());
       using shp_t                = std::remove_cvref_t<decltype(shp)>;

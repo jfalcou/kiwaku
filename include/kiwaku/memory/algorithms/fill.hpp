@@ -16,6 +16,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <initializer_list>
 #include <type_traits>
 
 namespace kwk
@@ -35,6 +36,40 @@ namespace kwk
       using type = typename Topo::kind_type;
     };
     template<typename Topo> using topology_kind_of_t = typename topology_kind_of<Topo>::type;
+
+    // The row-major flatten of a borrowed (possibly nested) initializer list into the bare fiber
+    // : a uniform list is the table's elements in source order, the shared `pos` pacing the
+    // recursion (the list's rectangularity was validated when its shape was derived).
+    template<typename E, typename V>
+    void il_fill_flat(V* out, std::size_t& pos, std::initializer_list<E> const& il)
+    {
+      if constexpr(is_initializer_list_v<E>)
+        for(auto const& sub: il) il_fill_flat(out, pos, sub);
+      else
+        for(auto const& v: il) out[ pos++ ] = v;
+    }
+
+    // Field `I`'s fiber, walked from the I-th inner sub-list of a product list through the
+    // bundle's per-leaf address (the layout is a property of the space, never of the fill).
+    template<std::size_t I,
+             typename V,
+             typename ByteBase,
+             typename Bundle,
+             typename Axes,
+             concepts::shape Shp>
+    void il_fill_field(ByteBase*                       base,
+                       Bundle&                         bundle,
+                       Axes const&                     ax,
+                       Shp const&                      shp,
+                       std::initializer_list<V> const& il)
+    {
+      std::size_t pos = 0;
+      for(auto const& v: il)
+      {
+        bundle.template get<I>(base, pos, ax, shp) = v;
+        ++pos;
+      }
+    }
   } // namespace __
 
   //====================================================================================================================
@@ -103,9 +138,13 @@ namespace kwk
         if constexpr(kumi::concepts::product_type<E>)
           [ & ]<std::size_t... I>(std::index_sequence<I...>)
           {
-            (src.template fill_field<I>(storage.data(), bundle, ax, shp), ...);
+            (__::il_fill_field<I>(storage.data(), bundle, ax, shp, src.list_.begin()[ I ]), ...);
           }(std::make_index_sequence<kumi::size_v<E>> {});
-        else src.fill_uniform(reinterpret_cast<E*>(storage.data()));
+        else
+        {
+          std::size_t pos = 0;
+          __::il_fill_flat(reinterpret_cast<E*>(storage.data()), pos, src.list_);
+        }
       }
       else if constexpr(requires { src(kwk::config::position_type {0}); })
       {

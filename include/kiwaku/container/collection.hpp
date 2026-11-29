@@ -266,8 +266,9 @@ namespace kwk
       gate when present, and truncated onto it otherwise (the finite space) — a pack may mix
       integral and real indices. Fewer indices than `ndim` yield an inner sub-view instead of a
       scalar, which always truncates toward zero : a sub-view re-runs the traversal over the
-      sub-shape, which a parametric (shape-reading) sink cannot soundly do, so slicing a
-      parametric collection is rejected (KWK_ERROR).
+      sub-shape, which a parametric (shape-reading) sink cannot soundly do, so a partial index
+      over a parametric collection is refused at the type level (a full index — a scalar read —
+      is unaffected).
 
       @tparam Self the collection's own type.
       @tparam Is the index types.
@@ -280,7 +281,11 @@ namespace kwk
     **/
     //==================================================================================================================
     template<typename Self, kwk::concepts::arithmetic_value... Is>
-      requires(sizeof...(Is) >= 1)
+    // A parametric (shape-reading) traversal cannot be re-based onto a sub-shape : the curve
+    // over the sub-shape is not the parent's curve restricted to the slice, so a partial index
+    // (a sub-view) over a parametric collection is refused at the type level. A full index — a
+    // scalar read — is unaffected.
+      requires(sizeof...(Is) >= 1 && !(accessor_t::parametric_sink && sizeof...(Is) < ndim))
     constexpr decltype(auto) operator[](this Self&& self, Is... is) noexcept(path_nothrow)
     {
       if constexpr(sizeof...(Is) < ndim) return self.inner_view(is...);
@@ -316,8 +321,9 @@ namespace kwk
 
       A range (slicer) yields a sub-collection re-pointed to the sliced offset : the same
       kind/accessor/storage intent, a reduced shape/stride and a byte shift into the storage.
-      A parametric (shape-reading) traversal cannot be soundly restricted to a slice, so slicing
-      a parametric collection is rejected (KWK_ERROR).
+      A parametric (shape-reading) traversal cannot be soundly restricted to a slice — the curve
+      over the sub-region is not the parent's curve restricted to the slice — so slicing a
+      parametric collection is refused at the type level.
 
       @tparam Self the collection's own type.
       @tparam S the slicer types, one per selected dimension.
@@ -329,6 +335,10 @@ namespace kwk
     **/
     //==================================================================================================================
     template<typename Self, kwk::concepts::slicer... S>
+    // A slicer always yields a sub-view (a re-base), and a parametric (shape-reading)
+    // traversal cannot be re-based : the curve over the sub-region is not the parent's curve
+    // restricted to the slice, so the slice is refused at the type level.
+      requires(!accessor_t::parametric_sink)
     constexpr auto operator[](this Self&& self, S&&... s) noexcept(path_nothrow)
     {
       auto const [ position, subl ] = self->layout()[ KWK_FWD(s)... ];
@@ -343,7 +353,8 @@ namespace kwk
       // at the sliced region — a product re-bases its per-leaf origins in the carried bundle, a
       // uniform space re-points its data, a function-backed space re-bases its callable (the
       // `offset_callable`). The shape / stride are explicit, the `offset` anchors the flat
-      // element domain. A parametric traversal cannot be re-based (the builder rejects it).
+      // element domain. (A parametric traversal cannot be re-based — this overload is
+      // constrained to non-parametric collections.)
       return kwk::builder(kwk::options {kwk::source    = KWK_FWD(self),
                                         kwk::of_shape  = subl.shape(),
                                         kwk::of_stride = subl.stride(),

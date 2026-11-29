@@ -12,7 +12,6 @@
 #include <iterator>
 #include <cstddef>
 #include <utility>
-#include <kiwaku/concepts/layout.hpp>
 #include <kiwaku/detail/abi.hpp>
 #include <kiwaku/utility/layout/shape.hpp>
 #include <kiwaku/settings/source/source_option.hpp>
@@ -87,48 +86,14 @@ namespace kwk::__
     else return kwk::shape {n};
   }
 
-  // Flatten a (nested) initializer list into `out` in row-major order. Rectangularity has already
-  // been validated by `il_shape`, so `out` is exactly `il_shape(...).size()` elements long.
-  template<typename E>
-  void il_fill(il_element_t<E>* out, std::size_t& pos, std::initializer_list<E> const& il)
-  {
-    if constexpr(is_initializer_list_v<E>)
-      for(auto const& sub: il) il_fill(out, pos, sub);
-    else
-      for(auto const& v: il) out[ pos++ ] = v;
-  }
-
-  // Fill a *flat* sub-list into the owning region layout-agnostically : each element is routed
-  // through the bundle's single `get<I>` address formula (the space's axes, read with the
-  // shape), so flat SoA, interleaved AoS, and tiled/nested destinations all populate
-  // identically. The layout is a property of the space, never of the fill.
-  template<typename E,
-           std::size_t I,
-           typename ByteBase,
-           typename Bundle,
-           typename Axes,
-           concepts::shape Shp>
-  void il_fill_leaf(ByteBase*                       base,
-                    Bundle&                         bundle,
-                    Axes const&                     ax,
-                    Shp const&                      shp,
-                    std::size_t&                    pos,
-                    std::initializer_list<E> const& il)
-  {
-    for(auto const& v: il)
-    {
-      bundle.template get<I>(base, pos, ax, shp) = v;
-      ++pos;
-    }
-  }
-
   //====================================================================================================================
   // il_option : the source option behind the braced initializer-list construction.
   //====================================================================================================================
   // Unlike every other source option, an il_option does NOT own a materialized buffer. It only
   // borrows the (always-rvalue) braced list long enough for the builder to fill the table's fresh
   // owning region straight from the nested list. It stores the recursively derived *as-written*
-  // shape together with the borrowed list and exposes the fill routines the builder calls.
+  // shape together with the borrowed list, which the fill algorithm walks straight (the single
+  // fill authority — the option carries no fill routines of its own).
   //
   // The list is only ever reachable as an rvalue (through `make_il_source`), so there is no
   // `preprocess_source` registration : `kwk::source = <il>` is always a compile error and a
@@ -172,24 +137,6 @@ namespace kwk::__
     // `shape_of` accessor shared by every source option (below). The builder's `drop_field_axis`
     // recovers the collection (record) shape for a *product* kind by dropping the leading field
     // axis.
-
-    // Fill a *uniform* region row-major straight from the (possibly nested) borrowed list.
-    void fill_uniform(value_type* out) const
-    {
-      std::size_t pos = 0;
-      il_fill(out, pos, list_);
-    }
-
-    // Fill field `I`'s fiber from the I-th inner sub-list of the borrowed list. Each sample is
-    // written through the bundle's per-leaf address formula (the space's axes, read with the
-    // shape), so the destination layout — flat SoA, interleaved AoS, or tiled — is irrelevant to
-    // the fill.
-    template<std::size_t I, typename Bundle, typename Axes, concepts::shape Shp>
-    void fill_field(std::byte* out, Bundle& bundle, Axes const& ax, Shp const& shp) const
-    {
-      std::size_t pos = 0;
-      il_fill_leaf<il_element_t<E>, I>(out, bundle, ax, shp, pos, list_.begin()[ I ]);
-    }
 
     shape_type               shape_;
     std::initializer_list<E> list_;

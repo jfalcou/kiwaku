@@ -314,6 +314,14 @@ TTS_CASE("Managed view : the frozen traversal is rejected")
   TTS_EXPECT_NOT_COMPILES(
       coll, { kwk::view(kwk::source = coll, kwk::callable = [](auto) -> float { return 0.f; }); });
   TTS_EXPECT_NOT_COMPILES(coll, { kwk::view(kwk::source = coll, kwk::traversal = kwk::affine); });
+  // A parametric traversal cannot be re-based : the curve over the sub-region is not the
+  // source's curve restricted to the slice.
+  auto morton = kwk::view(kwk::source = ref, kwk::shape {2_c, 2_c}, kwk::traversal = kwk::morton);
+  TTS_EXPECT_NOT_COMPILES(morton, { kwk::view(kwk::source = morton, kwk::offset = 1); });
+  // The same refusal is the builder's signature constraint when the bag is built directly (the
+  // one route no factory / operator[] gate sees).
+  TTS_EXPECT_NOT_COMPILES(
+      morton, { (kwk::builder(kwk::options {kwk::source = morton, kwk::offset = 1})); });
   std::array<int, 6> keys = {0, 1, 2, 3, 4, 5};
   TTS_EXPECT_NOT_COMPILES(coll, {
     kwk::view(kwk::source = coll, kwk::finder = kwk::associative(keys, std::size_t {0}));

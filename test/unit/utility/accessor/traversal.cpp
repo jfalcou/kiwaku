@@ -497,18 +497,18 @@ TTS_CASE("traversal : a finite tap truncates before the sink, a gate snaps")
 TTS_CASE("traversal : a parametric table cannot be sliced")
 { // The sub-view re-bases the curve into a row-major block and re-runs it over the sub-shape —
   // the curve over the sub-shape is not the parent's curve restricted to the slice, so the
-  // slicing is refused (a field view keeps the full shape and stays sound).
+  // slicing is refused at the type level (a field view keeps the full shape and stays sound).
   std::array<float, 16> ref {};
   for(std::size_t k = 0; k != 16; ++k) ref[ k ] = static_cast<float>(k + 1);
 
   auto t = kwk::table(kwk::source = ref, kwk::shape {4_c, 4_c}, kwk::traversal = kwk::morton);
 
   // A partial tap builds a sub-view : refused for a parametric table.
-  TTS_THROW(t[ 1 ], char const*);
-  TTS_THROW(t[ 1.4 ], char const*);
+  TTS_EXPECT_NOT_COMPILES(t, { t[ 1 ]; });
+  TTS_EXPECT_NOT_COMPILES(t, { t[ 1.4 ]; });
 
   // An explicit slicer builds a sub-view the same way : refused.
-  TTS_THROW((t[ kwk::slicer {1, 2, 1}, kwk::slicer {0, 4, 1} ]), char const*);
+  TTS_EXPECT_NOT_COMPILES(t, { (t[ kwk::slicer {1, 2, 1}, kwk::slicer {0, 4, 1} ]); });
 };
 
 TTS_CASE("traversal : a parametric product table cannot be populated")
@@ -610,5 +610,5 @@ TTS_CASE("traversal : a field view of a parametric product table over a nested s
 
   // The slicing refusal still applies to a parametric product space over a nested shape : the
   // curve over the sub-shape is not the parent's curve restricted to the slice.
-  TTS_THROW(u[ 0 ], char const*);
+  TTS_EXPECT_NOT_COMPILES(u, { u[ 0 ]; });
 };
