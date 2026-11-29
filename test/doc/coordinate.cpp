@@ -15,8 +15,8 @@ int main()
 {
   // The traversal setting orders a logical position onto a flat element offset. The affine sink
   // (the default) is the inner product of the (flattened) index tuple with the stride; a nonzero
-  // origin is supplied through `kwk::base_index = kwk::fortran_index`, folded into the pipeline's
-  // leading origin shift (logical n onto physical n - 1).
+  // origin is supplied through `kwk::base_index = kwk::fortran_index`, the pipeline's base
+  // property (logical n onto physical n - 1).
   std::array<float, 6> data = {1.f, 2.f, 3.f, 4.f, 5.f, 6.f};
 
   // A 1-based origin maps each logical (i, j) onto physical (i-1, j-1) -> flat (i-1)*3 + (j-1).

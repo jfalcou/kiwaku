@@ -19,7 +19,7 @@ than member-stores) its components so that empty ones collapse via the empty-bas
 | `Layout` | shape + stride coupled into one component |
 | `Topology` | per-field origins: a **bundle** of fibres (product) or one bare fibre (scalar) |
 | `Axes` | type-level byte facts (record size, block pitch, per-index step, region span) |
-| `Accessor` | addressing pipeline (continuous → base shift → boundary → sink) |
+| `Accessor` | addressing pipeline (continuous → boundary → sink, the base a frame property) |
 | `Kind` | element type (`kwk::as<T>()`) |
 
 In the simple cases only storage and any dynamic shape occupy per-object state (a sliced
@@ -54,7 +54,7 @@ Dispatch is compile-time only — no virtual table. The **accessor** is a variad
 pipeline per read:
 
 ```
-position  →  [continuous]  →  [base shift]  →  [boundary]  →  sink  →  flat index  →  value
+position  →  [continuous]  →  [base]  →  [boundary]  →  sink  →  flat index  →  value
 ```
 
 Each stage is a `constexpr` strategy type; an absent stage is the identity. The pipeline ends in

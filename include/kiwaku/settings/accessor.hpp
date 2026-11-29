@@ -115,7 +115,8 @@ namespace kwk
     the space-filling curve of the collection's shape — a parametric sink that reads no stride;
     `kwk::traversal = kwk::affine` is the inner product of the (flattened) index tuple with the
     stride, the default addressing order of an indexable collection. A 1-based origin is supplied
-    through `kwk::base_index = kwk::fortran_index`, folded into the leading origin shift.
+    through `kwk::base_index = kwk::fortran_index`, the pipeline's base property — folded into
+    the affine sink's constant, or applied per coordinate before the boundary.
 
     ## Example:
     @include doc/coordinate.cpp

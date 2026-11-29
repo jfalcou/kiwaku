@@ -9,9 +9,9 @@
 #include <kiwaku/kiwaku.hpp>
 
 //==================================================================================================
-// Base index : the origin of the logical index space. The base is applied as a *leading*
-// logical -> physical conversion : physical = logical - base, so the storage and every subsequent
-// stage (boundary, traversal) keep their plain 0-based domain.
+// Base index : the origin of the logical index space. The base is the pipeline's frame property
+// (a trailing carrier in the accessor chain) : physical = logical - base, so the storage and
+// every subsequent stage (boundary, traversal) keep their plain 0-based domain.
 //
 //   c_index       : base 0 — logical == physical (identity).
 //   fortran_index : base 1 — logical 1 maps to physical 0 (classic 1-based indexing).
@@ -41,7 +41,7 @@ TTS_CASE("Base index : c_index collapses to the default chain (view)")
   auto  vc       = kwk::view(kwk::source = ref, kwk::shape {5_c}, kwk::c_index);
 
   // A 0-based base index collapses to the default affine sink : the two views address identical
-  // bytes with identical types (the origin shift is elided when the base is 0).
+  // bytes with identical types (the base carrier is elided when the base is 0).
   TTS_TYPE_IS(decltype(v), decltype(vc));
   for(std::size_t i = 0; i < 5; ++i) TTS_EQUAL(vc[ i ], v[ i ]);
   TTS_EQUAL(vc[ 0 ], 10.f);
@@ -161,4 +161,25 @@ TTS_CASE("Base index : a boundary clamps a below-base index before the sink sees
   TTS_EQUAL(vfb[ 1 ], 10.f);
   TTS_EQUAL(vfb[ 5 ], 50.f); // top clamps to physical 4
   TTS_EQUAL(vfb[ 6 ], 50.f);
+};
+
+TTS_CASE("Base index : a static origin wider than the coordinate domain stays exact")
+{
+  using namespace kwk::literals;
+
+  // The origin is unbounded by the extent or the coordinate domain : a static base past INT_MAX
+  // keeps the full-pack read exact (the element-count domain) and the partial-indexing anchor
+  // exact in the same domain.
+  float ref[ 6 ] = {1.f, 2.f, 3.f, 4.f, 5.f, 6.f};
+  auto  t        = kwk::table(
+      kwk::source = ref, kwk::shape {2_c, 3_c}, kwk::base_index = kumi::index<3000000000u>);
+
+  // logical (3e9 + i, 3e9 + j) -> physical (i, j) -> flat i*3 + j.
+  TTS_EQUAL((t[ 3000000000u, 3000000000u ]), 1.f); // (0, 0)
+  TTS_EQUAL((t[ 3000000001u, 3000000002u ]), 6.f); // (1, 2)
+
+  // Partial indexing : consuming logical row 3e9 + 1 anchors physical row 1.
+  auto row = t[ 3000000001u ];
+  TTS_EQUAL(row[ 3000000000u ], 4.f); // (1, 0)
+  TTS_EQUAL(row[ 3000000002u ], 6.f); // (1, 2)
 };

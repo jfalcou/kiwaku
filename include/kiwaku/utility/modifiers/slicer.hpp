@@ -8,7 +8,6 @@
 //======================================================================================================================
 #pragma once
 
-#include <kiwaku/configuration.hpp>
 #include <kiwaku/concepts/extremum.hpp>
 #include <kiwaku/utility/numeric/extremum.hpp>
 #include <kiwaku/utility/numeric/fixed.hpp>
@@ -130,7 +129,12 @@ namespace kwk
     //================================================================================================================
     struct iterator
     {
-      using value_type      = kwk::config::index_type;
+      // The iteration state runs in the 64-bit signed domain : the (one-past-the-end) stop is a
+      // sentinel one composed step past the last member, and a base-anchored run (`indexes` over
+      // a nonzero origin) pushes that sentinel one past the narrow index domain even though the
+      // members themselves still fit in it. The elements widen exactly; the members' values are
+      // unchanged.
+      using value_type      = std::int64_t;
       using difference_type = std::ptrdiff_t;
 
       value_type     i;
@@ -383,7 +387,10 @@ namespace kwk
         // `slice_extent` counting convention) — and the stop clamp convention below.
         auto const descending = step_down(step);
 
-        // The composed slot domain, read in the SIGNED index domain : the inner descriptors
+        // The composed slot domain, read in the signed 64-bit domain : the outer run's start and
+        // stop may sit one past the narrow index domain (a base-anchored `indexes` stop, or a
+        // descending run from its top), so the span, the slot count and the spatial mapping size
+        // in the widened domain — an in-domain run sizes identically. The inner descriptors
         // (extremum or concrete) resolve against it and the clamps compare it, warning-clean
         // whatever the storage type of the outer bounds — an unsigned-typed bound must not
         // promote a negative slot into the unsigned domain or trip -Wsign-compare. The span is
@@ -392,7 +399,7 @@ namespace kwk
         // (the `slice_extent` counting convention) — 7 slots for `{6, 0, -1}`. Absolute spans
         // and steps are folded into `__::ceil_div`, so a reversed run's span sizes against the
         // magnitude of its step.
-        auto const slot       = [](auto v) { return static_cast<kwk::config::index_type>(v); };
+        auto const slot       = [](auto v) { return static_cast<std::int64_t>(v); };
         auto const span       = descending ? (slot(self.process_start()) + 1)
                                            : (slot(self.stop()) - slot(self.process_start()));
         auto const slots      = slot(__::ceil_div(span, slot(sstep)));
@@ -414,7 +421,7 @@ namespace kwk
         // Map a slot onto the spatial index : a concrete descriptor is an outer emit (outer
         // step); an extremum descriptor is an emit count of the composed run (composed step).
         // Every operand goes through the signed `slot()` so an unsigned bound or step never
-        // pulls the composed index into the unsigned domain; both land as `index_type`.
+        // pulls the composed index into the unsigned domain; both land as 64-bit signed.
         auto const start     = slot(self.process_start()) +
                                clo * (kwk::concepts::extremum<B> ? slot(sstep) : slot(step));
         auto const stop      = slot(self.process_start()) +
@@ -427,16 +434,16 @@ namespace kwk
         // clamp lands on the outer stop minus one composed step (`upper - |sstep|`). The
         // magnitude and the outer bound run in the widened signed domain : a composed step of
         // INT_MIN or a descending stop slot near INT_MIN would otherwise wrap the negation and
-        // the subtraction in the narrow index_type.
-        auto const upper     = static_cast<std::int64_t>(slot(self.stop()));
-        auto const magnitude = composed_down ? -static_cast<std::int64_t>(slot(sstep))
-                                             : static_cast<std::int64_t>(slot(sstep));
+        // the subtraction in the narrow index_type. The composed stop lands in the same domain
+        // the iterator carries, so a base-anchored run composes without narrowing its stop.
+        auto const upper     = slot(self.stop());
+        auto const magnitude = composed_down ? -slot(sstep) : slot(sstep);
         auto const bound     = descending ? (upper - magnitude) : upper;
         auto const clamp     = descending       ? ((stop < bound) ? bound : stop)
                                : (stop > bound) ? upper
                                                 : stop;
 
-        return kwk::slicer {start, static_cast<kwk::config::index_type>(clamp), sstep};
+        return kwk::slicer {start, clamp, sstep};
       }
     }
 

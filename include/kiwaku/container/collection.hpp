@@ -408,21 +408,27 @@ namespace kwk
     // the indices with the leading flattened strides.
     template<typename Self, typename... Is> constexpr auto inner_view(this Self&& self, Is... is)
     {
-      constexpr auto K    = sizeof...(Is);
+      constexpr auto K  = sizeof...(Is);
       // The consumed coordinates are LOGICAL — the parent's own indexing domain — and the
-      // sub-view inherits the parent pipeline verbatim (base shift included), so the origin
+      // sub-view inherits the parent pipeline verbatim (base property included), so the origin
       // anchor is the PHYSICAL position the consumed block starts at : each consumed coordinate
-      // is translated by the pipeline's base origin before it is dotted with the leading
-      // strides. A 0-based pipeline (the default) translates by nothing.
-      using Stages        = std::remove_cvref_t<decltype(std::declval<accessor_t const&>().stages)>;
-      constexpr auto Base = kwk::__::base_origin_of<Stages>::value;
+      // is translated by the parent's base origin before it is dotted with the leading strides.
+      // A 0-based parent (the default) translates by nothing. The anchor reads the carrier's
+      // leaf directly in the (unsigned) element-count domain so a static origin wider than
+      // `index_type` anchors exactly.
+      auto const     b0 = [ & ]()
+      {
+        if constexpr(accessor_t::has_base)
+          return static_cast<kwk::config::position_type>(get<0>(self->accessor().base().self()));
+        else return kwk::config::position_type {0};
+      }();
       // The partial path truncates each REAL leaf toward zero BEFORE the fold : `2.6` lands on
       // row 2 (the continuous front gate does not run on a sub-view), unlike the full pack which
       // folds the reals whole and truncates the sum. The cast reads every leaf in the
       // element-count domain so the per-term products still fold through `positioned_dot`'s
       // widened domain, never the 32-bit size domain.
-      auto           offset_elements = kwk::__::positioned_dot(
-          kumi::tuple {static_cast<kwk::config::position_type>(is) - Base...},
+      auto offset_elements = kwk::__::positioned_dot(
+          kumi::tuple {static_cast<kwk::config::position_type>(is) - b0...},
           kumi::extract(kumi::flatten_all(self->stride()), kumi::index<0>, kumi::index<K>));
 
       auto const inner_shp  = kwk::__::inner_shape<K>(self->shape());

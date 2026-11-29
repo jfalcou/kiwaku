@@ -14,9 +14,9 @@
 // Collection indexes over boundary-piped collections : the enumerable range is the *identity
 // window* of the boundary stage — the plain extent E for clamp / tile / mirror, the widened
 // halo E + 2N for extend<N> (whose base -N is ignored). Reads inside the identity window are
-// exact, beyond it they fold or clamp per the rule. A nonzero `base_index` shifts the storage
-// origin, never the enumerated domain : the range stays [0, E) and the reads map position p to
-// physical p - base (kept in-domain by a boundary like clamp).
+// exact, beyond it they fold or clamp per the rule. A nonzero `base_index` is the starting point
+// of the enumeration : the range walks the logical domain [base, base + E) and reads map position
+// p to physical p - base (kept in-domain by a boundary like clamp).
 //==================================================================================================
 
 TTS_CASE("Indexes : clamp / tile / mirror keep the plain extent as the identity window")
@@ -100,33 +100,40 @@ TTS_CASE("Indexes : a 2D boundary keeps the per-dimension identity extents")
   TTS_EQUAL(nj, 3u);
 };
 
-TTS_CASE("Indexes : a nonzero base_index shifts the origin, never the enumerated domain")
+TTS_CASE("Indexes : a nonzero base_index is the starting point of the enumeration")
 {
   using namespace kwk::literals;
 
   float ref[ 5 ] = {10.f, 20.f, 30.f, 40.f, 50.f};
 
-  // fortran_index (base 1) : the range still enumerates [0, 5); position p reads physical p - 1,
-  // and clamp keeps the below-base reads (p = 0 -> physical -1) inside the buffer.
+  // fortran_index (base 1) : the range walks the logical domain [1, 6); position p reads
+  // physical p - 1, so every enumerated read lands on the exact underlying cell.
   auto  vf       = kwk::view(kwk::source = ref, kwk::shape {5_c}, kwk::fortran_index, kwk::clamp);
   TTS_EQUAL(vf[ 1 ], 10.f);
 
   std::size_t count = 0;
   for(auto p: vf->indexes(0))
   {
-    TTS_EQUAL(vf[ p ], ref[ p == 0 ? 0 : p - 1 ]);
+    TTS_EQUAL(static_cast<std::ptrdiff_t>(p), static_cast<std::ptrdiff_t>(count) + 1);
+    TTS_EQUAL(vf[ p ], ref[ p - 1 ]);
     ++count;
   }
   TTS_EQUAL(count, 5u);
 
-  // base_index = kumi::index<2> : position p reads physical p - 2, clamped into [0, 4].
+  // The base is the starting point, not the read's domain : positions outside the enumeration
+  // still resolve, and clamp keeps the below-base reads inside the buffer.
+  TTS_EQUAL(vf[ 0 ], 10.f); // physical -1 -> clamp -> 0
+  TTS_EQUAL(vf[ 6 ], 50.f); // physical 5 -> clamp -> 4
+
+  // base_index = kumi::index<2> : the range walks [2, 7), position p reads physical p - 2.
   auto v2 =
       kwk::view(kwk::source = ref, kwk::shape {5_c}, kwk::base_index = kumi::index<2>, kwk::clamp);
 
   count = 0;
   for(auto p: v2->indexes(0))
   {
-    TTS_EQUAL(v2[ p ], ref[ static_cast<std::size_t>(p) < 2 ? 0 : p - 2 ]);
+    TTS_EQUAL(static_cast<std::ptrdiff_t>(p), static_cast<std::ptrdiff_t>(count) + 2);
+    TTS_EQUAL(v2[ p ], ref[ p - 2 ]);
     ++count;
   }
   TTS_EQUAL(count, 5u);

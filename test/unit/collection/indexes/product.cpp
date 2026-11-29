@@ -36,7 +36,7 @@ TTS_CASE("Product indexes : a flat SoA record scans the shared element domain fi
     for(auto j: v->indexes(1))
     {
       auto const r = v[ i, j ];
-      int const  e = i * 3 + j;
+      long const e = i * 3 + j;
       TTS_EQUAL((int)kumi::get<0>(r), e);
       TTS_EQUAL((long)kumi::get<1>(r), e * 100L);
       ++count;
@@ -64,7 +64,7 @@ TTS_CASE("Product indexes : field views share the record collection's index doma
   for(auto i: f0->indexes(0))
     for(auto j: f0->indexes(1))
     {
-      int const e = i * 3 + j;
+      long const e = i * 3 + j;
       TTS_EQUAL((f0[ i, j ]), e); // element scan of leaf 0
       TTS_EQUAL((f1[ i, j ]), e * 100L);
       TTS_EQUAL((f0[ i, j ]), (int)kumi::get<0>(v[ i, j ]));
@@ -124,7 +124,7 @@ TTS_CASE("Product indexes : tiled (AoSoA) field views scan the flat [grid, tile]
       for(auto t0: f0->indexes(2))
         for(auto t1: f0->indexes(3))
         {
-          int const e = g0 * 8 + g1 * 4 + t0 * 2 + t1;
+          long const e = g0 * 8 + g1 * 4 + t0 * 2 + t1;
           TTS_EQUAL((f0[ g0, g1, t0, t1 ]), e);
           TTS_EQUAL((f1[ g0, g1, t0, t1 ]), e * 1000L);
           TTS_EQUAL((f0[ g0, g1, t0, t1 ]), (int)kumi::get<0>(v[ g0, g1, t0, t1 ]));
@@ -154,7 +154,7 @@ TTS_CASE("Product indexes : SoAoS (tiled + interleaved) enumerates the same flat
       for(auto t0: v->indexes(2))
         for(auto t1: v->indexes(3))
         {
-          int const  e = g0 + 2 * g1 + 4 * t0 + 8 * t1;
+          long const e = g0 + 2 * g1 + 4 * t0 + 8 * t1;
           auto const r = v[ g0, g1, t0, t1 ];
           TTS_EQUAL((int)kumi::get<0>(r), e);
           TTS_EQUAL((long)kumi::get<1>(r), e * 1000L);

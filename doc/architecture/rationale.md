@@ -53,7 +53,8 @@ order asks for it.
 ## The accessor is a pipeline of stateless stages
 
 `kwk::pipeline<Stages...>` resolves a logical position to a flat index: an ordered,
-stateless chain of stages (continuous → base shift → boundary → traversal sink) composed
+stateless chain of stages (continuous → boundary → traversal sink, the base origin a frame
+property) composed
 with `operator|`, where each stage is an empty tag whose only decision is its type. The
 pipeline owns no storage and never writes.
 

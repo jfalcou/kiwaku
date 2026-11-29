@@ -232,7 +232,7 @@ TTS_CASE("Managed table : a table over a function-backed base fills its fresh re
   TTS_TYPE_IS(decltype(v->generator()), std::remove_const_t<decltype(flat)>);
 };
 
-TTS_CASE("Managed table : an adapter pipeline fills flat (the shift rides at the read)")
+TTS_CASE("Managed table : a based pipeline fills flat (the base rides at the read)")
 {
   using namespace kwk::literals;
   using K            = kumi::tuple<int, double>;
@@ -244,9 +244,9 @@ TTS_CASE("Managed table : an adapter pipeline fills flat (the shift rides at the
       {3, 13.}
   };
 
-  // A product base carrying a shifted-base (fortran) pipeline : a position copy through it would
-  // resolve the base's SHIFTED read — its image misses flat slots — so the table over it fills
-  // FLAT (record k of the table is record k of the base) and the shift applies at the read.
+  // A product base carrying a based (fortran) pipeline : a position copy through it would resolve
+  // the base's SHIFTED read — its image misses flat slots — so the table over it fills FLAT
+  // (record k of the table is record k of the base) and the base applies at the read.
   auto base = kwk::table(kwk::source = src, kwk::fortran_index);
   auto t    = kwk::table(kwk::source = base);
   TTS_EQUAL(t->kind(), (kwk::as<K>()));
@@ -254,7 +254,7 @@ TTS_CASE("Managed table : an adapter pipeline fills flat (the shift rides at the
 
   auto ti = kwk::get<0>(t);
   auto td = kwk::get<1>(t);
-  // The fill is flat : every slot, including the last (the one a shifted position copy misses).
+  // The fill is flat : every slot, including the last (the one a based position copy misses).
   TTS_EQUAL(ti[ 1 ], kumi::get<0>(src[ 0 ])); // fortran : logical 1 is physical 0
   TTS_EQUAL(ti[ 4 ], kumi::get<0>(src[ 3 ]));
   TTS_EQUAL(td[ 1 ], kumi::get<1>(src[ 0 ]));
@@ -266,8 +266,8 @@ TTS_CASE("Managed table : an adapter pipeline fills flat (the shift rides at the
   TTS_EQUAL(ti[ 1 ], kumi::get<0>(src[ 0 ]));
   TTS_EQUAL(bi[ 1 ], 99);
 
-  // The same for a function-backed base : the callable is read at its flat index (the shift
-  // applies at the read, after the fill) — the last slot is the one a shifted copy misses.
+  // The same for a function-backed base : the callable is read at its flat index (the base
+  // applies at the read, after the fill) — the last slot is the one a based copy misses.
   constexpr auto ramp = [](auto n) { return static_cast<int>(n) * 10; };
   auto           gen  = kwk::generator(ramp, kwk::shape {4_c}, kwk::fortran_index);
   auto           g    = kwk::table(kwk::source = gen);

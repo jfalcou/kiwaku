@@ -349,7 +349,7 @@ TTS_CASE("Crossover : morton traversal x fortran origin x wrap boundary")
   TTS_EQUAL((t[ 1, 2 ]), 2.f); // (0,1)
   TTS_EQUAL((t[ 2, 2 ]), 4.f); // (1,1)
 
-  // The pipeline composes shifted_base -> wrap -> curve : the origin shift runs first, then the
+  // The pipeline composes base -> wrap -> curve : the base shift runs first, then the
   // wrap folds the out-of-range axis modulo the extent, and only then the curve maps the tap.
   TTS_EQUAL((t[ 0, 1 ]), 3.f); // (-1,0) -> (1,0)
   TTS_EQUAL((t[ 1, 0 ]), 2.f); // (0,-1) -> (0,1)

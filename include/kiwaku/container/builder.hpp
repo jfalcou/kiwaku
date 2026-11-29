@@ -166,19 +166,20 @@ namespace kwk
 
     // The view : the storage-free, value-blind remapping of a position. The assembled chain is a
     // `kwk::pipeline` built by concatenating the bag's addressing stages : the `kwk::continuous`
-    // front gate (the quantizer, when the bag carries it), the leading origin shift
-    // `kwk::shifted_base<N>` folded from the `base_index` origin (elided for N == 0), the boundary
-    // rule carried verbatim (the option built once by `kwk::boundary = kwk::clamp`, a single
-    // construction authority), and the traversal sink — the explicit `kwk::traversal` setting (a
-    // parametric `kwk::morton` / `kwk::hilbert`, or `kwk::affine`), defaulting to the affine dot
-    // product. The order reproduces the former view exactly : base shift -> boundary -> traversal
-    // (the sink). An absent stage contributes the empty tuple, so `kumi::cat` assembles any
-    // combination.
+    // front gate (the quantizer, when the bag carries it), the boundary rule carried verbatim
+    // (the option built once by `kwk::boundary = kwk::clamp`, a single construction authority),
+    // and the traversal sink — the explicit `kwk::traversal` setting (a parametric
+    // `kwk::morton` / `kwk::hilbert`, or `kwk::affine`), defaulting to the affine dot product.
+    // The `base_index` origin is not a stage : it is the pipeline's base property, applied by
+    // the pipeline before the first boundary (or folded into the affine sink's constant when no
+    // boundary sits between the base and the sink). An absent stage contributes the empty tuple,
+    // so `kumi::cat` assembles any combination.
     template<typename Bag> static constexpr auto make_view_accessor(Bag const& bag)
     {
       // The addressing origin : the `base_index` setting — `kwk::fortran_index` maps a 1-based
       // logical coordinate onto physical n - 1, `kwk::c_index` is the 0-based default. A nonzero
-      // origin enters the chain as the leading `kwk::shifted_base<N>` adapter; 0 elides it.
+      // origin enters the pipeline as its base carrier (the trailing chain element, the frame's
+      // base property); 0 elides it (no carrier keeps the 0-based chain's type).
       auto                         base_index_opt = get<kwk::base_index>(bag);
       static constexpr std::size_t origin         = []<typename M>(M const& m)
       {
@@ -190,9 +191,9 @@ namespace kwk
         else return std::size_t {0};
       }(base_index_opt);
 
-      auto const shift = []<std::size_t N>()
+      auto const base = []<std::size_t N>()
       {
-        if constexpr(N != 0) return kumi::tuple {kwk::__::shifted_base_t<N> {}};
+        if constexpr(N != 0) return kumi::tuple {kwk::__::base_t<N> {}};
         else return kumi::tuple<> {};
       }.template operator()<origin>();
 
@@ -203,9 +204,9 @@ namespace kwk
       auto const sink  = get<kwk::traversal>(bag).value_or(kwk::affine);
 
       auto const chain = kumi::cat(get<kwk::continuous>(bag).as_tuple(),
-                                   shift,
                                    get<kwk::boundary>(bag).as_tuple(),
-                                   kumi::tuple {sink});
+                                   kumi::tuple {sink},
+                                   base);
       return kumi::apply(
           [](auto&&... s)
           { return kwk::pipeline<std::remove_cvref_t<decltype(s)>...>(KWK_FWD(s)...); },

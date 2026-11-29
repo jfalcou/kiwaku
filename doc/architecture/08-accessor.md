@@ -16,7 +16,7 @@ stage objects*, composed with `operator|` and assembled by the builder into the 
 `accessor` component. The last stage is the *sink*; the stages before it are the *transforms*.
 
 ```
-  indexable   :  coordinate  ->  [continuous]  ->  [base shift]  ->  [boundary]  ->  sink  ->  flat index
+  indexable   :  coordinate  ->  [continuous]  ->  [base]  ->  [boundary]  ->  sink  ->  flat index
   associative :  key  ->  finder  ->  flat index
 ```
 
@@ -34,7 +34,7 @@ Settings and strategies:
 | stage | setting | strategies |
 |---|---|---|
 | continuous (front gate) | `kwk::continuous` | `kwk::floor`, `kwk::round`, `kwk::nearest`, or a `(pos, shape) -> pos` callable |
-| base shift | `kwk::base_index` | `kwk::c_index` (=0), `kwk::fortran_index` (=1) |
+| base (a frame property) | `kwk::base_index` | `kwk::c_index` (=0), `kwk::fortran_index` (=1) |
 | boundary | `kwk::boundary` | `kwk::clamp`, `kwk::wrap`, `kwk::mirror`, `kwk::extend<N>` |
 | sink | `kwk::traversal` | `kwk::affine` (default), `kwk::morton`, `kwk::hilbert` |
 | finder (a separate slot) | `kwk::finder` | `kwk::associative(keys, fallback)` |
@@ -58,7 +58,9 @@ base space.
 - **Continuous** stage (the front gate): `kwk::continuous = kwk::floor | kwk::round |
   kwk::nearest` snaps each real leaf onto the lattice before anything else sees it; without the
   setting the space is the implicit finite one, integral positions only.
-- **Base shift**: `kwk::base_index` supplies the origin as a leading `shifted_base<N>` adapter
+- **Base**: `kwk::base_index` supplies the origin as a property of the pipeline's frame (a
+  trailing carrier on the accessor chain). It is applied before the first physical-coordinate
+  stage, folded into the affine sink's constant when the sink receives the coordinate directly
   (`kwk::fortran_index` maps a 1-based logical coordinate onto physical `n - 1`).
 - **Boundary** stage: *how to glue a position to the sheaf* when outside the open region. clamp
   (project to nearest), wrap (periodic fold), mirror (reflection), extend (widen the valid
@@ -79,20 +81,23 @@ index (or key) yields a single, well-defined point (germ).
   which positions are legal and how to reach them. Under the default affine sink the resolved
   index is the plain zero-based inner product \f$\sum_k p_k\,\mathsf{stride}_k\f$; the parametric
   sinks replace it with the space-filling-curve order of the shape.
-- *Base offset is leading.* The base origin (`kwk::base_index` provenance) is applied as a
-  **logical-to-physical shift** of the incoming position *before* any boundary, so a boundary
-  keeps its 0-based \f$[0,E-1]\f$ domain and the storage pointer is never shifted.
+- *Base offset is applied before the boundary.* The base origin (`kwk::base_index` provenance)
+  is the pipeline's **frame property**, a logical-to-physical shift of the incoming position
+  applied *before* any boundary (folded into the affine sink's constant when nothing sits
+  between the base and the sink), so a boundary keeps its 0-based \f$[0,E-1]\f$ domain and the
+  storage pointer is never shifted.
 
 ## What it does
 
-- **Assembles the fibre**: the present continuous gate, the base shift (when nonzero), the
-  present boundary, and the sink, in that order. A present finder routes keys through its own
-  resolve in place of the pipeline. The function-backed callable is not piped in: it is packed
-  beside the accessor as the value terminal.
+- **Assembles the fibre**: the present continuous gate, the present boundary, and the sink, in
+  that order; the base origin (when nonzero) rides the pipeline as its frame property, not a
+  stage. A present finder routes keys through its own resolve in place of the pipeline. The
+  function-backed callable is not piped in: it is packed beside the accessor as the value
+  terminal.
 - **`resolve(pos, shape, stride) -> position_type`**: the ordered read. Quantize the real
-  coordinate (when a continuous gate is present), shift the base, apply the boundary, run the
-  sink, then hand the flat index to the collection's value terminal (the storage read, or the
-  packed callable for a function-backed space).
+  coordinate (when a continuous gate is present), apply the base (the frame property), apply the
+  boundary, run the sink, then hand the flat index to the collection's value terminal (the
+  storage read, or the packed callable for a function-backed space).
 - **Key reads/writes**: a position whose type is a *key* for a present finder is resolved
   through the finder's `resolve()` to the final flat index; the key read does not re-run the
   pipeline.
@@ -119,7 +124,7 @@ and runs them; `settings/accessor.hpp` exposes the identifiers. Both compilers g
 2. Boundaries are per-dimension total maps (\f$\mathbb{Z}\to[0,s)\f$) and `constexpr`.
    Product/tile positions are handled recursively.
 3. Extension boundaries (`kwk::extend<N>`) widen the valid interval by ghost cells.
-4. Base handling is a **leading logical-to-physical shift** (`__::shifted_base_t<N>`), never a
+4. Base handling is a **pipeline frame property** (a trailing `__::base_t` carrier), never a
    storage pointer offset: the pointer stays put and the boundary domain stays 0-based.
 5. The associative path (finder) is wired end to end: the collection's shell routes a key
    through the finder's `resolve()` to the flat index, and the value terminal produces the value.

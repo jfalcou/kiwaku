@@ -192,3 +192,32 @@ TTS_CASE("Slice behavior - a negative constant step sizes a run like its plain s
   TTS_EQUAL(rev2_c, rev2_i);
   TTS_EQUAL(rev2_c, (kwk::shape {3}));
 };
+
+TTS_CASE("Slice behavior - composition carries a base-anchored stop in the 64-bit domain")
+{// A base-anchored run (`indexes` over a nonzero origin with a large extent) pushes its
+ // one-past-the-end stop to 2^31, past the narrow index domain. The composition's slot domain
+ // sizes the span and clamps the stop in the 64-bit signed domain : an in-int run composes
+ // identically, and a base-anchored run no longer wraps its stop or overflows the span.
+
+ // In-int guard : the common case is value-identical before and after the widening.
+ {auto outer = kwk::slicer {1, 10, kwk::fixed<1>};
+auto sub = outer[ kwk::slicer {0, 3, kwk::fixed<1>} ];
+TTS_EQUAL(sub.start(), 1L);
+TTS_EQUAL(sub.stop(), 4L);
+auto all = outer[ kwk::end ];
+TTS_EQUAL(all.start(), 1L);
+TTS_EQUAL(all.stop(), 10L);
+}
+
+// Base-anchored stop at 2^31 : the span (2^31 - 1) and the composed stop no longer overflow.
+{
+  auto outer = kwk::slicer {1L, 2147483648L, kwk::fixed<1>};
+  auto sub   = outer[ kwk::slicer {0, 3, kwk::fixed<1>} ];
+  TTS_EQUAL(sub.start(), 1L);
+  TTS_EQUAL(sub.stop(), 4L);
+  auto all = outer[ kwk::end ];
+  TTS_EQUAL(all.start(), 1L);
+  TTS_EQUAL(all.stop(), 2147483648L);
+}
+}
+;
