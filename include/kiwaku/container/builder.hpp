@@ -140,9 +140,9 @@ namespace kwk
         {
           // A per-field pointer source (a product / SoA source) : the single borrowed region is
           // anchored at the FIRST field's pointer — the remaining fields are addressed from it
-          // through the bundle's per-leaf byte offsets (their canonicality is checked in `build`
-          // before this point : a borrowed view has one region, so the fields must be its
-          // canonical layout).
+          // through the bundle's per-leaf byte offsets (their canonicality is checked in
+          // `make_pack` before this point : a borrowed view has one region, so the fields must
+          // be its canonical layout).
           auto* const    p0       = kumi::get<0>(pointers);
           constexpr bool borrowed = std::is_const_v<std::remove_pointer_t<decltype(p0)>>;
           if constexpr(borrowed)
@@ -228,8 +228,10 @@ namespace kwk
       // gated against the user's bag, and the merge of the two is built — the user's settings
       // win on conflict, the source field consumed (re-pointed by `collection_bag`). The route
       // is read off the bag's `source` slot alone (`bag_holds_collection`), so the deduced
-      // return type sees a single `build` : a fall-through `build(bag)` would treat the
-      // collection as a raw byte region and deduce a different element type.
+      // return type sees a single `make_pack` : a fall-through `make_pack(bag, ...)` would
+      // treat the collection as a raw byte region at its origin, its accessor and storage order
+      // re-derived from the user bag's defaults instead of the collection's carried pipeline and
+      // recovered order.
       //
       // The signature constraint refuses a PARAMETRIC rebase (a collection source plus an
       // `offset`) : the curve over the sub-region is not the source's curve restricted to the
@@ -248,17 +250,18 @@ namespace kwk
           // lvalue reference — a `const&` would add constness and re-point a read-only borrow.
           auto& col = get<kwk::source>(bag).value.collection();
           check_collection_source(col, bag);
-          return build(right_merge(collection_bag(col, bag), strip_fields<source_id>(bag)));
+          auto merged = right_merge(collection_bag(col, bag), strip_fields<source_id>(bag));
+          return make_pack(merged, derive_layout(merged));
         }
         else
         {
-          return build(bag);
+          return make_pack(bag, derive_layout(bag));
         }
       }
 
       // The layout a bag folds into : the (kind, shape, order, stride, accessor, topology,
-      // axes) the pack shares — the inference phase of `build`, with the element kind and
-      // the (shape, stride, order, accessor) types it fixes.
+      // axes) the pack shares — the inference phase of the construction, with the element kind
+      // and the (shape, stride, order, accessor) types it fixes.
       template<typename Kind,
                typename Shp,
                typename Stride,
@@ -539,19 +542,6 @@ namespace kwk
             KWK_FWD(gen),
             KWK_FWD(lay.kind)
         };
-      }
-
-      // The ordered monadic derivation : one bag -> the component pack. The layout is folded
-      // once (`derive_layout`), then the single `make_pack` assembles it — a callable that IS
-      // the value sink (a `generator`, a direct `kwk::table(kwk::callable = f)`) owns no
-      // storage at all ; an associative space keeps the (writable) memory storage beside the
-      // finder that addresses it ; a plain indexable space is the memory slots alone. Every pack
-      // carries the space's axes — derived in the layout, kept from the parent by a field view
-      // (a leaf-only kind cannot re-derive the parent's multi-leaf record geometry).
-      template<typename Bag> static constexpr auto build(Bag const& bag)
-      {
-        auto lay = derive_layout(bag);
-        return make_pack(bag, lay);
       }
     };
   }

@@ -141,7 +141,7 @@ namespace kwk
     // (`source_order_of`), its shape, and its OWN accessor (the whole pipeline verbatim, the
     // one value that carries its entire addressing mode) — then the builder merges that bag
     // under the user's bag (`right_merge`, the user wins) and builds the result with the single
-    // `build` derivation. The user may override only what is compatible : a shape whose region
+    // `make_pack` assembly. The user may override only what is compatible : a shape whose region
     // fits the collection's, an explicit canonical stride, the collection's own kind and
     // recovered order, the whole pipeline (a `kwk::__::pipeline` field — the only way to change
     // its addressing), and an `offset` — a flat element position that anchors the built space
