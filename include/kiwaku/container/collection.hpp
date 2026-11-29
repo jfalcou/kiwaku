@@ -140,18 +140,22 @@ namespace kwk
     // The types the collection reads with, read off the stored bag : the accessor the collection
     // carries, and the (axes, shape, stride) triple the builder's re-base checks against — the
     // type-level inputs of the blocked-rebase gate and the canonical-stride backstop.
-    using accessor_t                    = std::remove_cvref_t<decltype(properties.accessor())>;
-    using axes_t                        = std::remove_cvref_t<decltype(properties.axes())>;
-    using shape_t                       = std::remove_cvref_t<decltype(properties.shape())>;
-    using stride_t                      = std::remove_cvref_t<decltype(properties.stride())>;
+    using accessor_t = std::remove_cvref_t<decltype(properties.accessor())>;
+    using axes_t     = std::remove_cvref_t<decltype(properties.axes())>;
+    using shape_t    = std::remove_cvref_t<decltype(properties.shape())>;
+    using stride_t   = std::remove_cvref_t<decltype(properties.stride())>;
 
+  public:
     // The slot's empty state : the builder packs the `__::no_*` marker for a slot the space does
     // not carry, and the read path branches on the marker, not on member presence. Each marker
     // names exactly one slot (only the finder slot can be `__::no_finder`, only the value-sink
-    // slot `__::no_callable`), so pack containment IS the slot test.
+    // slot `__::no_callable`), so pack containment IS the slot test. These are the collection's
+    // own slot facts, exposed so the builder's collection route reads them directly (a
+    // member-presence probe would re-derive what the pack already states).
     static constexpr bool has_finder    = !(std::is_same_v<Opts, __::no_finder> || ...);
     static constexpr bool has_generator = !(std::is_same_v<Opts, __::no_callable> || ...);
 
+  private:
     // Nothrow of the function-backed value terminal : the read path copies the packed generator
     // callable out of the option and invokes it, so a throwing callable — or one that is not
     // nothrow-copyable — drops the path's guarantee. A memory-backed space carries no generator

@@ -18,6 +18,7 @@
 #include <kiwaku/detail/type_traits.hpp>
 #include <kiwaku/fwd.hpp>
 #include <kiwaku/container/collection.hpp>
+#include <kiwaku/container/collection_route.hpp>
 #include <kiwaku/settings/options.hpp>
 #include <kiwaku/settings/kind.hpp>
 #include <kiwaku/settings/source.hpp>
@@ -222,14 +223,23 @@ namespace kwk
 
     struct builder_t
     {
-      // The single construction contract : one option bag -> one collection. A bag whose
-      // `source` slot holds a COLLECTION is the collection-source route : the collection's
-      // components are re-derived as a bag (`collection_bag`, the value source re-pointed),
-      // gated against the user's bag, and the merge of the two is built — the user's settings
-      // win on conflict, the source field consumed (re-pointed by `collection_bag`). The route
-      // is read off the bag's `source` slot alone (`bag_holds_collection`), so the deduced
-      // return type sees a single `make_pack` : a fall-through `make_pack(bag, ...)` would
-      // treat the collection as a raw byte region at its origin, its accessor and storage order
+      // The single construction contract : one option bag -> one collection, in three phases —
+      // take the source's resolved properties, check the user's options are compatible with them,
+      // and assemble the collection. Every source route shares the fold (`derive_layout`) and the
+      // assembly (`make_pack`) ; they differ only in how the source's properties are taken.
+      //
+      // A bag whose `source` slot holds a COLLECTION is the special case : the collection already
+      // carries its resolved options (its component pack), so the route takes them directly off
+      // the collection's public interface — `collection_bag` re-expresses the collection's kind,
+      // its recovered storage order, its shape and its own pipeline as a plain option bag, the
+      // value source re-pointed at the built region — rather than extracting raw properties and
+      // computing them as the byte-region sources do. The user's bag is gated against the
+      // collection (`check_collection_source`), then merged over that taken bag (`right_merge`,
+      // the user wins), the source field consumed, and the merged bag folded by the shared
+      // `derive_layout` / `make_pack` assembly. The
+      // route is read off the bag's `source` slot alone (`bag_holds_collection`), so the deduced
+      // return type sees a single `make_pack` : a fall-through `make_pack(bag, ...)` would treat
+      // the collection as a raw byte region at its origin, its accessor and storage order
       // re-derived from the user bag's defaults instead of the collection's carried pipeline and
       // recovered order.
       //
