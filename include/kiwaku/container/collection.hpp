@@ -29,16 +29,37 @@
 
 namespace kwk
 {
+  namespace __
+  {
+    // The collection's empty slot states. The component pack has a fixed shape — (storage,
+    // layout, bundle, axes, accessor, finder, callable, kind) — and the builder packs one of
+    // these markers for a slot the space does not carry. A marker carries no member of the slot
+    // it stands in for (`no_storage` no `data()`, `no_finder` no `resolve()`, `no_callable` no
+    // `generator()`) : a member lookup through a packed marker fails exactly as it did when the
+    // component was absent from the pack, while the read path branches on the slot's empty state
+    // (the collection's `has_finder` / `has_generator` facts) instead of probing member presence.
+    struct no_storage
+    {
+    };
+    struct no_finder
+    {
+    };
+    struct no_callable
+    {
+    };
+  }
+
   //====================================================================================================================
   /**
     @class collection
     @ingroup container
     @brief The concrete collection type every `kwk::table` / `kwk::view` factory builds.
 
-    A collection is the assembled (storage, layout, bundle, axes, accessor, kind) component pack
-    produced by `kwk::builder`. It is not normally named directly : the factories deduce the
-    concrete `collection<Opts...>` specialization, and `kwk::table_t<Opts...>` /
-    `kwk::view_t<Source, Opts...>` compute it.
+    A collection is the fixed slot pack (storage, layout, bundle, axes, accessor, finder,
+    callable, kind) produced by `kwk::builder` : one slot per component, the empty state
+    (`kwk::__::no_storage` / `no_finder` / `no_callable`) where the space carries none. It is not
+    normally named directly : the factories deduce the concrete `collection<Opts...>`
+    specialization, and `kwk::table_t<Opts...>` / `kwk::view_t<Source, Opts...>` compute it.
 
     The components are exposed through the `operator->` properties interface : `shape()`,
     `stride()`, `layout()`, `kind()`, `topology()`, `accessor()`, `storage()`, `axes()`, plus the
@@ -119,21 +140,29 @@ namespace kwk
     // The types the collection reads with, read off the stored bag : the accessor the collection
     // carries, and the (axes, shape, stride) triple the builder's re-base checks against — the
     // type-level inputs of the blocked-rebase gate and the canonical-stride backstop.
-    using accessor_t = std::remove_cvref_t<decltype(properties.accessor())>;
-    using axes_t     = std::remove_cvref_t<decltype(properties.axes())>;
-    using shape_t    = std::remove_cvref_t<decltype(properties.shape())>;
-    using stride_t   = std::remove_cvref_t<decltype(properties.stride())>;
+    using accessor_t                    = std::remove_cvref_t<decltype(properties.accessor())>;
+    using axes_t                        = std::remove_cvref_t<decltype(properties.axes())>;
+    using shape_t                       = std::remove_cvref_t<decltype(properties.shape())>;
+    using stride_t                      = std::remove_cvref_t<decltype(properties.stride())>;
+
+    // The slot's empty state : the builder packs the `__::no_*` marker for a slot the space does
+    // not carry, and the read path branches on the marker, not on member presence. Each marker
+    // names exactly one slot (only the finder slot can be `__::no_finder`, only the value-sink
+    // slot `__::no_callable`), so pack containment IS the slot test.
+    static constexpr bool has_finder    = !(std::is_same_v<Opts, __::no_finder> || ...);
+    static constexpr bool has_generator = !(std::is_same_v<Opts, __::no_callable> || ...);
 
     // Nothrow of the function-backed value terminal : the read path copies the packed generator
     // callable out of the option and invokes it, so a throwing callable — or one that is not
     // nothrow-copyable — drops the path's guarantee. A memory-backed space carries no generator
-    // and stays vacuously nothrow : the condition is type-dependent on the option bag, so the
-    // other branch never instantiates. The copy is read through the standard trait rather than
-    // the `generator()` call (a by-value return gives a conservatively false implicit
-    // specification on both toolchains) ; the call, through the callable's own specification.
+    // (its value-sink slot holds the empty state) and stays vacuously nothrow : the condition is
+    // type-dependent on the slot, so the other branch never instantiates. The copy is read
+    // through the standard trait rather than the `generator()` call (a by-value return gives a
+    // conservatively false implicit specification on both toolchains) ; the call, through the
+    // callable's own specification.
     static constexpr bool generator_nothrow() noexcept
     {
-      if constexpr(requires { std::declval<collection&>()->generator(); })
+      if constexpr(has_generator)
       {
         using C = std::remove_cvref_t<decltype(std::declval<collection&>()->generator())>;
         // The probe argues the exact index the read hands the terminal (a `position_type`), so a
@@ -146,10 +175,11 @@ namespace kwk
 
     // Nothrow of the key-addressed terminal : the read path resolves the key through the carried
     // finder for an associative space, so a throwing finder strategy drops the path's guarantee.
-    // A space without a finder stays vacuously nothrow (the built-in lookup resolves noexcept).
+    // An indexable space (its finder slot holds the empty state) stays vacuously nothrow (the
+    // built-in lookup resolves noexcept).
     static constexpr bool finder_nothrow() noexcept
     {
-      if constexpr(requires { std::declval<collection&>()->finder(); })
+      if constexpr(has_finder)
       {
         using F = std::remove_cvref_t<decltype(std::declval<collection&>()->finder())>;
         return noexcept(std::declval<F&>().resolve(std::declval<typename F::key_type>()));
@@ -389,7 +419,9 @@ namespace kwk
     constexpr kwk::config::position_type resolve_index(this Self&& self,
                                                        Position&&  p) noexcept(path_nothrow)
     {
-      if constexpr(requires { self->finder(); })
+      // The space's addressing mode is the finder slot's empty state : the slot holds a finder
+      // for an associative space, the empty marker for an indexable one.
+      if constexpr(has_finder)
         return self->finder().resolve(kumi::get<0>(kumi::flatten_all(KWK_FWD(p))));
       else return self->accessor().resolve(KWK_FWD(p), self->shape(), self->stride());
     }
@@ -406,7 +438,9 @@ namespace kwk
     constexpr decltype(auto) resolve(this Self&& self, Position&& p) noexcept(path_nothrow)
     {
       auto const idx = self.resolve_index(KWK_FWD(p));
-      if constexpr(requires { self->generator(); }) return self->generator()(idx);
+      // The value-sink slot decides the path : a packed callable is the terminal of a
+      // function-backed space, the empty marker the memory-backed read through the blob.
+      if constexpr(has_generator) return self->generator()(idx);
       // The read is wired once, uniformly : the topology (a bare fiber for a scalar space, a
       // bundle for a product) addresses the blob through the space's own axes — derived from
       // the (kind, shape, order), kept from the parent only by a field view — read with the

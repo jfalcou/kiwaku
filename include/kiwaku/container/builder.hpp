@@ -257,7 +257,7 @@ namespace kwk
       }
 
       // The layout a bag folds into : the (kind, shape, order, stride, accessor, topology,
-      // axes) the two packs share — the inference phase of `build`, with the element kind and
+      // axes) the pack shares — the inference phase of `build`, with the element kind and
       // the (shape, stride, order, accessor) types it fixes.
       template<typename Kind,
                typename Shp,
@@ -284,7 +284,7 @@ namespace kwk
       };
 
       // The layout phase : fold the bag into the (kind, shape, order, stride, accessor,
-      // topology, axes) the two packs share. Every other fact the packs read (the element count,
+      // topology, axes) the pack shares. Every other fact the pack reads (the element count,
       // the byte size, the value source, the callable, the finder) is derived from the bag or the
       // folded layout itself.
       template<typename Bag> static constexpr auto derive_layout(Bag const& bag)
@@ -426,51 +426,61 @@ namespace kwk
             kind, shp, stride, accessor, bundle, space_axes);
       }
 
-      // The function-backed pack : the callable option IS the value sink — the pack owns no
-      // storage at all (a separate one would duplicate the empty base and make the
-      // `->storage()` / `->generator()` lookups ambiguous).
-      template<typename Bag, typename Lay>
-      static constexpr auto make_function_pack(Bag const& bag, Lay lay)
-      {
-        auto gen_opt = get<kwk::callable>(bag);
-        return kwk::collection {
-            kwk::layout {lay.shp, lay.stride},
-            KWK_FWD(lay.bundle),
-            KWK_FWD(lay.space_axes),
-            KWK_FWD(lay.accessor),
-            gen_opt.value,
-            KWK_FWD(lay.kind)
-        };
-      }
-
-      // The memory-backed pack : make the storage the bag's source selects, populate a
-      // freshly-owned region, assemble the pack.
-      template<typename Bag, typename Lay>
-      static constexpr auto make_memory_pack(Bag const& bag, Lay lay)
+      // The component pack : the single assembly of every space. The pack has a fixed shape —
+      // (storage, layout, bundle, axes, accessor, finder, callable, kind) — and the assembly
+      // substitutes the empty slot marker for a component the space does not carry, so every
+      // space is one unconditional `kwk::collection{...}`. The finder and the callable are
+      // orthogonal slots : a memory-backed space packs the region `make_storage` selects and
+      // reads its values from it ; a function-backed one packs the bag's callable as its value
+      // sink and owns no storage at all (a packed blob would be dead weight, possibly an
+      // allocation nothing reads) ; an associative space packs the bag's finder beside
+      // whichever value backend it carries. A space naming both a finder and a callable is
+      // associative AND function-backed : the key resolves through the finder to a flat index
+      // and the callable computes the value at that index (the read composes the two slots).
+      template<typename Bag, typename Lay> static constexpr auto make_pack(Bag const& bag, Lay lay)
       {
         using element_e            = typename Lay::element_e;
         using shapetype            = typename Lay::shapetype;
         using stridetype           = typename Lay::stridetype;
         using order_t              = typename Lay::order_t;
         constexpr bool owns_region = owns_region_of<Bag>;
+        // A function-backed space : the bag's callable IS the value sink. The one exception
+        // that still owns a region is the table over a function-backed collection source
+        // (`collection_table_of`) : its fresh region is the flat fill of the source's callable,
+        // so its pack is memory-backed.
+        constexpr bool function_backed =
+            decltype(get<kwk::callable>(std::declval<Bag const&>()))::has_value &&
+            !collection_table_of<Bag>;
 
-        // A borrowed view over a per-field pointer source anchors its single region at the
-        // first field's pointer — gate the remaining fields' canonicality before the anchor is
-        // taken (an owning table copies instead, so its pointers may live anywhere).
-        auto const     src         = get<kwk::source>(bag);
-        if constexpr(!owns_region && Lay::is_product && decltype(src)::has_value)
-          if constexpr(kumi::concepts::product_type<decltype(source_pointer(src.value))>)
-            check_pointer_source(lay.bundle, source_pointer(src.value));
+        auto const src     = get<kwk::source>(bag);
+        // The region's element count (the element-offset domain) : the flat domain the fill and
+        // the byte size both pace.
+        auto const count   = static_cast<kwk::config::position_type>(lay.shp.size());
 
-        // The region's element count (the element-offset domain) and byte size : the byte size
-        // is the space's `region_bytes` fact — 0 when the bag carries a re-based topology (a
-        // borrowed sub-view / field view, whose region is never owned, the size irrelevant).
-        auto const  count     = static_cast<kwk::config::position_type>(lay.shp.size());
-        std::size_t byte_size = 0;
-        if constexpr(!decltype(get<__::topology>(std::declval<Bag const&>()))::has_value)
-          byte_size = kwk::region_bytes<element_e, order_t, shapetype>(count);
+        // The storage slot : the region the bag's source selects (with the memory-backed work —
+        // the borrowed-view pointer-source gate, the region's byte size), or the empty state (a
+        // function-backed space owns no addressable region).
+        auto       storage = [ & ]
+        {
+          if constexpr(function_backed) return __::no_storage {};
+          else
+          {
+            // A borrowed view over a per-field pointer source anchors its single region at the
+            // first field's pointer — gate the remaining fields' canonicality before the anchor
+            // is taken (an owning table copies instead, so its pointers may live anywhere).
+            if constexpr(!owns_region && Lay::is_product && decltype(src)::has_value)
+              if constexpr(kumi::concepts::product_type<decltype(source_pointer(src.value))>)
+                check_pointer_source(lay.bundle, source_pointer(src.value));
 
-        auto storage = make_storage<element_e, shapetype, stridetype, order_t>(bag, byte_size);
+            // The byte size is the space's `region_bytes` fact — 0 when the bag carries a
+            // re-based topology (a borrowed sub-view / field view, whose region is never owned,
+            // the size irrelevant).
+            std::size_t byte_size = 0;
+            if constexpr(!decltype(get<__::topology>(std::declval<Bag const&>()))::has_value)
+              byte_size = kwk::region_bytes<element_e, order_t, shapetype>(count);
+            return make_storage<element_e, shapetype, stridetype, order_t>(bag, byte_size);
+          }
+        }();
 
         // The fresh-region fill : the single `kwk::fill` algorithm over the source's own kind —
         // an initializer list, a product memory source, a uniform region, a product collection
@@ -479,7 +489,7 @@ namespace kwk
         // collection carries its value in the `callable` slot, and the table's fresh region is
         // the flat fill of that generator). Every fill is layout-agnostic on the source side and
         // accessor-independent : the table carries the source's pipeline and reads through it.
-        if constexpr(owns_region)
+        if constexpr(!function_backed && owns_region)
         {
           auto const gen_opt = get<kwk::callable>(bag);
           using src_t        = source_slot_t<decltype(src)>;
@@ -507,46 +517,41 @@ namespace kwk
                 storage, lay.bundle, lay.space_axes, lay.shp, gen_opt.value.generator(), 0, count);
         }
 
-        // Assemble the pack (moving the storage and the layout members). The finder slot marks
-        // an associative space.
-        auto finder = get<kwk::finder>(bag);
-        if constexpr(decltype(finder)::has_value)
-          return kwk::collection {
-              KWK_FWD(storage),
-              kwk::layout {lay.shp, lay.stride},
-              KWK_FWD(lay.bundle),
-              KWK_FWD(lay.space_axes),
-              KWK_FWD(lay.accessor),
-              finder.value,
-              KWK_FWD(lay.kind)
-          };
-        else
-          return kwk::collection {
-              KWK_FWD(storage),
-              kwk::layout {lay.shp, lay.stride},
-              KWK_FWD(lay.bundle),
-              KWK_FWD(lay.space_axes),
-              KWK_FWD(lay.accessor),
-              KWK_FWD(lay.kind)
-          };
+        // The finder slot : the bag's finder (an associative space), or the empty state.
+        auto const finder = get<kwk::finder>(bag).value_or(__::no_finder {});
+        // The callable slot : the bag's callable (a function-backed space), or the empty state
+        // (a memory-backed space reads its values from the packed region).
+        auto const gen    = [ & ]
+        {
+          if constexpr(function_backed) return get<kwk::callable>(bag).value;
+          else return __::no_callable {};
+        }();
+
+        // One assembly for every space : the fixed slot order, the empty state where absent
+        // (moving the storage and the layout members).
+        return kwk::collection {
+            KWK_FWD(storage),
+            kwk::layout {lay.shp, lay.stride},
+            KWK_FWD(lay.bundle),
+            KWK_FWD(lay.space_axes),
+            KWK_FWD(lay.accessor),
+            KWK_FWD(finder),
+            KWK_FWD(gen),
+            KWK_FWD(lay.kind)
+        };
       }
 
       // The ordered monadic derivation : one bag -> the component pack. The layout is folded
-      // once (`derive_layout`), then the pack is assembled by the space's value source : a
-      // callable that IS the value sink (a `generator`, a direct `kwk::table(kwk::callable =
-      // f)`) owns no storage at all ; an associative space keeps the (writable) memory storage
-      // beside the finder that addresses it ; a plain indexable space is the memory pack alone.
-      // Every pack carries the space's axes — derived in the layout, kept from the parent by
-      // a field view (a leaf-only kind cannot re-derive the parent's multi-leaf record
-      // geometry).
+      // once (`derive_layout`), then the single `make_pack` assembles it — a callable that IS
+      // the value sink (a `generator`, a direct `kwk::table(kwk::callable = f)`) owns no
+      // storage at all ; an associative space keeps the (writable) memory storage beside the
+      // finder that addresses it ; a plain indexable space is the memory slots alone. Every pack
+      // carries the space's axes — derived in the layout, kept from the parent by a field view
+      // (a leaf-only kind cannot re-derive the parent's multi-leaf record geometry).
       template<typename Bag> static constexpr auto build(Bag const& bag)
       {
         auto lay = derive_layout(bag);
-
-        if constexpr(decltype(get<kwk::callable>(std::declval<Bag const&>()))::has_value &&
-                     !collection_table_of<Bag>)
-          return make_function_pack(bag, lay);
-        else return make_memory_pack(bag, lay);
+        return make_pack(bag, lay);
       }
     };
   }
