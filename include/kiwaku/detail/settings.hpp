@@ -73,11 +73,16 @@ namespace kwk::__
   {
   };
 
+  // The element face a value-carrying `maybe` exposes : the held value's own `element_type` when
+  // it is a public option face, `void` otherwise — the monad also lifts plain values (a blob, a
+  // tuple, a size) that name no element.
   template<bool HasValue, typename T> struct maybe_properties
   {
     using element_type = void;
   };
-  template<typename T> struct maybe_properties<true, T>
+  template<typename T>
+    requires requires { typename std::remove_cvref_t<T>::element_type; }
+  struct maybe_properties<true, T>
   {
     using element_type = typename std::remove_cvref_t<T>::element_type;
   };
@@ -120,9 +125,10 @@ namespace kwk::__
       else
       {
         using R_t = std::remove_cvref_t<decltype(KWK_FWD(f)(KWK_FWD(args)...))>;
-        auto r    = KWK_FWD(f)(KWK_FWD(args)...);
-        if constexpr(is_maybe_v<R_t>) return R_t {r};
-        else return maybe<R_t> {r};
+        // Lifted in place from the prvalue : a move-only fallback (an owning blob) would not
+        // survive a copy through a named local.
+        if constexpr(is_maybe_v<R_t>) return KWK_FWD(f)(KWK_FWD(args)...);
+        else return maybe<R_t> {KWK_FWD(f)(KWK_FWD(args)...)};
       }
     }
 

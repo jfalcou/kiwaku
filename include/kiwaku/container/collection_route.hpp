@@ -632,15 +632,14 @@ namespace kwk
       if constexpr(rebase)
       {
         // The accessed flat indices are off + dot(c, S) for c in [0, shp) — a span of the view's
-        // stride's cosize over the merged shape (a canonical stride spans exactly shp.size(), the
-        // element-count fit for the common case). A user of_stride may span more flat elements
-        // than shp.size(), and nothing else bounds it against the source's remaining range.
-        constexpr bool             user_stride = decltype(get<kwk::of_stride>(bag))::has_value;
-        kwk::config::position_type span;
-        if constexpr(user_stride)
-          span =
-              static_cast<kwk::config::position_type>(get<kwk::of_stride>(bag).value.cosize(shp));
-        else span = static_cast<kwk::config::position_type>(shp.size());
+        // stride's cosize over the merged shape (a canonical stride spans exactly shp.size()).
+        // A user of_stride may span more flat elements, and nothing else bounds it against the
+        // source's remaining range.
+        auto const span =
+            get<kwk::of_stride>(bag)
+                .transform([ & ](auto const& st)
+                           { return static_cast<kwk::config::position_type>(st.cosize(shp)); })
+                .value_or(static_cast<kwk::config::position_type>(shp.size()));
 
         // A re-based VIEW over a BLOCKED source (AoSoA / tiled SoA — a product, or a field view
         // keeping the parent's blocked axes whole) re-points its base at the source's blocked
@@ -698,18 +697,19 @@ namespace kwk
       }
 
       // An explicit user stride must be the canonical one for the merged shape — but only for a
-      // RE-INTERPRETATION (no `offset`). A re-based sub-view (a slicer, a partial index, or an
-      // explicit `offset`) carries the SLICE's own stride in `of_stride` : that stride is the
-      // source's layout restricted to the slice, not a re-interpretation, so its canonicality for
-      // the slice's shape is not policed here. Its SPAN is still bounded, though : the rebase fit
-      // above checks the stride's cosize against the source's remaining range, so a slice stride
-      // that reaches past the source is rejected there. A dynamic shape cannot be told apart from
-      // the source's by type, so the `offset` (rebase) is the discriminator, not a shape
-      // comparison.
-      if constexpr(decltype(get<kwk::of_stride>(bag))::has_value && !rebase)
-        if(get<kwk::of_stride>(bag).value != kwk::to_stride(shp, order_constant<order_t>()))
-          KWK_ERROR("[KWK] - a view / table over a collection source stride must be the canonical "
-                    "one for its shape");
+      // RE-INTERPRETATION (no `offset`) : a re-based sub-view carries the SLICE's own stride
+      // (the source's layout restricted to the slice, its span still bounded by the rebase fit
+      // above), and a dynamic shape cannot be told apart from the source's by type, so the
+      // `offset` (rebase) is the discriminator, not a shape comparison.
+      if constexpr(!rebase)
+        get<kwk::of_stride>(bag).transform(
+            [ & ](auto const& st)
+            {
+              if(st != kwk::to_stride(shp, order_constant<order_t>()))
+                KWK_ERROR("[KWK] - a view / table over a collection source stride must be the "
+                          "canonical one for its shape");
+              return st;
+            });
     }
 
   }

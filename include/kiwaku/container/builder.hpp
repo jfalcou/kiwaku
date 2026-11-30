@@ -99,11 +99,10 @@ namespace kwk
                   "bundle offset (separated allocations need an owning table)");
     }
 
-    // Select the concrete storage backend from what the option bag carries: an allocator /
-    // `deduce_allocator` -> a fresh owning region; a memory-backed `source` -> shallow_blob
-    // (borrowed); neither -> a fresh owning heap region. A function-backed space never reaches
-    // here : the assembly packs the bag's `callable` option as the value sink and owns no storage
-    // at all.
+    // The storage backend the bag selects : an explicit `kwk::allocator` -> a fresh owning
+    // region ; a memory-backed `source` -> a borrowed `shallow_blob` (anchored at the source's
+    // first pointer) ; neither -> a fresh owning region (stack when the geometry is fully
+    // static, heap otherwise). A function-backed space never reaches here.
     template<typename E,
              kwk::concepts::shape  Shp,
              kwk::concepts::stride Stride,
@@ -111,92 +110,87 @@ namespace kwk
              typename Bag>
     static constexpr auto make_storage(Bag const& bag, std::size_t byte_size)
     {
-      auto const     src         = get<kwk::source>(bag);
       constexpr bool owns_region = owns_region_of<Bag>;
 
       if constexpr(owns_region)
-      {
-        if constexpr(decltype(get<kwk::allocator>(bag))::has_value)
-        {
-          using A = typename decltype(get<kwk::allocator>(bag))::element_type;
-          return kwk::blob<A> {A {}, byte_size};
-        }
-        else if constexpr(kwk::concepts::fully_static<Stride> && kwk::concepts::fully_static<Shp>)
-        {
-          using A =
-              kwk::stack_allocator<kwk::region_bytes<E, Order, Shp>(
-                                       static_cast<kwk::config::position_type>(Shp {}.size())),
-                                   get_alignment<E>>;
-          return kwk::blob<A> {};
-        }
-        else
-        {
-          return kwk::blob<kwk::heap_allocator> {kwk::heap_allocator {}, byte_size};
-        }
-      }
-      else if constexpr(decltype(src)::has_value)
-      {
-        auto pointers = source_pointer(src.value);
-        if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(pointers)>>)
-        {
-          // A per-field pointer source (a product / SoA source) : the single borrowed region is
-          // anchored at the FIRST field's pointer — the remaining fields are addressed from it
-          // through the bundle's per-leaf byte offsets (their canonicality is checked in
-          // `make_pack` before this point : a borrowed view has one region, so the fields must
-          // be its canonical layout).
-          auto* const    p0       = kumi::get<0>(pointers);
-          constexpr bool borrowed = std::is_const_v<std::remove_pointer_t<decltype(p0)>>;
-          if constexpr(borrowed)
-            return kwk::blob<kwk::shallow_blob<false>> {reinterpret_cast<std::byte const*>(p0)};
-          else return kwk::blob<kwk::shallow_blob<true>> {reinterpret_cast<std::byte*>(p0)};
-        }
-        else
-        {
-          auto* const    p        = pointers;
-          constexpr bool borrowed = std::is_const_v<std::remove_pointer_t<decltype(p)>>;
-          if constexpr(borrowed)
-            return kwk::blob<kwk::shallow_blob<false>> {reinterpret_cast<std::byte const*>(p)};
-          else return kwk::blob<kwk::shallow_blob<true>> {reinterpret_cast<std::byte*>(p)};
-        }
-      }
+        return get<kwk::allocator>(bag)
+            .transform(
+                [ & ](auto const& a)
+                {
+                  using A = std::remove_cvref_t<decltype(a)>::element_type;
+                  return kwk::blob<A> {A {}, byte_size};
+                })
+            .or_else(
+                [ & ]
+                {
+                  if constexpr(kwk::concepts::fully_static<Stride> &&
+                               kwk::concepts::fully_static<Shp>)
+                  {
+                    using A = kwk::stack_allocator<kwk::region_bytes<E, Order, Shp>(
+                                                       static_cast<kwk::config::position_type>(
+                                                           Shp {}.size())),
+                                                   get_alignment<E>>;
+                    return kwk::blob<A> {};
+                  }
+                  else return kwk::blob<kwk::heap_allocator> {kwk::heap_allocator {}, byte_size};
+                })
+            .value;
       else
-      {
-        return kwk::blob<kwk::heap_allocator> {kwk::heap_allocator {}, byte_size};
-      }
+        return get<kwk::source>(bag)
+            .transform(
+                [ & ](auto const& s)
+                {
+                  auto const pointers = source_pointer(s);
+                  if constexpr(kumi::concepts::product_type<
+                                   std::remove_cvref_t<decltype(pointers)>>)
+                  {
+                    // A per-field pointer product anchors the borrowed region at its
+                    // FIRST field (the fields' canonicality is gated in `make_pack`).
+                    auto* const p0 = kumi::get<0>(pointers);
+                    if constexpr(std::is_const_v<std::remove_pointer_t<decltype(p0)>>)
+                      return kwk::blob<kwk::shallow_blob<false>> {
+                          reinterpret_cast<std::byte const*>(p0)};
+                    else
+                      return kwk::blob<kwk::shallow_blob<true>> {reinterpret_cast<std::byte*>(p0)};
+                  }
+                  else
+                  {
+                    auto* const p = pointers;
+                    if constexpr(std::is_const_v<std::remove_pointer_t<decltype(p)>>)
+                      return kwk::blob<kwk::shallow_blob<false>> {
+                          reinterpret_cast<std::byte const*>(p)};
+                    else
+                      return kwk::blob<kwk::shallow_blob<true>> {reinterpret_cast<std::byte*>(p)};
+                  }
+                })
+            // The heap fallback is lazy (`or_else`), not a `value_or` argument : the latter is
+            // materialized in all cases — an owning region's allocation when a borrowed view
+            // never owns one.
+            .or_else([ & ]
+                     { return kwk::blob<kwk::heap_allocator> {kwk::heap_allocator {}, byte_size}; })
+            .value;
     }
 
-    // The view : the storage-free, value-blind remapping of a position. The assembled chain is a
-    // `kwk::pipeline` built by concatenating the bag's addressing stages : the `kwk::continuous`
-    // front gate (the quantizer, when the bag carries it), the boundary rule carried verbatim
-    // (the option built once by `kwk::boundary = kwk::clamp`, a single construction authority),
-    // and the traversal sink — the explicit `kwk::traversal` setting (a parametric
-    // `kwk::morton` / `kwk::hilbert`, or `kwk::affine`), defaulting to the affine dot product.
-    // The `base_index` origin is not a stage : it is the pipeline's base property, applied by
-    // the pipeline before the first boundary (or folded into the affine sink's constant when no
-    // boundary sits between the base and the sink). An absent stage contributes the empty tuple,
-    // so `kumi::cat` assembles any combination.
+    // The view : the storage-free, value-blind remapping of a position — a `kwk::pipeline`
+    // concatenating the bag's addressing stages : the `kwk::continuous` quantizer (when the bag
+    // carries it), the `kwk::boundary` rule verbatim, and the traversal sink, the explicit
+    // `kwk::traversal` or the affine dot product by default. The `base_index` origin is a base
+    // property of the pipeline, not a stage; an absent stage contributes the empty tuple to
+    // `kumi::cat`, so any combination assembles.
     template<typename Bag> static constexpr auto make_view_accessor(Bag const& bag)
     {
-      // The addressing origin : the `base_index` setting — `kwk::fortran_index` maps a 1-based
-      // logical coordinate onto physical n - 1, `kwk::c_index` is the 0-based default. A nonzero
-      // origin enters the pipeline as its base carrier (the trailing chain element, the frame's
-      // base property); 0 elides it (no carrier keeps the 0-based chain's type).
-      auto                         base_index_opt = get<kwk::base_index>(bag);
-      static constexpr std::size_t origin         = []<typename M>(M const& m)
-      {
-        if constexpr(M::has_value)
-        {
-          using opt_t = std::remove_cvref_t<decltype(m.value)>;
-          return static_cast<std::size_t>(opt_t {});
-        }
-        else return std::size_t {0};
-      }(base_index_opt);
-
-      auto const base = []<std::size_t N>()
-      {
-        if constexpr(N != 0) return kumi::tuple {kwk::__::base_t<N> {}};
-        else return kumi::tuple<> {};
-      }.template operator()<origin>();
+      // The addressing origin : the `base_index` setting (0-based by default). A nonzero origin
+      // enters the pipeline as its base carrier (the trailing chain element); 0 elides it.
+      auto const base  = get<kwk::base_index>(bag)
+                             .transform(
+                                 [](auto const& b)
+                                 {
+                                  using opt_t             = std::remove_cvref_t<decltype(b)>;
+                                  constexpr std::size_t n = opt_t::value;
+                                  if constexpr(n != 0) return kumi::tuple {kwk::__::base_t<n> {}};
+                                  else return kumi::tuple<> {};
+                                 })
+                             .value_or(kumi::tuple<> {});
 
       // The terminal sink : the explicit `kwk::traversal` setting when present — a parametric
       // `kwk::morton` / `kwk::hilbert` sink that reads the collection's shape, or `kwk::affine` —
@@ -224,32 +218,28 @@ namespace kwk
     struct builder_t
     {
       // The single construction contract : one option bag -> one collection, in three phases —
-      // take the source's resolved properties, check the user's options are compatible with them,
-      // and assemble the collection. Every source route shares the fold (`derive_layout`) and the
-      // assembly (`make_pack`) ; they differ only in how the source's properties are taken.
+      // take the source's resolved properties, gate the user's options against them, assemble.
+      // Every source route shares the fold (`derive_layout`) and the assembly (`make_pack`) ;
+      // they differ only in how the source's properties are taken.
       //
-      // A bag whose `source` slot holds a COLLECTION is the special case : the collection already
-      // carries its resolved options (its component pack), so the route takes them directly off
-      // the collection's public interface — `collection_bag` re-expresses the collection's kind,
-      // its recovered storage order, its shape and its own pipeline as a plain option bag, the
-      // value source re-pointed at the built region — rather than extracting raw properties and
-      // computing them as the byte-region sources do. The user's bag is gated against the
-      // collection (`check_collection_source`), then merged over that taken bag (`right_merge`,
-      // the user wins), the source field consumed, and the merged bag folded by the shared
-      // `derive_layout` / `make_pack` assembly. The
-      // route is read off the bag's `source` slot alone (`bag_holds_collection`), so the deduced
-      // return type sees a single `make_pack` : a fall-through `make_pack(bag)` would treat
-      // the collection as a raw byte region at its origin, its accessor and storage order
-      // re-derived from the user bag's defaults instead of the collection's carried pipeline and
-      // recovered order.
+      // A bag whose `source` slot holds a COLLECTION is the special case : the collection
+      // already carries its resolved options, so the route takes them directly off the
+      // collection's public interface — `collection_bag` re-expresses its kind, recovered
+      // storage order, shape and pipeline as a plain option bag, the value source re-pointed
+      // at the built region. The user's bag is gated against the collection
+      // (`check_collection_source`), then merged over that taken bag (`right_merge`, the user
+      // wins), the source field consumed, and the merged bag folded by the shared assembly.
+      // The route is read off the bag's `source` slot alone (`bag_holds_collection`), so the
+      // deduced return type sees a single `make_pack` : a fall-through `make_pack(bag)` would
+      // treat the collection as a raw byte region, its accessor and order re-derived from the
+      // user bag's defaults.
       //
       // The signature constraint refuses a PARAMETRIC rebase (a collection source plus an
       // `offset`) : the curve over the sub-region is not the source's curve restricted to the
-      // slice. The user-facing routes each reject it at their own signature (the factory's
-      // `valid_options`, the partial-index / slicer `operator[]`) where the refusal is a soft
-      // SFINAE diagnostic at the call site ; the constraint backstops the direct `kwk::builder`
-      // call, the one route no other gate sees. A constraint — not a body `static_assert` — so
-      // the refusal is SFINAE-soft and testable with `TTS_EXPECT_NOT_COMPILES`.
+      // slice. The user-facing routes reject it at their own signatures (a soft SFINAE
+      // diagnostic at the call site) ; the constraint backstops the direct `kwk::builder` call,
+      // the one route no other gate sees. A constraint — not a body `static_assert` — so the
+      // refusal is SFINAE-soft and testable with `TTS_EXPECT_NOT_COMPILES`.
       template<typename Bag>
         requires(!parametric_rebase<Bag>)
       static constexpr auto operator()(Bag const& bag)
@@ -269,22 +259,18 @@ namespace kwk
         }
       }
 
-      // The layout phase : fold the bag into the four layout slots it does not carry yet — the
-      // element kind, the shape, the storage order, the stride — and return the bag with those
-      // slots filled (`right_merge`, the folded values over the bag's own). Every slot is a
-      // monadic fold over the bag itself : the explicit user setting first, then the slot's own
-      // fallback — the source / callable / default chain for kind and shape, the derived stride
-      // and the row-major default for order — and the pipeline, the topology and the axes stay
-      // exactly as the bag carries them : present when the bag carries them (a sub-view / field
-      // view carries its parent's), absent otherwise (the pack derives them from the folded
-      // slots, `make_pack`).
+      // The layout phase : fold the bag into the four layout slots it does not carry yet —
+      // kind, shape, storage order, stride — and return the bag with those slots filled. Every
+      // slot is a monadic fold over the bag itself : the explicit user setting first, then the
+      // slot's own fallback (the source / callable / default chain for kind and shape, the
+      // derived stride, the row-major default for order). The pipeline, the topology and the
+      // axes stay exactly as the bag carries them (the pack derives them when absent).
       template<typename Bag> static constexpr auto derive_layout(Bag const& bag)
       {
-        // The element kind folds monadically : an explicit `kwk::as<K>`, else the source's own
-        // `element_type` (the uniform source protocol — a collection source's is the collection
-        // type, folded to its own `value_type`), else the callable's return type, else
-        // `kwk::real64` — a kind at every level, so no absence survives the fold. The pack
-        // carries the raw kind option (the collection reads `kind_t` off it).
+        // The element kind : an explicit `kwk::as<K>`, else the source's `element_type` (a
+        // collection source's folds to its own `value_type`), else the callable's return
+        // type, else `kwk::real64` — a kind at every level, so no absence survives the fold.
+        // The pack carries the raw kind option.
         auto src      = get<kwk::source>(bag);
         auto gen_opt  = get<kwk::callable>(bag);
         auto src_kind = src.transform(source_kind);
@@ -299,9 +285,9 @@ namespace kwk
         constexpr bool is_product   = kumi::concepts::product_type<element_e>;
 
         // Shape : explicit `of_shape` ?: source shape ?: callable shape ?: the unknown
-        // single-element shape. A product initializer-list source lays its leading axis over the
-        // fields, so its record shape drops that field axis. A collection source never reaches
-        // the source-shape fallback (its derived bag always carries `of_shape`).
+        // single-element shape. A product initializer-list source lays its leading axis over
+        // the fields, so its record shape drops that field axis (a collection source never
+        // reaches the source-shape fallback : its derived bag always carries `of_shape`).
         auto           explicit_shp = get<kwk::of_shape>(bag);
         auto           src_shape    = src.transform(
             [ & ](auto const& s)
@@ -319,50 +305,45 @@ namespace kwk
         auto shp =
             explicit_shp.value_or(src_shape.value_or(gen_shape.value_or(kwk::shape {kwk::_})));
 
-        // An initializer-list source's shape is authoritative : an explicit `of_shape` must agree
-        // (literally for a uniform list; on the inner record shape for a product list), and a
-        // product list's leading (field) axis must equal the product kind's field count.
-        if constexpr(decltype(src)::has_value)
-        {
-          using src_t = std::remove_cvref_t<decltype(src.value)>;
-          if constexpr(is_initializer_list_source_v<src_t>)
-          {
-            auto as_written = shape_of(src.value);
-            if constexpr(is_product)
+        // An initializer-list source's shape is authoritative : a product list's leading axis
+        // is its field count, and its inner lists must match the requested shape.
+        src.transform(
+            [ & ](auto const& s)
             {
-              // The leading axis is the field count : it must equal the product kind's field
-              // count.
-              if(kumi::get<0>(as_written.self()) != kumi::size_v<element_e>)
-                KWK_ERROR(
-                    "[KWK] - initializer-list source field count must match the product kind");
-              // A product list is (field x record domain) and the inner lists are FLAT : they
-              // span the whole record domain, so they must match the requested shape's element
-              // COUNT, not its literal form — the fill is layout-agnostic (the flat index domain
-              // is routed through the axes' byte formula under whatever shape the table carries).
-              if constexpr(decltype(explicit_shp)::has_value)
-                if(drop_field_axis(as_written).size() != explicit_shp.value.size())
-                  KWK_ERROR("[KWK] - initializer-list source must match the requested shape");
-            }
-            else if constexpr(decltype(explicit_shp)::has_value)
-              if(as_written != explicit_shp.value)
-                KWK_ERROR("[KWK] - initializer-list source must match the requested shape");
-          }
-        }
+              using src_t = std::remove_cvref_t<decltype(s)>;
+              if constexpr(is_initializer_list_source_v<src_t>)
+              {
+                auto const as_written = shape_of(s);
+                if constexpr(is_product)
+                  if(kumi::get<0>(as_written.self()) != kumi::size_v<element_e>)
+                    KWK_ERROR(
+                        "[KWK] - initializer-list source field count must match the product kind");
+                // A product list is (field x record domain) and the inner lists are FLAT : they
+                // span the whole record domain, so they must match the requested shape's
+                // element COUNT, not its literal form (the fill is layout-agnostic).
+                explicit_shp.transform(
+                    [ & ](auto const& e)
+                    {
+                      bool const fit = is_product ? drop_field_axis(as_written).size() == e.size()
+                                                  : as_written == e;
+                      if(!fit)
+                        KWK_ERROR("[KWK] - initializer-list source must match the requested shape");
+                      return e;
+                    });
+              }
+              return s;
+            });
 
-        // The storage order : the explicit `kwk::storage_order`, else the row-major default. The
-        // order (a `storage_order_option<...>` — always compile-time) is a CONSTRUCTION-TIME
-        // VALUE alone : it fixes the field axis' slot (the axes' arrangement) and the bundle's
-        // byte geometry, both folded into the CARRIED axes and bundle — so the collection never
-        // stores the order itself. A view over a collection source recovers the arrangement from
-        // the source's stored axes (`source_order_of` in `collection_bag`), never from a stored
-        // order. No separate layout vocabulary is needed.
+        // The storage order : the explicit `kwk::storage_order`, else the row-major default.
+        // The order is a construction-time value alone : it fixes the axes' arrangement and
+        // the bundle's byte geometry, both folded into the CARRIED axes and bundle — the
+        // collection never stores the order itself (a collection-source view recovers it from
+        // the source's stored axes).
         auto order = get<kwk::storage_order>(bag).value_or(kwk::row_major_order);
         auto stride =
             get<kwk::of_stride>(bag).or_else([ & ] { return kwk::to_stride(shp, order); }).value;
         // The four folded slots as the layout's own bag, merged over the input : a folded slot
-        // never loses to the user's (the fold took the user's explicit value first), and every
-        // other slot (the pipeline, the topology, the axes, the value source, the callable, the
-        // finder) rides the bag through unchanged.
+        // never loses to the user's, and every other slot rides the bag through unchanged.
         auto layout = kwk::options {kwk::kind          = kind,
                                     kwk::of_shape      = shp,
                                     kwk::of_stride     = stride,
@@ -374,23 +355,20 @@ namespace kwk
       // (storage, layout, bundle, axes, accessor, finder, callable, kind) — and the assembly
       // substitutes the empty slot marker for a component the space does not carry, so every
       // space is one unconditional `kwk::collection{...}`. The layout facts read off the
-      // (already-folded) bag's slots : the element kind, the shape, the stride and the storage
-      // order, folded by `derive_layout`. The three carry-or-derive components resolve the same
+      // (already-folded) bag's slots. The three carry-or-derive components resolve the same
       // way : a carried slot (a sub-view / field view carries its parent's re-based pipeline,
       // topology and axes verbatim) ?: derived — the accessor from the bag's addressing stages
-      // (`make_view_accessor`), the bundle and the axes from the folded (kind, shape, order)
-      // (`make_topology`, `axes_of`). The finder and the callable are orthogonal slots : a
-      // memory-backed space packs the region `make_storage` selects and reads its values from it
-      // ; a function-backed one packs the bag's callable as its value sink and owns no storage
-      // at all (a packed blob would be dead weight, possibly an allocation nothing reads) ; an
-      // associative space packs the bag's finder beside whichever value backend it carries. A
-      // space naming both a finder and a callable is associative AND function-backed : the key
-      // resolves through the finder to a flat index and the callable computes the value at that
-      // index (the read composes the two slots).
+      // (`make_view_accessor`), the bundle and the axes from the folded (kind, shape, order).
+      // The finder and the callable are orthogonal slots : a memory-backed space packs the
+      // region `make_storage` selects and reads its values from it ; a function-backed one
+      // packs the bag's callable as its value sink and owns no storage at all (a packed blob
+      // would be dead weight, possibly an allocation nothing reads) ; an associative space
+      // packs the bag's finder beside whichever value backend it carries. A space naming both
+      // a finder and a callable is associative AND function-backed : the key resolves through
+      // the finder to a flat index and the callable computes the value at that index (the read
+      // composes the two slots).
       template<typename Bag> static constexpr auto make_pack(Bag const& bag)
       {
-        // The layout facts, read off the slots `derive_layout` filled : the element kind's raw
-        // option type, and the (shape, stride, order) value types the pack shares.
         using kind_t =
             std::remove_cvref_t<decltype(get<kwk::kind>(std::declval<Bag const&>()).value)>;
         using element_e = typename kind_t::element_type;
@@ -402,10 +380,9 @@ namespace kwk
             decltype(get<kwk::storage_order>(std::declval<Bag const&>()).value)>;
         constexpr bool is_product  = kumi::concepts::product_type<element_e>;
         constexpr bool owns_region = owns_region_of<Bag>;
-        // A function-backed space : the bag's callable IS the value sink. The one exception
-        // that still owns a region is the table over a function-backed collection source
-        // (`collection_table_of`) : its fresh region is the flat fill of the source's callable,
-        // so its pack is memory-backed.
+        // A function-backed space : the bag's callable IS the value sink, except a table over
+        // a function-backed collection source (`collection_table_of`), whose fresh region is
+        // the flat fill of the source's callable : its pack is memory-backed.
         constexpr bool function_backed =
             decltype(get<kwk::callable>(std::declval<Bag const&>()))::has_value &&
             !collection_table_of<Bag>;
@@ -414,21 +391,18 @@ namespace kwk
         auto const gen_opt = get<kwk::callable>(bag);
         auto       shp     = get<kwk::of_shape>(bag).value;
         auto       stride  = get<kwk::of_stride>(bag).value;
-        // The region's element count (the element-offset domain) : the flat domain the fill and
-        // the byte size both pace.
+        // The region's element count (the flat domain the fill and the byte size both pace).
         auto const count   = static_cast<kwk::config::position_type>(shp.size());
 
-        // The view : a carried `__::pipeline` (a sub-view / field view carries the parent's
-        // assembled view verbatim) ?: the bag's addressing stages, `make_view_accessor`.
+        // The view : a carried `__::pipeline` ?: the bag's addressing stages.
         auto       accessor =
             get<__::pipeline>(bag).or_else([ & ] { return make_view_accessor(bag); }).value;
 
-        // A product fill writes each leaf through the bundle's (standard) per-leaf address, but a
-        // parametric read takes the curve — the two orderings disagree per leaf, so a parametric
-        // product table cannot be populated (from a memory source or a collection callable) : it
-        // borrows curve-ordered fibers. The uniform fill is a flat copy, so a uniform parametric
-        // table keeps the storage-order source semantics. A direct callable table owns no region
-        // at all, so it is never populated.
+        // A product fill writes each leaf through the bundle's (standard) per-leaf address,
+        // but a parametric read takes the curve — the two orderings disagree per leaf, so a
+        // parametric product table cannot be populated : it borrows curve-ordered fibers. The
+        // uniform fill is a flat copy, so a uniform parametric table keeps the storage-order
+        // source semantics; a direct callable table owns no region, so it is never populated.
         using accessor_t = std::remove_cvref_t<decltype(accessor)>;
         if constexpr(accessor_t::parametric_sink && owns_region &&
                      (decltype(src)::has_value ||
@@ -438,21 +412,18 @@ namespace kwk
                     "is standard, the read is curve-ordered");
 
         // ONE construction path for every kind : `make_topology` is the value-level twin of
-        // `as_topology_t` — a product kind yields the `make_bundle` bundle (one fiber per
-        // flattened leaf at its SoA/AoS origin), a uniform (scalar) kind yields the single bare
-        // fiber (origin 0). A sub-view / field view carries the parent's re-based topology
+        // `as_topology_t` — a product kind yields the `make_bundle` bundle, a uniform one the
+        // single bare fiber. A sub-view / field view carries the parent's re-based topology
         // verbatim : the dispatch is then skipped.
         auto bundle = get<__::topology>(bag).value_or(
             kwk::make_topology<element_e, order_t, shapetype>(count));
         // The axes are a property of the space, stored in the component pack — never rebuilt at
-        // the read site : a field view (or a sub-view of one) keeps the parent's axes carried in
-        // the bag (a leaf-only kind cannot re-derive the parent's multi-leaf record geometry),
-        // every other space derives them from its (kind, shape, order) once, here.
+        // the read site : a field view (or a sub-view of one) keeps the parent's axes carried
+        // in the bag, every other space derives them from its (kind, shape, order) once, here.
         auto space_axes =
             get<__::axes>(bag).value_or(kwk::__::axes_of<element_e, shapetype, order_t> {});
 
-        // The storage slot : the region the bag's source selects (with the memory-backed work —
-        // the borrowed-view pointer-source gate, the region's byte size), or the empty state (a
+        // The storage slot : the region the bag's source selects, or the empty state (a
         // function-backed space owns no addressable region).
         auto storage = [ & ]
         {
@@ -460,18 +431,26 @@ namespace kwk
           else
           {
             // A borrowed view over a per-field pointer source anchors its single region at the
-            // first field's pointer — gate the remaining fields' canonicality before the anchor
-            // is taken (an owning table copies instead, so its pointers may live anywhere).
-            if constexpr(!owns_region && is_product && decltype(src)::has_value)
-              if constexpr(kumi::concepts::product_type<decltype(source_pointer(src.value))>)
-                check_pointer_source(bundle, source_pointer(src.value));
+            // first field's pointer — gate the remaining fields' canonicality before the
+            // anchor is taken (an owning table copies instead, so its pointers may live
+            // anywhere).
+            if constexpr(!owns_region && is_product)
+              src.transform(
+                  [ & ](auto const& s)
+                  {
+                    auto const pointers = source_pointer(s);
+                    if constexpr(kumi::concepts::product_type<
+                                     std::remove_cvref_t<decltype(pointers)>>)
+                      check_pointer_source(bundle, pointers);
+                    return s;
+                  });
 
-            // The byte size is the space's `region_bytes` fact — 0 when the bag carries a
-            // re-based topology (a borrowed sub-view / field view, whose region is never owned,
-            // the size irrelevant).
-            std::size_t byte_size = 0;
-            if constexpr(!decltype(get<__::topology>(std::declval<Bag const&>()))::has_value)
-              byte_size = kwk::region_bytes<element_e, order_t, shapetype>(count);
+            // The byte size : the space's `region_bytes` fact, 0 when the bag carries a re-based
+            // topology (a borrowed sub-view / field view, whose region is never owned).
+            auto const byte_size =
+                get<__::topology>(bag)
+                    .transform([](auto const&) { return std::size_t {0}; })
+                    .value_or(kwk::region_bytes<element_e, order_t, shapetype>(count));
             return make_storage<element_e, shapetype, stridetype, order_t>(bag, byte_size);
           }
         }();
@@ -481,26 +460,37 @@ namespace kwk
         // (the flat double readout at the rebase offset), or a function-backed source's packed
         // generator (the one case where the bag's `source` slot is absent : a function-backed
         // collection carries its value in the `callable` slot, and the table's fresh region is
-        // the flat fill of that generator). Every fill is layout-agnostic on the source side and
-        // accessor-independent : the table carries the source's pipeline and reads through it.
+        // the flat fill of that generator). Every fill is layout-agnostic on the source side
+        // and accessor-independent : the table carries the source's pipeline and reads through
+        // it.
         if constexpr(!function_backed && owns_region)
         {
           using src_t = source_slot_t<decltype(src)>;
           if constexpr(!std::is_same_v<src_t, void>)
-          {
-            // An owning table holds ONE value source : a byte region and a packed callable are
-            // two. The double-spelling bag (a user naming both `source` and `callable` with an
-            // explicit pipeline — the one shape that routes the callable to this fill) is a
-            // contradiction, not a precedence : the function-backed table names its source, the
-            // region-backed one its byte region.
-            if constexpr(decltype(gen_opt)::has_value)
-              KWK_ERROR("[KWK] - a table owns one value source : a byte region and a callable "
-                        "are two (a function-backed table names its source, a region-backed "
-                        "one its byte region)");
-            kwk::fill(storage, bundle, space_axes, shp, src.value, rebase_offset_of(bag), count);
-          }
-          else if constexpr(collection_table_of<Bag> && decltype(gen_opt)::has_value)
-            kwk::fill(storage, bundle, space_axes, shp, gen_opt.value.generator(), 0, count);
+            src.transform(
+                [ & ](auto const& s)
+                {
+                  // An owning table holds ONE value source : a byte region and a packed
+                  // callable are two — the double-spelled bag is a contradiction, not a
+                  // precedence.
+                  gen_opt.transform(
+                      [ & ](auto const& g)
+                      {
+                        KWK_ERROR("[KWK] - a table owns one value source : a byte region and a "
+                                  "callable are two (a function-backed table names its source, "
+                                  "a region-backed one its byte region)");
+                        return g;
+                      });
+                  kwk::fill(storage, bundle, space_axes, shp, s, rebase_offset_of(bag), count);
+                  return s;
+                });
+          else if constexpr(collection_table_of<Bag>)
+            gen_opt.transform(
+                [ & ](auto const& g)
+                {
+                  kwk::fill(storage, bundle, space_axes, shp, g.generator(), 0, count);
+                  return g;
+                });
         }
 
         // The finder slot : the bag's finder (an associative space), or the empty state.
