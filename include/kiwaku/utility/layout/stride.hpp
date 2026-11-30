@@ -16,18 +16,6 @@ namespace kwk
 {
   namespace __
   {
-    // The stride term of the cosize inner product : `(shape(i) - 1) * stride(i)`.
-    struct stride_product_t
-    {
-      template<typename T, typename U>
-      constexpr auto operator()(T&& t, U&& u) const
-          noexcept(noexcept((KWK_FWD(t) - 1) * KWK_FWD(u)))
-        requires(requires { (KWK_FWD(t) - 1) * KWK_FWD(u); })
-      {
-        return (KWK_FWD(t) - 1) * KWK_FWD(u);
-      }
-    } inline constexpr stride_product;
-
     // The slot P of flat axis I in a permuted stride scan : the P with `Order.generator(P, N)
     // == I`, the storage-order descriptor's preimage (its true inverse). A consteval, so its
     // result serves as the template argument of the un-permute. Bounded by N : a descriptor
@@ -107,11 +95,20 @@ namespace kwk
     //================================================================================================================
     template<kumi::concepts::product_type T> constexpr size_type cosize(T&& t) const noexcept
     {
-      return kumi::inner_product(kumi::flatten_all(KWK_FWD(t)),
-                                 kumi::flatten_all(*this),
-                                 fixed<1>,
-                                 kumi::function::plus,
-                                 __::stride_product);
+      // The fold runs in the position domain (the unsigned 64-bit `position_type`), where the
+      // terms and the partial sums cannot signed-overflow : the final narrowing to the 32-bit
+      // `size_type` is the layout's documented wrap for a span past the size domain, and it is
+      // the true span mod 2^32 whatever the intermediate magnitudes (the position domain is a
+      // multiple of 2^32). An empty or unresolved axis (extent 0) contributes its true term,
+      // `-stride`, unsigned-wrapped — the same 32-bit value the read paths resolve.
+      auto const widen = [](auto v) { return static_cast<kwk::config::position_type>(v); };
+      auto const span  = kumi::inner_product(
+          kumi::map(widen, kumi::flatten_all(KWK_FWD(t))),
+          kumi::map(widen, kumi::flatten_all(*this)),
+          kwk::config::position_type {1},
+          kumi::function::plus,
+          [](kwk::config::position_type e, kwk::config::position_type s) { return (e - 1) * s; });
+      return static_cast<size_type>(span);
     }
 
     using storage_type   = __::as_sequence_t<D...>;
@@ -126,10 +123,12 @@ namespace kwk
     {
     }
 
+    // Equality is over the FLAT leaves (the embedding's slot function) : a nested stride and a
+    // flat one with the same step run are the same embedding, whatever the shape's grouping.
     template<auto... StrideDims>
     friend constexpr bool operator==(stride_t const& a, stride_t<StrideDims...> const& b) noexcept
     {
-      return kwk::__::products_equal(a, b);
+      return kwk::__::flat_products_equal(a, b);
     }
 
     constexpr storage_type const& self() const { return static_cast<storage_type const&>(*this); }

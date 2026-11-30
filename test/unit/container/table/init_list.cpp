@@ -120,6 +120,35 @@ TTS_CASE("Table - a product initializer list fills each SoA fiber (field-major)"
   }
 };
 
+TTS_CASE("Table - a gapped product initializer list scatters each field to its strided slot")
+{
+  using namespace kwk::literals;
+  using K = kumi::tuple<int, int>;
+
+  // A {2,2} record table under the gapped stride {3,1} : cosize = 3 + 1 + 1 = 5 for 4 positions.
+  // Each field's fiber is walked flat and scattered to the slot of its walk position, so a read
+  // at (i, j) resolves the (i*2 + j)-th record's fields, whatever the strided slot it sits in.
+  auto v  = kwk::table(
+      {
+          {1, 2, 3, 4}, {5, 6, 7, 8}},
+      kwk::shape {2_c, 2_c},
+      kwk::as<K>(),
+      kwk::of_stride = kwk::stride {3_c, 1_c});
+
+  TTS_EQUAL(v.ndim, 2);
+  TTS_EQUAL(v->size(), 4);
+  TTS_EQUAL(v->kind(), (kwk::as<K>()));
+
+  auto fx = kwk::get<0>(v);
+  auto fy = kwk::get<1>(v);
+  for(int i = 0; i < 2; ++i)
+    for(int j = 0; j < 2; ++j)
+    {
+      TTS_EQUAL((fx[ i, j ]), 1 + 2 * i + j);
+      TTS_EQUAL((fy[ i, j ]), 5 + 2 * i + j);
+    }
+};
+
 TTS_CASE("Table - an initializer list can never be a borrowed source")
 {
   using namespace kwk::literals;

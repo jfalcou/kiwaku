@@ -27,5 +27,21 @@ namespace kwk
       if constexpr(X::ndim != Y::ndim) return false;
       else return products_equal_impl(x, y, std::make_index_sequence<X::ndim> {});
     }
+
+    // Element-wise equality of two products over their FLAT leaves : the slot-function fact of
+    // an embedding, where the grouping of the axes is invisible — a nested {a, {b, c}} and a
+    // flat {a, b, c} address the very same flat slots, so they compare equal.
+    template<typename X, typename Y>
+    constexpr bool flat_products_equal(X const& x, Y const& y) noexcept
+    {
+      if constexpr(kumi::size_v<kumi::result::flatten_all_t<X>> !=
+                   kumi::size_v<kumi::result::flatten_all_t<Y>>)
+        return false;
+      else
+        return products_equal_impl(
+            kumi::flatten_all(x),
+            kumi::flatten_all(y),
+            std::make_index_sequence<kumi::size_v<kumi::result::flatten_all_t<X>>> {});
+    }
   }
 }

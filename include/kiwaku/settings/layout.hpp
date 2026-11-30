@@ -132,9 +132,23 @@ namespace kwk
     @ingroup settings-shape
     @brief Setting for the stride of a KIWAKU container
 
-    Assigns the lattice embedding that maps a position to a flat element offset. Omit it to let
-    the builder derive a canonical row-major (or the `storage_order`-selected) stride from the
-    shape.
+    Assigns the lattice embedding that maps a position to a flat element offset. It is a FREE
+    embedding : it need not be the canonical stride of the shape (a gapped stride lays the
+    positions out with room between them). Its invariants are enforced :
+    - the stride must carry one step per shape dimension (a compile-time error otherwise) ;
+    - its steps are non-negative counts of flat elements, and no two positions may share a
+      slot (a compile-time error for a fully static stride, a runtime error otherwise) ;
+    - its cosize over the shape must stay in the layout's size domain (a runtime error
+      otherwise) — the 32-bit cosize the region and the reads run on ;
+    - the stride's cosize over the shape must not run past the source's element extent (a
+      runtime error otherwise) — for a borrowed view over a source that names one : the view's
+      reads resolve positions straight into the source's bytes, so the span it borrows must
+      fit.
+
+    An owning table sizes its region by that cosize (a gapped stride owns the gapped span) and
+    places each source element in its position's strided slot, so its source need only supply
+    the shape's element count. Omit it to let the builder derive a canonical row-major (or the
+    `storage_order`-selected) stride from the shape.
 
     ## Example:
     @include doc/layout.cpp

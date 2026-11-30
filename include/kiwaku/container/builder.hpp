@@ -28,6 +28,11 @@
 #include <kiwaku/settings/accessor.hpp>
 #include <kiwaku/settings/base_index.hpp>
 
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <limits>
+
 namespace kwk
 {
   template<typename... Ts>
@@ -112,7 +117,9 @@ namespace kwk
     };
 
     // The owning region a space without an allocator takes : a stack region when the geometry is
-    // fully static, a heap region otherwise — the heap fallback of the allocator fold.
+    // fully static, a heap region otherwise — the heap fallback of the allocator fold. The stack
+    // size is the stride's COSIZE over the shape (a free embedding spans the cosize flat elements,
+    // not the shape's count) — the same sizing fact the heap `byte_size` carries.
     template<typename E, kwk::concepts::shape Shp, kwk::concepts::stride Stride, typename Order>
     struct own_region_fn
     {
@@ -121,10 +128,10 @@ namespace kwk
       {
         if constexpr(kwk::concepts::fully_static<Stride> && kwk::concepts::fully_static<Shp>)
         {
-          using A =
-              kwk::stack_allocator<kwk::region_bytes<E, Order, Shp>(
-                                       static_cast<kwk::config::position_type>(Shp {}.size())),
-                                   get_alignment<E>>;
+          using A = kwk::stack_allocator<kwk::region_bytes<E, Order, Shp>(
+                                             static_cast<kwk::config::position_type>(
+                                                 Stride {}.cosize(Shp {}))),
+                                         get_alignment<E>>;
           return kwk::blob<A> {};
         }
         else return kwk::blob<kwk::heap_allocator> {kwk::heap_allocator {}, byte_size};
@@ -279,6 +286,115 @@ namespace kwk
       }
     };
 
+    // The sign fact of an embedding's steps : a step is a count of flat elements, non-negative
+    // by definition — a negative one names a slot before the region's origin (an out-of-bounds
+    // write at the fill) and a cosize the region formula cannot size. A wildcard step carries
+    // no sign : it resolves to 0, and its collision (if any) is the injectivity gate's.
+    template<typename Stride> constexpr bool has_negative_step(Stride const& stride)
+    {
+      return kumi::any_of(kumi::flatten_all(stride),
+                          [](auto const& leaf)
+                          {
+                            using L = std::remove_cvref_t<decltype(leaf)>;
+                            if constexpr(kwk::is_wildcard_v<L>) return false;
+                            else return static_cast<std::int64_t>(leaf) < 0;
+                          });
+    }
+
+    // The embedding's cosize in the SIGNED 64-bit domain : `1 + sum (extent - 1) * step` per
+    // flat axis, the leaves widened to a signed 64-bit before the fold (a wildcard extent
+    // resolves to 0, exactly as the 32-bit `cosize` and the read paths handle it). This is the
+    // same formula the 32-bit layout `cosize` runs, widened so a wide span does not wrap the
+    // 32-bit geometry (which would undersize the occupancy buffer and the owning region).
+    // A span is valid iff it lands in the layout's size domain, [0, INT_MAX] : a negative span
+    // (a stride that runs the region's span below its origin — a non-canonical stride over an
+    // empty or under-resolved extent) is not a well-defined function, and a span past INT_MAX
+    // leaves the 32-bit geometry, whether it wraps large or small.
+    template<typename Shp, typename Stride>
+    constexpr std::int64_t embedding_cosize(Shp const& shp, Stride const& stride)
+    {
+      auto const widen = [](auto v)
+      {
+        using V = std::remove_cvref_t<decltype(v)>;
+        if constexpr(kwk::is_wildcard_v<V>) return std::int64_t {0};
+        else return static_cast<std::int64_t>(v);
+      };
+      // One term, clamped : the negative-step gate above admits only `s >= 0`, and extents are
+      // non-negative counts (`em1 >= -1`), so the product leaves the signed 64-bit domain only
+      // when `em1 > 0` and `s > INT64_MAX / em1` — a wide step. The empty-axis case
+      // (`em1 == -1`) is exactly `-s`, in domain for the admitted `s` (and the overflow test
+      // would divide `INT64_MIN / -1`, which is undefined).
+      auto const prod = [](std::int64_t e, std::int64_t s)
+      {
+        auto const em1 = e - 1;
+        if(em1 > 0 && s > std::numeric_limits<std::int64_t>::max() / em1)
+          return std::numeric_limits<std::int64_t>::max();
+        return em1 * s;
+      };
+      // The accumulator, clamped : a partial sum past the signed 64-bit domain caps at its sign.
+      auto const sum = [](std::int64_t acc, std::int64_t term)
+      {
+        if(term > 0 && acc > std::numeric_limits<std::int64_t>::max() - term)
+          return std::numeric_limits<std::int64_t>::max();
+        if(term < 0 && acc < std::numeric_limits<std::int64_t>::min() - term)
+          return std::numeric_limits<std::int64_t>::min();
+        return acc + term;
+      };
+      return kumi::inner_product(kumi::map(widen, kumi::flatten_all(shp)),
+                                 kumi::map(widen, kumi::flatten_all(stride)),
+                                 std::int64_t {1},
+                                 sum,
+                                 prod);
+    }
+
+    // Whether an embedding's cosize lands in the layout's size domain : the 32-bit `size_type`
+    // the region and the reads run on. A span below 0 is not a well-defined function (the
+    // region's span runs before its origin), a span past INT_MAX would wrap the 32-bit geometry.
+    constexpr bool embedding_cosize_in_domain(std::int64_t cosize)
+    {
+      return cosize >= 0 && cosize <= static_cast<std::int64_t>(
+                                          std::numeric_limits<kwk::config::size_type>::max());
+    }
+
+    // The readout fit of the resolved stride (an explicit `of_stride` ?: the derived canonical
+    // one) over a source that names an element extent — one check for both routes, in
+    // `derive_layout` :
+    //   + a BORROWED view's reads resolve positions straight into the source's bytes, so the
+    //     embedding's cosize over the merged shape must not run past the extent it borrows ;
+    //   + an OWNING table sizes its region by that cosize, so a gapped cosize is fine — its
+    //     fill reads the source's elements, one per shape position, so the extent only has to
+    //     carry the shape's element count.
+    // The extent is the range's runtime `size()` or the array's static `size` — the one face
+    // each names (the requires clauses keep the other unformed) ; a source naming neither (a
+    // raw pointer, a per-field pointer product, an initializer list) is the ndim gate's alone.
+    template<bool OwnsRegion, typename Shp, typename Stride> struct stride_fit_fn
+    {
+      Shp                                 shp;
+      Stride                              stride;
+
+      template<typename S> constexpr auto operator()(S const& s) const
+      {
+        using src_t           = std::remove_cvref_t<decltype(s)>;
+        // The resolved stride's requirement over the extent : the owning table sizes its region
+        // by the cosize, so the extent only has to carry the shape's element count ; the borrowed
+        // view reads straight into the source's bytes, so the cosize itself must fit.
+        auto const required   = OwnsRegion
+                                    ? static_cast<kwk::config::position_type>(shp.size())
+                                    : static_cast<kwk::config::position_type>(stride.cosize(shp));
+        auto const fit_extent = [ & ](std::size_t extent)
+        {
+          if(required > static_cast<kwk::config::position_type>(extent))
+            KWK_ERROR(OwnsRegion
+                          ? "[KWK] - the source's region does not carry the shape's element count"
+                          : "[KWK] - the stride's cosize over the shape runs past the source's "
+                            "region");
+        };
+        if constexpr(requires { s.size(); }) fit_extent(s.size());
+        else if constexpr(requires { src_t::size; }) fit_extent(src_t::size);
+        return s;
+      }
+    };
+
     // The one-value-source gate : an owning table holds ONE value source — a byte region and a
     // packed callable are two, and the double-spelled bag is a contradiction, not a precedence.
     struct single_value_source_fn
@@ -316,37 +432,53 @@ namespace kwk
     } inline constexpr zero_bytes;
 
     // The fresh-region fill over a memory-backed source : the source's own kind selects the
-    // `kwk::fill`, the rebase offset anchors the readout.
-    template<typename Storage, typename Bundle, typename Axes, typename Shp> struct fill_source_fn
+    // `kwk::fill`, the rebase offset anchors the readout, and the space's stride drives the
+    // placement (a gapped free embedding scatters each source element to its strided slot,
+    // read in the source's canonical walk).
+    template<typename Storage,
+             typename Bundle,
+             typename Axes,
+             typename Shp,
+             typename Stride,
+             typename Canon>
+    struct fill_source_fn
     {
       Storage&                            storage;
       Bundle&                             bundle;
       Axes                                space_axes;
       Shp                                 shp;
+      Stride                              stride;
+      Canon                               canon;
       kwk::config::position_type          off;
-      kwk::config::position_type          count;
 
       template<typename S> constexpr auto operator()(S const& s) const
       {
-        kwk::fill(storage, bundle, space_axes, shp, s, off, count);
+        kwk::fill(storage, bundle, space_axes, shp, stride, canon, s, off);
         return s;
       }
     };
 
     // The fresh-region fill of a table over a function-backed collection : the flat fill of the
-    // source's packed generator at offset 0.
-    template<typename Storage, typename Bundle, typename Axes, typename Shp>
+    // source's packed generator at offset 0, paced by the space's stride (the slot `f` holds
+    // `gen(f)` — the generator is a function of the flat slot, not of the walk position).
+    template<typename Storage,
+             typename Bundle,
+             typename Axes,
+             typename Shp,
+             typename Stride,
+             typename Canon>
     struct fill_generator_fn
     {
       Storage&                            storage;
       Bundle&                             bundle;
       Axes                                space_axes;
       Shp                                 shp;
-      kwk::config::position_type          count;
+      Stride                              stride;
+      Canon                               canon;
 
       template<typename G> constexpr auto operator()(G const& g) const
       {
-        kwk::fill(storage, bundle, space_axes, shp, g.generator(), 0, count);
+        kwk::fill(storage, bundle, space_axes, shp, stride, canon, g.generator(), 0);
         return g;
       }
     };
@@ -455,6 +587,97 @@ namespace kwk
         auto order = get<kwk::storage_order>(bag).value_or(kwk::row_major_order);
         auto stride =
             get<kwk::of_stride>(bag).or_else([ & ] { return kwk::to_stride(shp, order); }).value;
+
+        // An explicit `kwk::of_stride` is a free embedding of the shape's positions into the flat
+        // index : it need not be the canonical one, but its dimensionality is a type-level fact —
+        // one step per FLAT shape dimension. The check runs on the flat counts, not the top-level
+        // arities : a nested (blocked) layout legitimately pairs a sole-extent wrapped shape with
+        // a flat stride (the sub-view's group remainder), and the read resolves over the flat
+        // axes. A hard error : a `static_assert` in the builder body fires even in the factory's
+        // SFINAE context, and the allowlist keeps `of_stride` otherwise free.
+        using shp_t      = std::remove_cvref_t<decltype(shp)>;
+        using stridetype = std::remove_cvref_t<decltype(stride)>;
+        static_assert(kumi::size_v<kumi::result::flatten_all_t<shp_t>> ==
+                          kumi::size_v<kumi::result::flatten_all_t<stridetype>>,
+                      "[KWK] - an explicit of_stride must carry one step per shape dimension");
+
+        constexpr bool explicit_of_stride =
+            decltype(get<kwk::of_stride>(std::declval<Bag const&>()))::has_value;
+        if constexpr(explicit_of_stride)
+        {
+          // A free embedding's steps are non-negative counts of flat elements : a negative step
+          // names a slot before the region's origin (an out-of-bounds write at the fill) and a
+          // cosize the region formula cannot size. A hard error, in the builder body, as the
+          // dimensionality gate above — a fully static stride is a type-level fact (a
+          // static_assert, which fires even in the factory's SFINAE context), a dynamic step a
+          // runtime value (a KWK_ERROR). A derived canonical stride is exempt by construction (a
+          // product of extents) : the check is the explicit of_stride's alone.
+          if constexpr(kwk::concepts::fully_static<stridetype>)
+            static_assert(!has_negative_step(stridetype {}),
+                          "[KWK] - an explicit of_stride step is a count of flat elements, not "
+                          "a negative offset");
+          else if(has_negative_step(stride))
+            KWK_ERROR("[KWK] - an explicit of_stride step is a count of flat elements, not "
+                      "a negative offset");
+
+          // The embedding's cosize, in the signed 64-bit domain : the 32-bit layout `cosize`
+          // this span runs on wraps below 0 and above INT_MAX, so a wide free embedding
+          // undersizes the occupancy buffer and the owning region (whether it wraps large or
+          // small), and a negative span (a non-canonical stride over an empty or
+          // under-resolved extent) is not a well-defined function. The span must land in the
+          // layout's size domain, [0, INT_MAX]. A fully static span is a type-level fact - a
+          // static_assert, which fires even in the factory's SFINAE context (and, for a fully
+          // static geometry, before the owning region's compile-time stack blob is ever
+          // sized) ; a dynamic span a runtime value.
+          auto const wide = embedding_cosize(shp, stride);
+          if constexpr(kwk::concepts::fully_static<stridetype> &&
+                       kwk::concepts::fully_static<shp_t>)
+          {
+            constexpr auto span = embedding_cosize(shp_t {}, stridetype {});
+            static_assert(embedding_cosize_in_domain(span),
+                          "[KWK] - an explicit of_stride's cosize over the shape leaves the "
+                          "layout's size domain");
+          }
+          else if(!embedding_cosize_in_domain(wide))
+            KWK_ERROR("[KWK] - an explicit of_stride's cosize over the shape leaves the "
+                      "layout's size domain");
+
+          // A free embedding is injective : no two positions share a slot. A colliding stride
+          // makes the fill's last write silently win (a view's read at the shared slot is
+          // ambiguous) — a zero or repeated step, and a wildcard step (which resolves to 0),
+          // collide wherever the axis has extent above one. The canonical stride is a bijection
+          // by construction, so only a non-canonical embedding pays the occupancy walk : the
+          // shape's positions dotted with the stride must land in distinct slots of [0, cosize).
+          auto const canon = kwk::to_stride(shp, order);
+          if(stride != canon)
+          {
+            // `wide` is in the size domain, [0, INT_MAX], by the gate above — the cast to the
+            // allocator's unsigned byte count cannot truncate.
+            std::size_t const bytes = static_cast<std::size_t>(wide);
+            char* const       seen  = static_cast<char*>(std::malloc(bytes));
+            if(!seen)
+              KWK_ERROR("[KWK] - the embedding's occupancy check could not allocate its buffer");
+            std::memset(seen, 0, bytes);
+            bool collision = false;
+            // The walk is `noexcept` (the shared `for_each`) : the lambda flags a collision, the
+            // check — and its throw — run outside it. Every slot lands in [0, cosize) : the steps
+            // are non-negative (the gate above) and the cosize spans the max position's dot.
+            for_each(
+                [ & ](auto... idxs)
+                {
+                  auto const slot = positioned_dot(kumi::tuple {idxs...}, stride);
+                  if(seen[ slot ]) collision = true;
+                  else seen[ slot ] = 1;
+                },
+                shp);
+            std::free(seen);
+            if(collision)
+              KWK_ERROR("[KWK] - an explicit of_stride must not place two positions in one slot");
+          }
+        }
+
+        src.transform(stride_fit_fn<owns_region_of<Bag>, shp_t, stridetype> {shp, stride});
+
         // The four folded slots as the layout's own bag, merged over the input : a folded slot
         // never loses to the user's, and every other slot rides the bag through unchanged.
         auto layout = kwk::options {kwk::kind          = kind,
@@ -504,32 +727,47 @@ namespace kwk
         auto const gen_opt = get<kwk::callable>(bag);
         auto       shp     = get<kwk::of_shape>(bag).value;
         auto       stride  = get<kwk::of_stride>(bag).value;
-        // The region's element count (the flat domain the fill and the byte size both pace).
-        auto const count   = static_cast<kwk::config::position_type>(shp.size());
+        // The embedding's flat extent : the stride's cosize over the shape — the span the
+        // topology and the byte size pace (a gapped free embedding spans more flat elements
+        // than the shape's position count, and the read resolves positions straight into that
+        // span). The source's element walk : the shape's canonical stride for the space's
+        // order — the index a gapped embedding reads each position's source element at (a
+        // compact stride addresses the source sequentially, in its own slot order).
+        auto const cosize  = static_cast<kwk::config::position_type>(stride.cosize(shp));
+        auto const order   = get<kwk::storage_order>(bag).value;
+        auto const canon   = kwk::to_stride(shp, order);
 
         // The view : a carried `__::pipeline` ?: the bag's addressing stages.
         auto       accessor =
             get<__::pipeline>(bag).or_else([ & ] { return make_view_accessor(bag); }).value;
 
-        // A product fill writes each leaf through the bundle's (standard) per-leaf address,
-        // but a parametric read takes the curve — the two orderings disagree per leaf, so a
-        // parametric product table cannot be populated : it borrows curve-ordered fibers. The
-        // uniform fill is a flat copy, so a uniform parametric table keeps the storage-order
-        // source semantics; a direct callable table owns no region, so it is never populated.
+        // A parametric read takes the curve's flat index straight as the region slot, so the
+        // fresh region must be populated in that same flat order. Two fill shapes break it : a
+        // PRODUCT fill writes each leaf through the bundle's (standard) per-leaf address, and a
+        // NON-canonical embedding scatters the source's canonical walk to the strided slots —
+        // neither is the flat copy the curve-ordered read assumes. The canonical compact
+        // uniform table is the one populated parametric table : its flat copy IS the flat copy
+        // the curve reads. A direct callable table owns no region, so it is never populated.
         using accessor_t = std::remove_cvref_t<decltype(accessor)>;
         if constexpr(accessor_t::parametric_sink && owns_region &&
                      (decltype(src)::has_value ||
-                      (collection_table_of<Bag> && decltype(gen_opt)::has_value)) &&
-                     is_product)
-          KWK_ERROR("[KWK] - a parametric product table cannot be populated : the per-leaf fill "
-                    "is standard, the read is curve-ordered");
+                      (collection_table_of<Bag> && decltype(gen_opt)::has_value)))
+        {
+          if constexpr(is_product)
+            KWK_ERROR("[KWK] - a parametric product table cannot be populated : the per-leaf "
+                      "fill is standard, the read is curve-ordered");
+          else if(stride != canon)
+            KWK_ERROR("[KWK] - a parametric table cannot be populated over a free embedding : the "
+                      "fill scatters the source to the strided slots, the read is curve-ordered");
+        }
 
         // ONE construction path for every kind : `make_topology` is the value-level twin of
         // `as_topology_t` — a product kind yields the `make_bundle` bundle, a uniform one the
         // single bare fiber. A sub-view / field view carries the parent's re-based topology
-        // verbatim : the dispatch is then skipped.
+        // verbatim : the dispatch is then skipped. The region is paced by the embedding's cosize
+        // (the flat SoA per-leaf origins span the cosize, not the shape's count).
         auto bundle = get<__::topology>(bag).value_or(
-            kwk::make_topology<element_e, order_t, shapetype>(count));
+            kwk::make_topology<element_e, order_t, shapetype>(cosize));
         // The axes are a property of the space, stored in the component pack — never rebuilt at
         // the read site : a field view (or a sub-view of one) keeps the parent's axes carried
         // in the bag, every other space derives them from its (kind, shape, order) once, here.
@@ -550,12 +788,14 @@ namespace kwk
             if constexpr(!owns_region && is_product)
               src.transform(pointer_source_gate_fn<std::remove_cvref_t<decltype(bundle)>> {bundle});
 
-            // The byte size : the space's `region_bytes` fact, 0 when the bag carries a re-based
-            // topology (a borrowed sub-view / field view, whose region is never owned).
+            // The byte size : the space's `region_bytes` fact over the embedding's cosize (a free
+            // stride spans the cosize flat elements, not the shape's count), 0 when the bag
+            // carries a re-based topology (a borrowed sub-view / field view, whose region is
+            // never owned).
             auto const byte_size =
                 get<__::topology>(bag)
                     .transform(zero_bytes)
-                    .value_or(kwk::region_bytes<element_e, order_t, shapetype>(count));
+                    .value_or(kwk::region_bytes<element_e, order_t, shapetype>(cosize));
             return make_storage<element_e, shapetype, stridetype, order_t>(bag, byte_size);
           }
         }();
@@ -565,9 +805,13 @@ namespace kwk
         // (the flat double readout at the rebase offset), or a function-backed source's packed
         // generator (the one case where the bag's `source` slot is absent : a function-backed
         // collection carries its value in the `callable` slot, and the table's fresh region is
-        // the flat fill of that generator). Every fill is layout-agnostic on the source side
-        // and accessor-independent : the table carries the source's pipeline and reads through
-        // it.
+        // the fill of that generator). Every fill is layout-agnostic on the source side and
+        // accessor-independent : the table carries the source's pipeline and reads through it.
+        // The placement honors the space's free embedding : a canonical stride copies the
+        // source sequentially (element `k` in slot `k`), a non-canonical one iterates the
+        // shape's positions and scatters each — read in the source's canonical walk — to its
+        // strided slot, so every position a read resolves holds source data and the source
+        // needs no more than the shape's element count.
         if constexpr(!function_backed && owns_region)
         {
           using src_t = source_slot_t<decltype(src)>;
@@ -577,11 +821,11 @@ namespace kwk
             // callable are two — the double-spelled bag is a contradiction, not a
             // precedence.
             gen_opt.transform(single_value_source);
-            src.transform(
-                fill_source_fn {storage, bundle, space_axes, shp, rebase_offset_of(bag), count});
+            src.transform(fill_source_fn {
+                storage, bundle, space_axes, shp, stride, canon, rebase_offset_of(bag)});
           }
           else if constexpr(collection_table_of<Bag>)
-            gen_opt.transform(fill_generator_fn {storage, bundle, space_axes, shp, count});
+            gen_opt.transform(fill_generator_fn {storage, bundle, space_axes, shp, stride, canon});
         }
 
         // The finder slot : the bag's finder (an associative space), or the empty state.

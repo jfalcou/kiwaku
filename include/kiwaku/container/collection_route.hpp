@@ -50,7 +50,8 @@ namespace kwk
     // byte-region route share one pipeline, differing only in how the base bag is taken.
     //
     // The user may override only what is compatible : a shape whose region fits the collection's,
-    // an explicit canonical stride, the collection's own kind and recovered order, the whole
+    // an explicit stride whose cosize fits the collection's region (a free embedding — it need
+    // not be the canonical one), the collection's own kind and recovered order, the whole
     // pipeline (a `kwk::__::pipeline` field — the only way to change its addressing), and an
     // `offset` — a flat element position that anchors the built space at a point of the
     // collection's region (a sub-view / sub-table). A single stage is not patchable over a
@@ -75,8 +76,9 @@ namespace kwk
     // expression), so the type-level compatibility of a collection source with the user's option
     // fields is a TRAIT : the `view_type` / `table_type` factories constrain their signature with
     // it (`__::valid_options`), and an incompatible bag is simply not constructible. The runtime
-    // residuals — a canonical stride, a dynamic-shape region fit, an offset that runs past the
-    // region, a canonical user stride — stay in `check_collection_source` (KWK_ERROR).
+    // residuals — a canonical source stride, a dynamic-shape region fit, an offset that runs
+    // past the region, a user stride whose cosize runs past the region — stay in
+    // `check_collection_source` (KWK_ERROR).
 
     // NOTE : GCC 16 misclassifies a dependent nested name written DIRECTLY in a template
     // argument list as a value ("type/value mismatch ... expected a type"), so every such
@@ -320,8 +322,9 @@ namespace kwk
     //                           source's curve restricted to the slice) ; a re-based product
     //                           (an `offset` present) is fit-only, a non-re-based product keeps
     //                           its record count (exact match) ;
-    //   + `kwk::of_stride`    : the canonical stride for the recovered order (the runtime
-    //                           backstop in `check_collection_source` decides the dynamic case) ;
+    //   + `kwk::of_stride`    : a free embedding — any stride of the shape's dimensionality,
+    //                           its cosize bounded against the source's region by the runtime
+    //                           span fit in `check_collection_source` ;
     //   + `kwk::as<K>`        : the source's own kind ;
     //   + `kwk::storage_order` : the source's recovered order ;
     //   + `kwk::__::pipeline` : the WHOLE pipeline replaced verbatim (the one way to change the
@@ -578,33 +581,19 @@ namespace kwk
     //  - a re-based view over a blocked (AoSoA / tiled) source keeps the source's block
     //    structure (anchors on a block boundary, the window paces its blocks whole or stays
     //    inside the anchored block);
-    //  - the re-based region's span (its stride's cosize) fits the source's remaining range;
     //  - the region fit, where the merged shape carries a dynamic extent (and the product
     //    record count, for a non-re-based product);
-    //  - an explicit user stride is the canonical one for the merged shape.
-    // The re-based window's span : the explicit stride's cosize over the merged shape — the
-    // flat element count the window walks (a canonical stride spans exactly the shape's count).
+    //  - the window's span (the explicit stride's cosize over the merged shape) fits the
+    //    source's remaining range — for a rebase and a re-interpretation alike (an explicit
+    //    of_stride is a free embedding : it need not be canonical, only bounded).
+    // The window's span : the explicit stride's cosize over the merged shape — the flat
+    // element count the window walks (a canonical stride spans exactly the shape's count).
     template<typename Shp> struct span_of_stride_fn
     {
       Shp                                 shp;
       template<typename S> constexpr auto operator()(S const& st) const
       {
         return static_cast<kwk::config::position_type>(st.cosize(shp));
-      }
-    };
-
-    // The explicit-stride gate : a re-interpretation (no offset) must be the canonical stride
-    // for the merged shape — a re-based sub-view carries the slice's own stride, so the gate
-    // is the non-rebase route's alone.
-    template<typename Shp, typename Order> struct canonical_stride_fn
-    {
-      Shp                                 shp;
-      template<typename S> constexpr auto operator()(S const& st) const
-      {
-        if(st != kwk::to_stride(shp, order_constant<Order>()))
-          KWK_ERROR("[KWK] - a view / table over a collection source stride must be the "
-                    "canonical one for its shape");
-        return st;
       }
     };
 
@@ -655,16 +644,18 @@ namespace kwk
       //    order) axes, the kept axes for every source except a field view, which keeps the
       //    PARENT's multi-leaf axes whole (mismatched with its scalar kind). A product keeps its
       //    record count (an exact byte match).
+      // The window's span : the explicit stride's cosize over the merged shape (a canonical
+      // stride spans exactly shp.size()). An explicit of_stride is a free embedding — it may
+      // span more flat elements than the shape — so a BORROWED view must fit the span (not
+      // the shape) against the source's remaining range (an owning table sizes its region by
+      // the cosize and needs only the shape's element count from the source — the trailing
+      // check below bounds it by the position count).
+      auto const span = get<kwk::of_stride>(bag)
+                            .transform(span_of_stride_fn<shp_t> {shp})
+                            .value_or(static_cast<kwk::config::position_type>(shp.size()));
+
       if constexpr(rebase)
       {
-        // The accessed flat indices are off + dot(c, S) for c in [0, shp) — a span of the view's
-        // stride's cosize over the merged shape (a canonical stride spans exactly shp.size()).
-        // A user of_stride may span more flat elements, and nothing else bounds it against the
-        // source's remaining range.
-        auto const span = get<kwk::of_stride>(bag)
-                              .transform(span_of_stride_fn<shp_t> {shp})
-                              .value_or(static_cast<kwk::config::position_type>(shp.size()));
-
         // A re-based VIEW over a BLOCKED source (AoSoA / tiled SoA — a product, or a field view
         // keeping the parent's blocked axes whole) re-points its base at the source's blocked
         // readout for the rebase offset, then reads the sub-region through the reading the
@@ -704,9 +695,6 @@ namespace kwk
                       "source's block structure : a block-aligned anchor, and a window that paces "
                       "the blocks whole or stays inside the anchored block");
         }
-
-        if(span > available_count)
-          KWK_ERROR("[KWK] - the view's region does not fit the source collection's region");
       }
       else if constexpr(!static_geom)
       {
@@ -720,13 +708,19 @@ namespace kwk
             KWK_ERROR("[KWK] - a product view / table keeps the source collection's record count");
       }
 
-      // An explicit user stride must be the canonical one for the merged shape — but only for a
-      // RE-INTERPRETATION (no `offset`) : a re-based sub-view carries the SLICE's own stride
-      // (the source's layout restricted to the slice, its span still bounded by the rebase fit
-      // above), and a dynamic shape cannot be told apart from the source's by type, so the
-      // `offset` (rebase) is the discriminator, not a shape comparison.
-      if constexpr(!rebase)
-        get<kwk::of_stride>(bag).transform(canonical_stride_fn<shp_t, order_t> {shp});
+      // The span fit, one check for both routes : the window's reach into the source must not
+      // run past the source's remaining range — [off, source_count) for a rebase, the whole
+      // region for a re-interpretation (off == 0). The reach is the span (the explicit
+      // stride's cosize over the merged shape) for a BORROWED view, whose reads resolve
+      // positions straight into that span, and the shape's position count for an OWNING table,
+      // which sizes its region by the cosize and reads one source element per position (a
+      // gapped cosize is fine). A canonical stride spans exactly shp.size(), so a canonical
+      // window is already bounded by the region fits above ; a free embedding may span more
+      // flat elements, and this is the check that bounds it against the source.
+      auto const required =
+          owns_region ? static_cast<kwk::config::position_type>(shp.size()) : span;
+      if(required > available_count)
+        KWK_ERROR("[KWK] - the region does not fit the source collection's region");
     }
 
   }

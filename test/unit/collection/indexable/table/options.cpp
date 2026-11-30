@@ -125,20 +125,210 @@ TTS_CASE("M4 - of_stride : an explicit stride overrides the order-derived row-ma
 {
   using namespace kwk::literals;
 
-  // A 2x2 region addressed with an inverted stride : elements appear in reverse order.
+  // A 2x2 region under a bijective non-canonical stride : the embedding permutes the SLOTS,
+  // not the readout — the fill scatters the source's walk to the strided slots, so t(i, j)
+  // still holds the (i*2 + j)-th source element.
   std::array<int, 4> ref = {1, 2, 3, 4};
   auto               t =
       kwk::table(kwk::source = ref, kwk::shape {2_c, 2_c}, kwk::of_stride = kwk::stride {1_c, 2_c});
   TTS_EQUAL(t->stride(), (kwk::stride {1_c, 2_c}));
-  // stride (1, 2): flat = i*1 + j*2  =>  (0,0)->1, (1,0)->2, (0,1)->3, (1,1)->4.
+  // stride (1, 2): slot = i*1 + j*2, the walk reads (0,0), (0,1), (1,0), (1,1).
   auto v00 = t[ 0, 0 ];
   auto v10 = t[ 1, 0 ];
   auto v01 = t[ 0, 1 ];
   auto v11 = t[ 1, 1 ];
   TTS_EQUAL(v00, 1);
-  TTS_EQUAL(v10, 2);
-  TTS_EQUAL(v01, 3);
+  TTS_EQUAL(v10, 3);
+  TTS_EQUAL(v01, 2);
   TTS_EQUAL(v11, 4);
+};
+
+TTS_CASE("M4 - of_stride : a gapped stride is a free embedding (a view borrows its strided span)")
+{
+  using namespace kwk::literals;
+
+  // A gapped stride {4,1} over {2,3} : cosize = 4 + 2 + 1 = 7 flat elements for 6 positions —
+  // slot 3 is a gap. The view borrows the source's bytes, so the cosize must fit the extent
+  // (7 <= 10), and a read at position (i, j) resolves straight into source slot 4i + j.
+  float ref[ 10 ] = {1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f, 9.f, 10.f};
+  auto  v =
+      kwk::view(kwk::source = ref, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {4_c, 1_c});
+  TTS_EQUAL(v->stride(), (kwk::stride {4_c, 1_c}));
+  TTS_EQUAL((v[ 0, 0 ]), 1.f);
+  TTS_EQUAL((v[ 0, 1 ]), 2.f);
+  TTS_EQUAL((v[ 0, 2 ]), 3.f);
+  TTS_EQUAL((v[ 1, 0 ]), 5.f);
+  TTS_EQUAL((v[ 1, 1 ]), 6.f);
+  TTS_EQUAL((v[ 1, 2 ]), 7.f);
+};
+
+TTS_CASE(
+    "M4 - of_stride : a gapped stride owns the cosize and places elements in their strided slots")
+{
+  using namespace kwk::literals;
+
+  // The same gapped embedding over an OWNING table : the region is sized by the cosize (7
+  // elements, the gap included), and the fill scatters the source's row-major sequence to the
+  // positions' strided slots — the source only supplies the shape's element count (6), so
+  // position (i, j) reads back the (i*3 + j)-th element.
+  std::array<int, 6> ref = {1, 2, 3, 4, 5, 6};
+  auto               t =
+      kwk::table(kwk::source = ref, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {4_c, 1_c});
+  TTS_EQUAL(t->stride(), (kwk::stride {4_c, 1_c}));
+  TTS_EQUAL((t[ 0, 0 ]), 1);
+  TTS_EQUAL((t[ 0, 1 ]), 2);
+  TTS_EQUAL((t[ 0, 2 ]), 3);
+  TTS_EQUAL((t[ 1, 0 ]), 4);
+  TTS_EQUAL((t[ 1, 1 ]), 5);
+  TTS_EQUAL((t[ 1, 2 ]), 6);
+};
+
+TTS_CASE("M4 - of_stride : a gapped view whose cosize runs past the borrowed source is rejected")
+{
+  using namespace kwk::literals;
+
+  // Cosize 7 over a 6-element source : the borrowed span does not fit the extent.
+  float ref[ 6 ] = {1.f, 2.f, 3.f, 4.f, 5.f, 6.f};
+  TTS_THROW((kwk::view(
+                kwk::source = ref, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {4_c, 1_c})),
+            char const*);
+};
+
+TTS_CASE("M4 - of_stride : a gapped initializer-list source scatters to the strided slots")
+{
+  using namespace kwk::literals;
+
+  // The list's walk is the canonical walk : position (i, j) reads back the (i*3 + j)-th
+  // element, whatever the strided slot it sits in.
+  auto t = kwk::table(
+      {
+          {1, 2, 3},
+          {4, 5, 6}
+  },
+      kwk::shape {2_c, 3_c},
+      kwk::of_stride = kwk::stride {4_c, 1_c});
+  for(int i = 0; i < 2; ++i)
+    for(int j = 0; j < 3; ++j) TTS_EQUAL((t[ i, j ]), 3 * i + j + 1);
+};
+
+TTS_CASE("M4 - of_stride : a bijective non-canonical stride scatters (the reads stay walk-ordered)")
+{
+  using namespace kwk::literals;
+
+  // The transposed stride {1,3} over {3,3} : the cosize 9 equals the count 9, but the embedding
+  // is not the canonical walk — the fill scatters, and a read at (i, j) still resolves the
+  // (i*3 + j)-th source element, whatever the slot it sits in.
+  std::array<int, 9> ref = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+  auto               t =
+      kwk::table(kwk::source = ref, kwk::shape {3_c, 3_c}, kwk::of_stride = kwk::stride {1_c, 3_c});
+  for(int i = 0; i < 3; ++i)
+    for(int j = 0; j < 3; ++j) TTS_EQUAL((t[ i, j ]), 3 * i + j + 1);
+  // The raw region is the scatter, not the flat copy : slot i + 3j holds source element 3i + j.
+  auto const* raw = reinterpret_cast<int const*>(t->storage().data());
+  TTS_EQUAL(raw[ 0 ], 1);
+  TTS_EQUAL(raw[ 1 ], 4);
+  TTS_EQUAL(raw[ 2 ], 7);
+  TTS_EQUAL(raw[ 3 ], 2);
+  TTS_EQUAL(raw[ 4 ], 5);
+  TTS_EQUAL(raw[ 5 ], 8);
+  TTS_EQUAL(raw[ 6 ], 3);
+  TTS_EQUAL(raw[ 7 ], 6);
+  TTS_EQUAL(raw[ 8 ], 9);
+};
+
+TTS_CASE("M4 - of_stride : a negative step is rejected (a slot before the region's origin)")
+{
+  using namespace kwk::literals;
+
+  // A dynamic (runtime) step : the check is a runtime value. A fully static negative step
+  // (e.g. `kwk::stride {-2_c, 3_c}`) is a hard static_assert — not TTS-testable.
+  std::array<int, 6> ref = {1, 2, 3, 4, 5, 6};
+  TTS_THROW((kwk::table(kwk::source = ref,
+                        kwk::shape {2_c, 3_c},
+                        kwk::of_stride = kwk::stride {int(-1), 3_c})),
+            char const*);
+};
+
+TTS_CASE("M4 - of_stride : a zero step is rejected (two positions share a slot)")
+{
+  using namespace kwk::literals;
+
+  // The middle axis' step is 0 : positions (0, j, k) all collapse onto slot i + 7k.
+  std::array<int, 12> ref = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+  TTS_THROW((kwk::table(kwk::source = ref,
+                        kwk::shape {2_c, 3_c, 2_c},
+                        kwk::of_stride = kwk::stride {1_c, 0_c, 7_c})),
+            char const*);
+};
+
+TTS_CASE("M4 - of_stride : a colliding positive stride is rejected (no two positions share a slot)")
+{
+  using namespace kwk::literals;
+
+  // Stride {4,1} over {2,5} : (1, 0) and (0, 4) both resolve to slot 4.
+  std::array<int, 10> ref = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+  TTS_THROW((kwk::table(
+                kwk::source = ref, kwk::shape {2_c, 5_c}, kwk::of_stride = kwk::stride {4_c, 1_c})),
+            char const*);
+};
+
+TTS_CASE("M4 - of_stride : a wildcard step is rejected (it resolves to 0 and collides)")
+{
+  using namespace kwk::literals;
+
+  // A wildcard step in an explicit of_stride is passed verbatim (not derived) : it resolves to
+  // 0, so every row of the shape collapses onto the same slots.
+  TTS_THROW((kwk::table(
+                {
+                    {1, 2, 3},
+                    {4, 5, 6}
+  },
+                kwk::of_stride = kwk::stride {kwk::_, 1_c})),
+            char const*);
+};
+
+TTS_CASE("M4 - of_stride : a cosize past the layout's size domain is rejected")
+{
+  using namespace kwk::literals;
+
+  // The stride's cosize over the shape is the 32-bit layout geometry the region and the reads
+  // run on : a span past INT_MAX would wrap it (cosize 1 + 1.5e9 + 1.5e9 = 3e9 + 1 here). A
+  // fully static span (e.g. `stride {1500000000_c, 1500000000_c}`) is a hard static_assert — not
+  // TTS-testable; the dynamic path is the runtime value checked here.
+  std::array<int, 4> ref = {1, 2, 3, 4};
+  TTS_THROW((kwk::table(kwk::source = ref,
+                        kwk::shape {2_c, 2_c},
+                        kwk::of_stride = kwk::stride {int(1500000000), int(1500000000)})),
+            char const*);
+};
+
+TTS_CASE("M4 - of_stride : an explicit stride over a wildcard extent is rejected")
+{
+  using namespace kwk::literals;
+
+  // A wildcard extent has no positions to embed at build time : it resolves to 0, and a
+  // non-canonical step over it runs the embedding's span below its origin (a negative span,
+  // out of the layout's size domain) — a free embedding over an unresolved extent is not a
+  // well-defined function.
+  std::array<int, 3> ref = {1, 2, 3};
+  TTS_THROW((kwk::table(kwk::source    = ref,
+                        kwk::of_shape  = kwk::shape {kwk::_},
+                        kwk::of_stride = kwk::stride {3_c})),
+            char const*);
+};
+
+TTS_CASE("M4 - of_stride : a parametric table is rejected over a free embedding")
+{
+  using namespace kwk::literals;
+
+  // The curve-ordered read takes the flat index straight as the region slot ; the fill of a
+  // non-canonical embedding scatters to the strided slots — the two orderings disagree.
+  std::array<int, 4> ref = {1, 2, 3, 4};
+  TTS_THROW((kwk::table(kwk::source    = ref,
+                        kwk::of_shape  = kwk::shape {2_c, 2_c},
+                        kwk::traversal = kwk::morton,
+                        kwk::of_stride = kwk::stride {4_c, 1_c})),
+            char const*);
 };
 
 TTS_CASE("M4 - storage_order : column-major layout inside the table (no explicit stride)")

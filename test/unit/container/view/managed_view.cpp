@@ -363,31 +363,144 @@ TTS_CASE("Managed view : the base's order is recovered from its layout")
 
   float ref[ 4 ] = {1.f, 2.f, 3.f, 4.f};
   // The stored layout (shape {2,2}, stride {1,2}) is the canonical column-major one : the
-  // recovered order is column-major, and the view addresses the region accordingly.
+  // recovered order is column-major, and the view addresses the region accordingly. The fill
+  // scatters the source's walk to the strided slots — slot i + 2j holds the (i*2 + j)-th
+  // element — so the view's readout is the table's own walk-ordered readout.
   auto  base =
       kwk::table(kwk::source = ref, kwk::shape {2_c, 2_c}, kwk::of_stride = kwk::stride {1_c, 2_c});
 
   auto v = kwk::view(kwk::source = base);
   for(std::size_t i = 0; i < 2; ++i)
-    for(std::size_t j = 0; j < 2; ++j) TTS_EQUAL((v[ i, j ]), ref[ i + 2 * j ]);
+    for(std::size_t j = 0; j < 2; ++j) TTS_EQUAL((v[ i, j ]), ref[ 2 * i + j ]);
 };
 
-TTS_CASE("Managed view : a non-canonical-stride base is rejected")
+TTS_CASE("Managed view : a gapped-stride base is a valid table, not a managed base")
 {
   using namespace kwk::literals;
 
-  // A stride that is canonical for NO order (row-major {3,1}, column-major {1,2} over {2,3}) :
-  // the order recovery fails, so the base is not a managed base at the type level.
+  // A stride that is canonical for NO order (row-major {3,1}, column-major {1,2} over {2,3})
+  // is a gapped free embedding (cosize 8 over 6 positions) : the owning table sizes its region
+  // by the cosize and scatters each source element to its position's strided slot, so it
+  // builds — but the order recovery still fails, so the base is not a managed base at the
+  // type level.
   float ref[ 6 ] = {1.f, 2.f, 3.f, 4.f, 5.f, 6.f};
   auto  base =
       kwk::table(kwk::source = ref, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {3_c, 2_c});
+  TTS_EQUAL(base->stride(), (kwk::stride {3_c, 2_c}));
+  // The fill scatters the source's row-major sequence to the strided slots : position (i, j)
+  // reads back the (i*3 + j)-th element.
+  TTS_EQUAL((base[ 0, 0 ]), 1.f);
+  TTS_EQUAL((base[ 0, 1 ]), 2.f);
+  TTS_EQUAL((base[ 0, 2 ]), 3.f);
+  TTS_EQUAL((base[ 1, 0 ]), 4.f);
+  TTS_EQUAL((base[ 1, 1 ]), 5.f);
+  TTS_EQUAL((base[ 1, 2 ]), 6.f);
   TTS_EXPECT_NOT_COMPILES(base, { kwk::view(kwk::source = base); });
   TTS_EXPECT_NOT_COMPILES(base, { kwk::table(kwk::source = base); });
 
-  // KWK_ERROR throws its message string (a `char const*`), not a `std::string` : a user stride
-  // that is not the canonical one for the merged shape is rejected at runtime.
+  // KWK_ERROR throws its message string (a `char const*`), not a `std::string` : a borrowed
+  // view's stride cosize overrunning the source's extent is rejected at runtime (the cosize 8
+  // of {3,2} over {2,3} runs past the 6 elements it would borrow).
   auto coll = kwk::view(kwk::source = ref, kwk::shape {2_c, 3_c});
   TTS_THROW((kwk::view(kwk::source = coll, kwk::of_stride = kwk::stride {3_c, 2_c})), char const*);
+};
+
+TTS_CASE("Managed view : a gapped free embedding over a collection borrows the strided span")
+{
+  using namespace kwk::literals;
+
+  std::vector<int> src(12);
+  for(std::size_t k = 0; k < src.size(); ++k) src[ k ] = static_cast<int>(k);
+  auto coll = kwk::view(kwk::source = src, kwk::shape {3_c, 4_c});
+
+  // A gapped stride {5,1} over the {2,3} window : the span is the cosize 5 + 2 + 1 = 8, which
+  // fits the source's 12 elements, and the read at (i, j) resolves into source slot 5i + j.
+  auto v    = kwk::view(kwk::source    = coll,
+                        kwk::of_shape  = kwk::shape {2_c, 3_c},
+                        kwk::of_stride = kwk::stride {5_c, 1_c});
+  TTS_EQUAL((v[ 0, 0 ]), 0);
+  TTS_EQUAL((v[ 0, 1 ]), 1);
+  TTS_EQUAL((v[ 0, 2 ]), 2);
+  TTS_EQUAL((v[ 1, 0 ]), 5);
+  TTS_EQUAL((v[ 1, 1 ]), 6);
+  TTS_EQUAL((v[ 1, 2 ]), 7);
+
+  // The same stride over the source's FULL {3,4} shape spans the cosize 10 + 3 + 1 = 14 —
+  // past the source's 12 elements — and is rejected.
+  TTS_THROW((kwk::view(kwk::source    = coll,
+                       kwk::of_shape  = kwk::shape {3_c, 4_c},
+                       kwk::of_stride = kwk::stride {5_c, 1_c})),
+            char const*);
+};
+
+TTS_CASE("Managed view : a re-based gapped embedding is bounded by the source's remainder")
+{
+  using namespace kwk::literals;
+
+  std::vector<int> src(12);
+  for(std::size_t k = 0; k < src.size(); ++k) src[ k ] = static_cast<int>(k);
+  auto coll = kwk::view(kwk::source = src, kwk::shape {3_c, 4_c});
+
+  // Anchored at element 2, the {2,3} window's span 8 fits the 10 remaining elements, and the
+  // read at (i, j) resolves into source slot 2 + 5i + j.
+  auto v    = kwk::view(kwk::source    = coll,
+                        kwk::of_shape  = kwk::shape {2_c, 3_c},
+                        kwk::of_stride = kwk::stride {5_c, 1_c},
+                        kwk::offset    = 2);
+  TTS_EQUAL((v[ 0, 0 ]), 2);
+  TTS_EQUAL((v[ 0, 1 ]), 3);
+  TTS_EQUAL((v[ 0, 2 ]), 4);
+  TTS_EQUAL((v[ 1, 0 ]), 7);
+  TTS_EQUAL((v[ 1, 1 ]), 8);
+  TTS_EQUAL((v[ 1, 2 ]), 9);
+
+  // Anchored at element 5, only 7 elements remain — the span 8 overruns the remainder.
+  TTS_THROW((kwk::view(kwk::source    = coll,
+                       kwk::of_shape  = kwk::shape {2_c, 3_c},
+                       kwk::of_stride = kwk::stride {5_c, 1_c},
+                       kwk::offset    = 5)),
+            char const*);
+};
+
+TTS_CASE("Managed view : a table over a collection fills a gapped embedding value-correct")
+{
+  using namespace kwk::literals;
+
+  std::vector<int> src(6);
+  for(std::size_t k = 0; k < src.size(); ++k) src[ k ] = static_cast<int>(k + 1);
+  auto coll = kwk::view(kwk::source = src, kwk::shape {2_c, 3_c});
+
+  // A table over the collection with a gapped stride {4,1} : it owns the cosize-7 region and
+  // fills one source record per position (the source's own row-major walk), so position
+  // (i, j) reads back the (i*3 + j)-th record.
+  auto t    = kwk::table(kwk::source = coll, kwk::of_stride = kwk::stride {4_c, 1_c});
+  TTS_EQUAL(t->stride(), (kwk::stride {4_c, 1_c}));
+  TTS_EQUAL((t[ 0, 0 ]), 1);
+  TTS_EQUAL((t[ 0, 1 ]), 2);
+  TTS_EQUAL((t[ 0, 2 ]), 3);
+  TTS_EQUAL((t[ 1, 0 ]), 4);
+  TTS_EQUAL((t[ 1, 1 ]), 5);
+  TTS_EQUAL((t[ 1, 2 ]), 6);
+};
+
+TTS_CASE("Managed view : a gapped generator table reads the callable at its strided slot")
+{
+  using namespace kwk::literals;
+
+  // A generator over a gapped stride {4,1} : the fill scatters the callable's values through
+  // the positions — each position's slot holds the callable applied at that slot — so a read
+  // at (i, j) resolves slot 4i + j and returns `gen(4i + j)`. The gap (slot 3) holds the
+  // default-init: no position resolves it.
+  constexpr auto ramp = [](auto n) { return static_cast<int>(n) * 10; };
+  auto           gen  = kwk::generator(ramp, kwk::shape {2_c, 3_c});
+  auto           t    = kwk::table(kwk::source = gen, kwk::of_stride = kwk::stride {4_c, 1_c});
+  TTS_EQUAL(t->stride(), (kwk::stride {4_c, 1_c}));
+  TTS_EQUAL((t[ 0, 0 ]), 0);
+  TTS_EQUAL((t[ 0, 1 ]), 10);
+  TTS_EQUAL((t[ 0, 2 ]), 20);
+  TTS_EQUAL((t[ 1, 0 ]), 40);
+  TTS_EQUAL((t[ 1, 1 ]), 50);
+  TTS_EQUAL((t[ 1, 2 ]), 60);
 };
 
 TTS_CASE("Managed view : a re-based region that overruns the source is rejected")

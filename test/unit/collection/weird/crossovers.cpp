@@ -362,8 +362,10 @@ TTS_CASE("Crossover : explicit non-canonical stride x product kind")
   using namespace kwk::literals;
   using K                = kumi::tuple<int, double>;
 
-  // A 2x2 record table addressed with the inverted stride (1, 2) : flat(i,j) = i*1 + j*2 over
-  // the buffer {1,2,3,4}. The per-leaf fibers inherit the strided addressing.
+  // A 2x2 record table under the bijective non-canonical stride (1, 2) : slot(i,j) = i*1 + j*2.
+  // The embedding permutes the slots, not the readout — the fill scatters the source's walk to
+  // the strided slots, so t(i, j) holds the (i*2 + j)-th source record. The per-leaf fibers
+  // inherit the strided addressing.
   float          fs[ 4 ] = {1.f, 2.f, 3.f, 4.f};
   std::vector<K> src;
   for(int i = 0; i < 4; ++i) src.push_back(kumi::tuple {i + 1, fs[ i ]});
@@ -373,15 +375,15 @@ TTS_CASE("Crossover : explicit non-canonical stride x product kind")
   TTS_EQUAL(t->stride(), (kwk::stride {1_c, 2_c}));
 
   TTS_EQUAL(kumi::get<0>(t[ 0, 0 ]), 1);
-  TTS_EQUAL(kumi::get<0>(t[ 1, 0 ]), 2);
-  TTS_EQUAL(kumi::get<0>(t[ 0, 1 ]), 3);
+  TTS_EQUAL(kumi::get<0>(t[ 1, 0 ]), 3);
+  TTS_EQUAL(kumi::get<0>(t[ 0, 1 ]), 2);
   TTS_EQUAL(kumi::get<0>(t[ 1, 1 ]), 4);
 
   // Field views keep the strided walk.
   auto f0 = kwk::get<0>(t);
   auto f1 = kwk::get<1>(t);
-  TTS_EQUAL((f0[ 1, 0 ]), 2);
-  TTS_EQUAL((f1[ 0, 1 ]), 3.f);
+  TTS_EQUAL((f0[ 1, 0 ]), 3);
+  TTS_EQUAL((f1[ 0, 1 ]), 2.f);
   TTS_EQUAL((f1[ 1, 1 ]), 4.f);
 };
 

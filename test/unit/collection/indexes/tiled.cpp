@@ -129,7 +129,9 @@ TTS_CASE("Indexes : slicing the grid range selects whole tiles")
 {
   using namespace kwk::literals;
 
-  std::vector<int> src(12);
+  // 16 elements : the second table below owns a {2x2 grid} of {2x2 tiles} = 16 positions, and
+  // the fill reads one source element per position (a 12-element source would read past it).
+  std::vector<int> src(16);
   for(std::size_t k = 0; k < src.size(); ++k) src[ k ] = static_cast<int>(k);
 
   auto        g     = kwk::table(kwk::source = src,
