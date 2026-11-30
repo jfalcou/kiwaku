@@ -582,6 +582,32 @@ namespace kwk
     //  - the region fit, where the merged shape carries a dynamic extent (and the product
     //    record count, for a non-re-based product);
     //  - an explicit user stride is the canonical one for the merged shape.
+    // The re-based window's span : the explicit stride's cosize over the merged shape — the
+    // flat element count the window walks (a canonical stride spans exactly the shape's count).
+    template<typename Shp> struct span_of_stride_fn
+    {
+      Shp                                 shp;
+      template<typename S> constexpr auto operator()(S const& st) const
+      {
+        return static_cast<kwk::config::position_type>(st.cosize(shp));
+      }
+    };
+
+    // The explicit-stride gate : a re-interpretation (no offset) must be the canonical stride
+    // for the merged shape — a re-based sub-view carries the slice's own stride, so the gate
+    // is the non-rebase route's alone.
+    template<typename Shp, typename Order> struct canonical_stride_fn
+    {
+      Shp                                 shp;
+      template<typename S> constexpr auto operator()(S const& st) const
+      {
+        if(st != kwk::to_stride(shp, order_constant<Order>()))
+          KWK_ERROR("[KWK] - a view / table over a collection source stride must be the "
+                    "canonical one for its shape");
+        return st;
+      }
+    };
+
     template<kwk::__::collection_like Col, typename Bag>
     static constexpr void check_collection_source(Col const& col, Bag const& bag)
     {
@@ -635,11 +661,9 @@ namespace kwk
         // stride's cosize over the merged shape (a canonical stride spans exactly shp.size()).
         // A user of_stride may span more flat elements, and nothing else bounds it against the
         // source's remaining range.
-        auto const span =
-            get<kwk::of_stride>(bag)
-                .transform([ & ](auto const& st)
-                           { return static_cast<kwk::config::position_type>(st.cosize(shp)); })
-                .value_or(static_cast<kwk::config::position_type>(shp.size()));
+        auto const span = get<kwk::of_stride>(bag)
+                              .transform(span_of_stride_fn<shp_t> {shp})
+                              .value_or(static_cast<kwk::config::position_type>(shp.size()));
 
         // A re-based VIEW over a BLOCKED source (AoSoA / tiled SoA — a product, or a field view
         // keeping the parent's blocked axes whole) re-points its base at the source's blocked
@@ -702,14 +726,7 @@ namespace kwk
       // above), and a dynamic shape cannot be told apart from the source's by type, so the
       // `offset` (rebase) is the discriminator, not a shape comparison.
       if constexpr(!rebase)
-        get<kwk::of_stride>(bag).transform(
-            [ & ](auto const& st)
-            {
-              if(st != kwk::to_stride(shp, order_constant<order_t>()))
-                KWK_ERROR("[KWK] - a view / table over a collection source stride must be the "
-                          "canonical one for its shape");
-              return st;
-            });
+        get<kwk::of_stride>(bag).transform(canonical_stride_fn<shp_t, order_t> {shp});
     }
 
   }
