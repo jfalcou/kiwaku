@@ -20,13 +20,7 @@ namespace kwk
     @ingroup traits
     @brief Number of leaves of a (possibly nested) product type
 
-    `kwk::nested_size_v<T>` is the number of leaves of the product type `T` once fully flattened
-  : the flat arity of `T`. A flat product has as many leaves as elements; a nested product has one
-  per recursively terminal element. `0` for a non-product type.
-
-    ## Example types:
-    + kumi::tuple<int, int, int> (3 leaves)
-    + kumi::tuple<int, kumi::tuple<int, int>> (3 leaves)
+    Flat arity of `T` once flattened : one per terminal element, `0` for a non-product type.
 
     ## Example:
     @include doc/traits.cpp
@@ -39,9 +33,8 @@ namespace kwk
 
   namespace __
   {
-    // Whether a product type carries at least one element that is itself a product (an inner
-    // group). The empty sequence is specialized explicitly : the fold below is a no-operand fold
-    // for zero elements, which is ill-formed for `||`.
+    // Any element a product ; the empty sequence is specialized explicitly (a no-operand `||` fold
+    // is ill-formed).
     template<typename T, typename Seq> inline constexpr bool nested             = false;
 
     template<typename T> inline constexpr bool nested<T, std::index_sequence<>> = false;
@@ -56,15 +49,7 @@ namespace kwk
     @ingroup traits
     @brief Whether a product type denotes a nested (inner-grouped) space
 
-    `kwk::is_nested_product_type_v<T>` is `true` when `T` is a `kumi::concepts::product_type`
-    having an element that is itself a product — an inner group : `shape{4_c, 4_c, shape{2_c,
-    2_c}}` is a 4x4 outer structure of 2x2 inner blocks. A product with no extents, or with no
-    product element (a plain multidimensional flat shape), is not nested. `void` and
-    non-product types are never nested.
-
-    ## Example types:
-    + kwk::shape{2_c, kwk::shape{3_c, 4_c}} (nested)
-    + kwk::shape{2_c, 3_c} (flat)
+    `true` when some element is itself a product (an inner group); other types never are.
 
     ## Example:
     @include doc/traits.cpp

@@ -26,16 +26,8 @@
 #define KWK_FWD(...) static_cast<decltype(__VA_ARGS__)&&>(__VA_ARGS__)
 
 //======================================================================================================================
-/*
- Frontend  detection
-
- Order matters, compilers can impersonate others.
-   - EDG   : nvcc (cudafe++) and other EDG compilers. Defines __GNUC__ / _MSC_VER too, so it is
-tested first.
-   - clang : defines __GNUC__, and also _MSC_VER for clang-cl. Tested before gcc and msvc.
-   - gcc   : anything else defining __GNUC__
-   - msvc  : cl.exe
-*/
+// Frontend detection : order matters, compilers impersonate each other (EDG defines
+// __GNUC__/_MSC_VER, clang-cl defines _MSC_VER).
 //======================================================================================================================
 #if defined(__EDG__) || defined(__EDG_VERSION__) || defined(__NVCC__)
 #define KWK_FRONTEND_EDG 1
@@ -48,14 +40,8 @@ tested first.
 #endif
 
 //======================================================================================================================
-/*
-  Device backend detection.
-
-   - NVIDIA : nvcc, clang -x cuda, and hipcc when HIP targets the NVIDIA platform.
-   - AMD    : clang -x hip (hipcc on ROCm).
-
- The HIP platform macros are tested first: on the NVIDIA platform __CUDACC__ is also defined.
-*/
+// Device backends : NVIDIA (nvcc, clang -x cuda, hipcc-on-NVIDIA) or AMD (clang -x hip) ; HIP
+// macros tested first (__CUDACC__ is also set on NVIDIA).
 //======================================================================================================================
 #if defined(__HIP_PLATFORM_NVIDIA__) || defined(__HIP_PLATFORM_NVCC__)
 #define KWK_DEVICE_NVIDIA 1
@@ -73,26 +59,14 @@ tested first.
 #define KWK_GPU
 #endif
 
-// Are we currently generating device code?
 #if (defined(KWK_DEVICE_NVIDIA) && defined(__CUDA_ARCH__)) ||                                      \
     (defined(KWK_DEVICE_AMD) && defined(__HIP_DEVICE_COMPILE__))
 #define KWK_DEVICE_PASS 1
 #endif
 
 //======================================================================================================================
-/*
-  KWK_ABI : public functions. Attributes are fixed per frontend.
-
-  frontend  always_inline              flatten             artificial
-  --------  -------------------------  ------------------  ----------------
-   EDG       __forceinline__            (not available)     (not available)
-   clang     [[clang::always_inline]]   (too aggressive)    [[gnu::artificial]]
-   gcc       [[gnu::always_inline]]     [[gnu::flatten]]    [[gnu::artificial]]
-   msvc      [[msvc::forceinline]]      [[msvc::flatten]]   (not available)
-
-  The device backend does not change the spelling: it is the frontend that parses it.
-  Flatten has been removed from clang as it already inlines too much
-*/
+// KWK_ABI : public functions, attributes fixed per frontend ; flatten dropped on clang (already
+// inlines too much).
 //======================================================================================================================
 #if defined(KWK_DEBUG)
 #define KWK_ABI KWK_GPU
@@ -116,12 +90,8 @@ tested first.
 #define KWK_HIDDEN_ABI KWK_GPU inline
 
 //======================================================================================================================
-/*
-  KWK_VARIABLE_ABI : namespace-scope objects.
-
-  A namespace-scope object lives in host memory, so a kernel naming kumi::apply finds nothing under
-  nvcc or hipcc. The device pass gets a copy of its own; every other pass keeps the inline variable.
-*/
+// KWK_VARIABLE_ABI : namespace-scope objects ; host memory is invisible to kernels, so a device
+// pass gets a private copy.
 //======================================================================================================================
 #if defined(KWK_DEVICE_PASS)
 #define KWK_VARIABLE_ABI __device__
@@ -130,12 +100,8 @@ tested first.
 #endif
 
 //======================================================================================================================
-/*
-  KWK_ERROR : misuse reporting.
-
-  Device code has no exceptions: the same misuse aborts the kernel there. __builtin_trap() is the
-  portable spelling that the NVIDIA (nvcc, clang) and AMD (clang) device back-ends lower to a trap.
-*/
+// KWK_ERROR : misuse reporting. Device code has no exceptions : a device pass aborts via
+// __builtin_trap().
 //======================================================================================================================
 #if defined(KWK_DEVICE_PASS)
 #define KWK_ERROR(MESSAGE) __builtin_trap()
@@ -144,12 +110,8 @@ tested first.
 #endif
 
 //======================================================================================================================
-/*
-  KWK_UNREACHABLE : invokes UB.
-
-  Device code has no exceptions: the same misuse aborts the kernel there. __builtin_trap() is the
-  portable spelling that the NVIDIA (nvcc, clang) and AMD (clang) device back-ends lower to a trap.
-*/
+// KWK_UNREACHABLE : invokes UB via std::unreachable(), __assume(false) on MSVC, else
+// __builtin_unreachable().
 //======================================================================================================================
 #if defined(__cpp_lib_unreachable)
 #define KWK_UNREACHABLE() std::unreachable()
@@ -166,8 +128,7 @@ tested first.
 #define KWK_STRUCT_ABI
 #endif
 
-// Unused at this point, to remove ??
-// CONST attribute
+// CONST attribute (unused, scheduled for removal)
 #if defined(__GNUC__) || defined(__clang__)
 #define KWK_CONST [[gnu::const]]
 #elif defined(_MSC_VER)

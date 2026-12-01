@@ -8,10 +8,7 @@
 //======================================================================================================================
 #pragma once
 
-/*
- * This header is provided as an umbrella to avoid including either <ranges> or <iterator>.
- * This shrinks compile times by a non-negligible factor.
- * */
+// Umbrella header : avoids pulling <ranges> or <iterator> in, cutting compile time.
 namespace kwk
 {
   template<typename I> constexpr auto data(I& i) -> decltype(i.data()) { return i.data(); }

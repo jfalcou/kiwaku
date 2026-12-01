@@ -17,12 +17,7 @@ namespace kwk
     @ingroup traits
     @brief Checks if a type is the wildcard extent
 
-    A type `T` models `kwk::is_wildcard_v` if, once `cv`-qualifiers and references are stripped, it
-    is `kwk::wildcard_t` — the `kwk::_` placeholder marking a fully dynamic extent.
-
-    ## Example types:
-    + kwk::wildcard_t
-    + int (not a wildcard)
+    True when the cv/ref-stripped `T` is `kwk::wildcard_t` — the `kwk::_` fully-dynamic marker.
 
     ## Example:
     @include doc/traits.cpp

@@ -39,10 +39,8 @@ namespace kwk::__
     return map;
   }
 
-  // When every element is empty (purely static), the storage layer collapses to a single empty
-  // product type, *distinct per instantiation* (not the shared `kumi::tuple<>`) so two compressed
-  // tuples can still be empty-base-optimized together — sharing a `kumi::tuple<>` base would block
-  // the EBO of both empty bases.
+  // Empty-product base, distinct per instantiation : a shared kumi::tuple<> base would block the
+  // EBO of two.
   template<typename... Ts> struct empty_product
   {
     template<typename... Us> constexpr empty_product(Us&&...) noexcept {}
@@ -66,12 +64,8 @@ namespace kwk::__
 
     template<kumi::concepts::product_type U> static consteval bool follow_mapping()
     {
-      // Checks if the supplied tuple U can construct this compressed sequence :
-      //  + a -1 in mapping means the logical slot is STATIC : U must carry a wildcard, or a
-      //    compile-time constant whose value equals the stored static dimension (mismatched
-      //    runtime values and wrong constants are rejected);
-      //  + otherwise the slot is dynamic/hybrid and U's element must be convertible to the
-      //    corresponding storage element.
+      // mapping[I] == -1 : the slot is STATIC, so U must carry a wildcard or a matching constant ;
+      // otherwise its element converts to the stored one.
       bool valid = true;
 
       auto check = [ & ]<std::size_t I>(kumi::index_t<I>)
@@ -80,9 +74,7 @@ namespace kwk::__
 
         if constexpr(mapping[ I ] == -1)
         {
-          // The stored slot is purely STATIC (empty) : accept a wildcard, a compile-time constant
-          // whose value matches, or another fully-static (empty) product - e.g. a nested static
-          // tile shape. A mismatched runtime scalar (a non-empty, value-less type) is rejected.
+          // Static slot : wildcard, matching constant, or another fully-static product.
           if constexpr(std::same_as<u_type, kwk::wildcard_t>) return true;
           else if constexpr(requires { u_type::value; })
             return (u_type::value == kumi::element_t<I, base_tuple>::value);
@@ -101,8 +93,7 @@ namespace kwk::__
     {
       auto base    = kumi::tuple {KWK_FWD(us)...};
 
-      // Build the parent-ctor argument tuple by following the mapping : a -1 entry keeps its `us`
-      // as-is (empty), otherwise `us` is converted to the mixed_type element.
+      // Follow the mapping : -1 keeps `us` as-is (empty), else convert to the mixed_type element.
       auto convert = [ & ]<std::size_t I>(kumi::index_t<I>, auto m)
       {
         if constexpr(mapping[ I ] == -1) return m;
@@ -136,9 +127,8 @@ namespace kwk::__
       if constexpr(mapping[ I ] == -1) return kumi::element_t<I, base_tuple> {};
       else
       {
-        // View `self` as its `parent` subobject with the SAME cv- and ref-qualifiers, so element
-        // access is const- and ref-correct : const lvalue keeps `const E&`, non-const lvalue gets
-        // `E&`, rvalue yields `E&&`. (A straight cast to `parent&` would silently drop const.)
+        // Cast `self` to its `parent` subobject with the same cv-/ref-qualifiers : a plain
+        // `parent&` cast would silently drop const.
         using self_ref  = decltype(self);
         using plain     = std::remove_reference_t<self_ref>;
         using parent_cv = __::conditional_t<std::is_const_v<plain>, parent const, parent>;
@@ -231,7 +221,7 @@ struct std::tuple_element<I, kwk::__::compressed_tuple<Dims...>>
 };
 
 #ifndef KWK_DOXYGEN_INVOKED
-// Builder protocole
+// Builder protocol
 template<typename... Ts> struct kumi::builder<kwk::__::compressed_tuple<Ts...>>
 {
   using type                        = kwk::__::compressed_tuple<Ts...>;

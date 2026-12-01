@@ -15,7 +15,7 @@ namespace kwk
     @defgroup traits Traits
     @brief    Traits used throughout KIWAKU
 
-    This module gathers the various traits used within KIWAKU.
+    Type-level predicates and computation shared across the library.
   **/
   //====================================================================================================================
 }

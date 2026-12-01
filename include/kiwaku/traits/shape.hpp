@@ -17,13 +17,8 @@ namespace kwk
 {
   namespace __
   {
-    // Whether `Shape` denotes a STATICALLY nested shape : a nested shape whose innermost group has
-    // all-static extents — the only case in which the nested byte stepping (and its inner-element
-    // query) is well-defined. A nested shape whose inner group carries a dynamic (wildcard) extent
-    // is not a valid static nested reading; it addresses as a flat space, and — crucially — must
-    // not instantiate the inner-element query (a hard error on a runtime extent). This is the
-    // SINGLE predicate the per-leaf byte-step rule keys its nested/flat branch on, so a scalar and
-    // a product share exactly one "is this a nested reading?" decision.
+    // Static nested shape : innermost group fully static — the only valid nested byte-step (inner
+    // query hard-errors on a runtime extent).
     template<kwk::concepts::shape Shape>
     inline constexpr bool shape_is_static_nested_v = []()
     {
@@ -38,14 +33,8 @@ namespace kwk
       }
     }();
 
-    // Whether a shape's inner group is present : whether its LAST top-level extent is itself a
-    // product. The block machinery reads the inner group from the last extent (`inner_elems`,
-    // `block_count`, `block_extent`), so a shape whose product extent is NOT the last — a tiled
-    // shape, `shape{shape{2, 2}, 3}` — is a flat reading here, even though
-    // `is_nested_product_type_v` classifies it as a nested product (any element an inner group).
-    // The constrained partial specialization keeps the trait total : a non-shape argument (`void`,
-    // a scalar, a bare product) falls back to the `false` primary instead of instantiating the
-    // storage read.
+    // True when the last top-level extent is a product : the block machinery reads the inner group
+    // from it.
     template<typename Shape> inline constexpr bool has_inner_group_v = false;
 
     template<kwk::concepts::shape Shape>
@@ -61,11 +50,8 @@ namespace kwk
       }
     }();
 
-    // Number of elements inside the inner group (the innermost axis group, at any nesting depth)
-    // of a (possibly nested) shape : the product of the flat inner-axis extents, read directly
-    // from the shape's last top-level group (the inner group) — no whole-shape flatten, no
-    // storage-order assumption. 1 for a flat shape. Guarded by `has_inner_group_v` so a `void` or
-    // non-shape argument never instantiates the extents read.
+    // Product of the inner group's flat axis extents (1 for a flat shape), read from the last
+    // top-level group.
     template<typename Shape> consteval std::size_t inner_elems()
     {
       if constexpr(has_inner_group_v<Shape>)
@@ -80,11 +66,8 @@ namespace kwk
       else return std::size_t {1};
     }
 
-    // Extent of the last FLAT axis of a (possibly nested) shape, 0 when that extent is dynamic
-    // (a wildcard) or the shape has no axis. A nested extent is descended into down to its own
-    // last extent, so the answer is always a single flat axis' extent — never a group product.
-    // This is the block length the blocked reading (the record axis spliced penultimate) paces in
-    // units of : the axes finer than the record axis are exactly the last flat axis.
+    // Extent of the last flat axis, descended into nested groups (0 for a dynamic extent or no
+    // axis).
     template<typename Ext> consteval std::size_t last_extent_of() noexcept
     {
       if constexpr(kumi::concepts::product_type<Ext>)
@@ -105,10 +88,7 @@ namespace kwk
       else return last_extent_of<kumi::element_t<S - 1, st>>();
     }
 
-    // Number of BLOCK levels a (possibly nested) shape provides : how many times the shape's last
-    // extent is itself a nested group — the nesting depth of the inner group. 0 for a flat shape.
-    // A multi-level (nested) interleaving paces one block level per level of the KIND's nesting,
-    // innermost onto innermost, over these extents (`block_extent`).
+    // Nesting depth of the inner group : how many block levels (0 for a flat shape).
     template<concepts::shape Shape> consteval std::size_t block_count() noexcept
     {
       if constexpr(has_inner_group_v<Shape>)
@@ -120,10 +100,8 @@ namespace kwk
       else return std::size_t {0};
     }
 
-    // Element count (the block length) of the I-th BLOCK level (0 = innermost) of a (possibly
-    // nested) shape : the extent of the I-th nested inner group, read innermost-outward. The
-    // outermost level is the shape's own inner group (`inner_elems`) ; the inner levels recurse
-    // into it. Precondition : I < block_count<Shape>().
+    // Extent (block length) of the I-th block level, innermost-outward ; precondition : I <
+    // block_count<Shape>().
     template<std::size_t I, concepts::shape Shape> consteval std::size_t block_extent() noexcept
     {
       static_assert(I < block_count<Shape>(), "block_extent: level out of range");
@@ -142,15 +120,7 @@ namespace kwk
     @ingroup traits
     @brief Whether a shape is a valid (static) nested reading
 
-    `kwk::is_static_nested_v<T>` is `true` when `T` is a nested shape (see
-  `is_nested_product_type_v`) whose innermost group has all-static extents — the only case in
-  which the nested byte stepping (and its inner-element query) is well-defined. A nested shape
-  whose inner group carries a dynamic (wildcard) extent, a flat shape, `void` and non-shape types
-  are `false`.
-
-    ## Example types:
-    + kwk::shape{2_c, kwk::shape{3_c, 4_c}} (static nested)
-    + kwk::shape{2_c, kwk::shape{3_c, kwk::_}} (nested, dynamic inner group)
+    `true` when the innermost group has all-static extents; nested byte stepping is well-defined.
 
     ## Example:
     @include doc/traits.cpp
