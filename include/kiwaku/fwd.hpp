@@ -11,15 +11,11 @@
 namespace kwk
 {
   /*
-    Forward declaration of the concrete container-view object.
+    @brief The concrete container-view type produced by the builder and every sub-view
 
-    `collection` is the concrete output type produced by the builder and every sub-view. It is a
-    variadic template over its component property types (storage, layout, topology, axes,
-    accessor, kind — a function-backed space swaps the storage slot for the callable option) in
-    the exact argument order of its constructor, deduced by CTAD, where `Layout` couples the
-    shape and stride into a single option. It is forward-declared here — and only here — so that
-    traits and the builder can reference the (incomplete) type without pulling in the full
-    definition and creating an include cycle.
+    Variadic over its component property types (storage, layout, topology, axes, accessor,
+    kind), in the exact order of its constructor, deduced by CTAD. Forward-declared here only
+    so traits and the builder can use the incomplete type without an include cycle.
   */
   template<typename... Opts> struct collection;
 
@@ -30,11 +26,10 @@ namespace kwk
   }
 
   /*
-    The single construction authority instance. It is defined in `container/builder.hpp`; it is
-    declared here — and only here — so the collection's sub-view and field-view factories
-    (defined in `collection.hpp`) can call `kwk::builder` to rebuild a space from an option bag
-    without including `container/builder.hpp`, which would form an include cycle through
-    `collection.hpp`.
+    @brief The single construction authority instance
+
+    Defined in `container/builder.hpp`, declared here so the collection's sub-view and
+    field-view factories can call it without including that header (an include cycle).
   */
   extern __::builder_t const builder;
 }

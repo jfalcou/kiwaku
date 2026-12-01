@@ -15,11 +15,8 @@ namespace kwk::concepts
     @ingroup concepts
     @brief Concept specifying a type can be used as a KIWAKU allocator.
 
-    A **KIWAKU** allocator is a type whose instances can be passed to the following free
-    functions:
-
-      + `allocate(Allocator& alloc, std::size_t size)`
-      + `deallocate(Allocator& alloc, void* ptr)`
+    A type whose instances can be passed to `allocate(Allocator&, std::size_t)` and
+  `deallocate(Allocator&, void*)`.
 
     @see @ref memory
   **/

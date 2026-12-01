@@ -25,8 +25,7 @@ namespace kwk::concepts
     @ingroup concepts
     @brief Concept checking that a product type only holds dynamic integral values.
 
-    A type `T` models `kwk::concepts::fully_dynamic` if it is a product type with every member
-    modeling `kwk::concepts::dynamic_extent` once flattened.
+    Product type whose every flattened member models `kwk::concepts::dynamic_extent`.
 
     @see @ref layout-utility
   **/
@@ -41,8 +40,7 @@ namespace kwk::concepts
     @ingroup concepts
     @brief Concept checking that a product type only holds static integral values.
 
-    A type `T` models `kwk::concepts::fully_static` if it is a product type with every member
-    modeling `kwk::concepts::static_constant` once flattened.
+    Product type whose every flattened member models `kwk::concepts::static_constant`.
 
     @see @ref layout-utility
   **/

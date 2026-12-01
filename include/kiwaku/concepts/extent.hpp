@@ -21,15 +21,7 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a type represents an extent.
 
-      A type `T` models `kwk::concepts::extent` if it models : `kwk::static_constant` with inner
-      type modeling `std::integral` or is simply models `std::integral`, or is the wildcard
-      `kwk::_` marking a fully dynamic extent.
-
-      ## Example types:
-      + std::integral_constant<std::size_t,1>;
-      + kwk::fixed<1>;
-      + kwk::_
-      + int
+      An integral-valued `static_constant`, a plain integral, or the wildcard `kwk::_`.
 
       @see @ref layout-utility
     **/
@@ -42,12 +34,7 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a type represents a dynamic (runtime) extent.
 
-      A type `T` models `kwk::concepts::dynamic_extent` if it is the wildcard `kwk::_` or a plain
-      integral type holding a runtime value.
-
-      ## Example types:
-      + kwk::_
-      + int
+      The wildcard `kwk::_` or a plain integral (runtime value). Example types : `kwk::_`, `int`.
 
       @see @ref layout-utility
     **/
@@ -61,13 +48,8 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a type represents a static (compile-time) extent.
 
-      A type `T` models `kwk::concepts::static_extent` if it is a static constant (a type holding a
-      compile-time value) whose value is integral. The wildcard `kwk::_` is a dynamic extent marker,
-      never a static extent.
-
-      ## Example types:
-      + kwk::constant<1>
-      + std::integral_constant<std::size_t, I>
+      An integral-valued `static_constant` ; the wildcard `kwk::_` is a dynamic extent, never a
+    static one.
 
       @see @ref layout-utility
     **/
@@ -100,13 +82,7 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a type represents a potentially nested extent.
 
-      A type `T` models `kwk::concepts::deep_extent` if it models : `kwk::extent` or is a nested
-      product type of `extents`.
-
-      ## Example types:
-      + kwk::_
-      + int
-      + kumi::tuple<int, int, kumi::tuple<int>>;
+      `kwk::extent` or a (possibly nested) product of extents.
 
       @see @ref layout-utility
     **/

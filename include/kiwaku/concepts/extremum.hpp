@@ -18,11 +18,7 @@ namespace kwk::concepts
     @ingroup concepts
     @brief Concept specifying a type represents an extremum.
 
-    A type `T` models `kwk::concepts::extremum` if it has a function that can return a value
-    convertible to kwk::config::index_type to be used as an index.
-
-    ## Example types:
-    + kwk::extremum
+    Has a callable returning a value convertible to `kwk::config::index_type`.
 
     @see @ref numeric-utility
   **/
