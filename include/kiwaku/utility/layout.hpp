@@ -24,10 +24,7 @@ namespace kwk
     @ingroup utility
     @brief    Layout Management utilities
 
-    This module defines various functions, types and variables to handle container layout in a
-    flexible way. There is no need to store a storage order at this level, the storage order
-    simply being a compile time permutation it can always be retrieved from the higher level to
-    recompute a new layout.
+    No storage order is stored here : a compile-time permutation, always retrievable from above.
 
     ## Example:
     @include doc/layout.cpp
@@ -38,16 +35,8 @@ namespace kwk
   {
     struct layout_id;
 
-    /*
-      leaf / drop-leaf helpers (layout-driven access)
-
-      A nested space is a product in which a "leaf" is a plain (non-product) extent. Partially
-      indexing the space consumes `K` leaves from the front of the structure; the remainder must
-      be re-expressible as a clean shape/stride with the PARENT's inner-group boundary, which
-      `subview_renest` guarantees.
-    */
-    // Drop K leaves from the front of a nested tuple, preserving the nested structure of the
-    // remainder (the inner group's nesting survives when outer extents remain).
+    // Drop K leaves from the front, preserving the nested structure of the remainder : the
+    // inner group's nesting survives when outer extents remain.
     template<std::size_t K, kumi::concepts::product_type T>
     constexpr auto drop_leaves(T const& t, kumi::index_t<K>)
     {
@@ -66,9 +55,8 @@ namespace kwk
       }
     }
 
-    // The flat-axis count of `T`'s last top-level product group (the inner group) : 0 when `T`
-    // is flat or its last top-level extent is a scalar (which cannot act as an inner group).
-    // Everything before it is the outer structure of inner blocks.
+    // The flat-axis count of `T`'s last top-level product group (the inner group) : 0 when `T` is
+    // flat or its last top-level extent is a scalar.
     template<kumi::concepts::product_type T>
     inline constexpr std::size_t inner_group_ndim = []()
     {
@@ -83,21 +71,14 @@ namespace kwk
     }();
 
     // True when consuming K flat leaves lands exactly on the inner-group boundary : the remainder
-    // is the inner group itself, which `subview_renest` re-expresses as a sole top-level extent
-    // of the target kind (its block level must be kept, not flattened by `as_shape` / `as_stride`).
+    // is the inner group, kept as a sole top-level extent (its block level preserved).
     template<std::size_t K, kumi::concepts::product_type T>
     inline constexpr bool is_group_remainder =
         (inner_group_ndim<T> > 0) &&
         (K == kumi::size_v<kumi::result::flatten_all_t<T>> - inner_group_ndim<T>);
 
-    // The sub-view structure after consuming K flat leaves from the front, re-nested so its
-    // inner-group boundary is the PARENT's : when outer extents remain (K < G), the inner group
-    // is kept intact (its nesting preserved); when the cut lands exactly on the inner-group
-    // boundary (`is_group_remainder`), the remainder IS the inner group — it is re-expressed as a
-    // sole top-level extent of the target kind (shape_t / stride_t), because flattening it would
-    // drop its block level and the flat walk would mis-pace the records over it; when the cut is
-    // inside the inner group (K > G), the remainder lies within a single parent inner block and
-    // is flat — re-nesting it would expose an inner group as a spurious new inner group.
+    // After consuming K flat leaves, the sub-view is re-nested against the parent's inner-group
+    // boundary : K < G keeps the remainder nested, K == G the inner group alone, K > G is flat.
     template<std::size_t K, template<auto...> class Target, kumi::concepts::product_type T>
     constexpr auto subview_renest(T const& t)
     {
@@ -107,8 +88,8 @@ namespace kwk
       if constexpr(K < G) return drop_leaves(t, kumi::index_t<K> {});
       else if constexpr(is_group_remainder<K, T>)
       {
-        // The inner group, as a sole top-level extent of the target kind : the parent's block
-        // hierarchy and the flat-axis count (and so the indexing arity) are both preserved.
+        // The inner group as a sole top-level extent : the parent's block hierarchy and the
+        // flat-axis count (indexing arity) are preserved.
         constexpr std::size_t S = kumi::size_v<T>;
         using last              = kumi::element_t<S - 1, T>;
         return Target<__::as_dimension_v<last>>(get<S - 1>(t));
@@ -120,11 +101,8 @@ namespace kwk
       }
     }
 
-    // Drop K leaves and compute the remaining (inner) shape / stride as well-formed kwk objects.
-    // The inner-group remainder (K == G) is already a well-formed sole-extent shape / stride from
-    // `subview_renest` and is passed through : `as_shape` / `as_stride` would unwrap the sole
-    // wrapper back to the bare group through the CTAD copy deduction guide (their `keep` branch
-    // only fires when the group itself is nested), dropping the block level the nested walk reads.
+    // Compute the remaining inner shape / stride as well-formed kwk objects : the K == G remainder
+    // is passed through, since `as_shape` / `as_stride` would unwrap the sole wrapper.
     template<std::size_t K, kwk::concepts::shape Shape> constexpr auto inner_shape(Shape const& s)
     {
       auto r = subview_renest<K, kwk::shape_t>(s);
@@ -162,8 +140,8 @@ namespace kwk
       }
     } inline constexpr scale_stride;
 
-    // Recursively divide every *leaf* stride by a factor, preserving the nesting structure (the
-    // inverse of `scale_stride`, used by the tiled divide `operator/`).
+    // Recursively divide every *leaf* stride by a factor, preserving the nesting structure (inverse
+    // of `scale_stride`, used by the tiled divide `operator/`).
     struct unscale_stride_
     {
       template<typename V, typename F> static constexpr auto leaf(V const& v, F f)
@@ -184,10 +162,8 @@ namespace kwk
       }
     } inline constexpr unscale_stride;
 
-    // Elementwise (Euclidean) remainder of `a`'s leaves by `b`'s leaves. `b` is broadcast: a single
-    // leaf of `b` is applied against every leaf of `a`; otherwise the leaf counts must match. The
-    // per-leaf remainder is a plain kumi map over the flattened leaves — the two-product form for
-    // the matched arity, the one-product form against the broadcast divisor.
+    // Elementwise (Euclidean) remainder of `a`'s leaves by `b`'s leaves : `b` broadcast from a
+    // single leaf, else the leaf counts must match.
     template<kumi::concepts::product_type A, kumi::concepts::product_type B>
     constexpr auto leaf_remainder(A const& a, B const& b)
     {
@@ -219,19 +195,8 @@ namespace kwk
       kwk::config::size_type stride;
     };
 
-    // Whether a (shape, stride) pair is a COMPACT mapping : the address map
-    // `c -> sum_i c_i * stride_i` is a bijection onto `[0, size)`.
-    //
-    // `cosize == size` is only a NECESSARY condition (a span check) : it also holds for layouts
-    // whose address map overlaps, leaves holes, or escapes the interval (shape {2,2,3} with
-    // stride (3,2,3) has cosize 12 == size 12, yet the addresses overlap and 1,4,7,10 are
-    // holes). The exact condition, checked mode by mode, no ordering needed : for every mode of
-    // extent > 1 (the only modes that can move an address), the stride must equal the product
-    // of the extents of all modes with a STRICTLY SMALLER stride, and no two such modes may
-    // share a stride. That is the mixed-radix rule (strides 1, e0, e0*e1, ...) stated
-    // order-freely : in a bijection the smallest active stride is 1, the next is the extent it
-    // sweeps, and so on. A negative or zero stride can't equal a positive prefix product, so it
-    // fails the very same condition.
+    // Whether a (shape, stride) pair is a compact mapping : a bijection onto `[0, size)` — the
+    // mixed-radix rule's stride-prefix test, no ordering needed.
     template<kwk::concepts::shape Shape, kwk::concepts::stride Stride>
     [[nodiscard]] constexpr bool compact_mapping(Shape const& shp, Stride const& strd) noexcept
     {
@@ -247,10 +212,8 @@ namespace kwk
           [ & ](bool compact, compact_mode const& m)
           {
             if(!compact || m.extent <= 1) return compact;
-            // The mixed-radix rule for this mode : its stride must be the product of the
-            // extents of the modes sweeping coarser slots (strictly smaller stride), and no
-            // other mode may share the stride (equal strides would map two coordinates to the
-            // same slot).
+            // The mixed-radix rule for this mode : stride = the product of the coarser extents'
+            // sizes, no two modes sharing a stride.
             V    prefix = 1;
             auto same   = 0;
             kumi::for_each(
@@ -274,12 +237,7 @@ namespace kwk
     @ingroup layout-utility
     @brief A pair of a shape and the stride that lays it out
 
-    A layout describes how the elements of a `kwk::shape` are placed in a flat storage : the
-    shape gives the extents, the stride gives the per-axis steps, and the cosize (the span of
-    the underlying storage) follows from both. Layouts compose with an algebra of tensor
-    products (`*`), block sums (`+` / `merge` / `&&`) and their inverses (`/`, `-`), a tiled
-    remainder (`%`), and a flattening `coalesce` — the machinery behind tiled and blocked
-    collections.
+    A layout places elements in flat storage, strided per-axis; its cosize is the span both imply.
 
     @tparam Shape the shape of the layout.
     @tparam Stride the stride that lays the shape out.
@@ -294,15 +252,13 @@ namespace kwk
       , private Shape
       , private Stride
   {
-    // `shape()` / `stride()` are re-exported from `shape_t` / `stride_t` (the own-name members
-    // those options already define), which cast `self` down to their own sub-object through
-    // layout's *private* bases — hence the targeted friendship below.
+    // `shape()` / `stride()` are re-exported from their own bases, which cast down through layout's
+    // private bases — hence the targeted friendship.
     friend Shape;
     friend Stride;
 
-    // The self_property backbone brings element_type/type/identifier_type/label_type/label()/
-    // operator()(identifier). Shape and Stride inherit the same names, so re-export the mixin's
-    // copies here to resolve the (otherwise ambiguous) name lookup across the three private bases.
+    // Re-export the self_property backbone's own-name members : the private bases would otherwise
+    // make the lookup ambiguous.
     using typename __::self_property<layout_t<Shape, Stride>, __::layout_id>::element_type;
     using typename __::self_property<layout_t<Shape, Stride>, __::layout_id>::type;
     using typename __::self_property<layout_t<Shape, Stride>, __::layout_id>::identifier_type;
@@ -332,16 +288,14 @@ namespace kwk
     {
     }
 
-    // The shape and stride live in their dedicated bases; layout re-exports the members they
-    // already define (`shape()`, `stride()`, `flat_ndim`), so they float up the inheritance chain.
+    // Re-export members their dedicated bases already define (`shape()`, `stride()`, `flat_ndim`),
+    // which float up the inheritance chain.
     using Shape::flat_ndim;
     using Shape::shape;
     using Stride::stride;
 
-    // Reached through its own name : returns the layout's own sub-object, never the enclosing
-    // properties/collection object, even through the inheritance chain. The cast runs here (a
-    // member of layout_t) so it can reach layout_t through the enclosing collection's *private*
-    // bases.
+    // Returns the layout's own sub-object (never an enclosing object) : the cast runs here so it
+    // can reach layout_t through the enclosing collection's *private* bases.
     template<typename Self>
     [[nodiscard]] KWK_ABI constexpr decltype(auto) layout(this Self&& self) noexcept
     {
@@ -353,8 +307,7 @@ namespace kwk
 
     [[nodiscard]] KWK_ABI constexpr size_type size() const noexcept { return shape().size(); }
 
-    // Byte size of the whole index space : the interval [0, cosize). Self-describing, so it lives
-    // on the option itself like shape/stride/kind.
+    // Span of the underlying storage : the interval [0, cosize).
     [[nodiscard]] KWK_ABI constexpr size_type cosize() const noexcept
     {
       return stride().cosize(shape());
@@ -364,9 +317,8 @@ namespace kwk
     /**
       @brief Slice a layout with a set of slicers, one per dimension.
 
-      Returns a tuple of (the origin of the sliced sub-view, the sliced layout) : the shape is
-      reshaped and the stride restrided by the slicers, so the sub-view strides the same
-      underlying storage over its own index domain.
+      Returns (origin, sliced layout) : the slicers reshape the shape and restride the stride, so
+      the sub-view strides the same underlying storage.
 
       @tparam S the slicer types, one per dimension.
       @param s the slicers.
@@ -398,7 +350,6 @@ namespace kwk
     template<typename Self, typename T, typename TShape, typename TStride>
     constexpr auto operator[](this Self&& self, kwk::tiler<T, TShape, TStride> const& t) noexcept
     {
-      // Transform this layout according to the tiling scheme described by the tiler.
       return t.solver()(KWK_FWD(self), kwk::layout_t {TShape {}, TStride {}});
     }
 
@@ -406,15 +357,13 @@ namespace kwk
     /**
       @brief Partially index a layout with a run of coordinates.
 
-      Consumes one top-level mode per coordinate: with fewer coordinates than dimensions the
-      result is the (consumed layout, remaining layout) split at the mode boundary; with exactly
-      `ndim` coordinates the layout itself is returned.
+      Consumes one top-level mode per coordinate : fewer than `ndim` yields the (consumed,
+      remaining) split at the mode boundary, exactly `ndim` the layout itself.
 
       @tparam Self the layout's own type (value, lvalue or rvalue reference).
       @tparam Idxs the coordinate types (integral arithmetic values).
       @param self the layout to index.
-      @return the layout itself with `ndim` coordinates, otherwise the (consumed, remaining)
-              layout split.
+      @return the layout with `ndim` coordinates, else the (consumed, remaining) split.
     **/
     //================================================================================================================
     template<typename Self, kwk::concepts::integral_arithmetic_value... Idxs>
@@ -442,13 +391,8 @@ namespace kwk
     /**
       @brief Block-diagonal direct sum of two layouts.
 
-      The result is a *nested* layout with two top-level blocks: the first holds `lhs` (with its
-      own stride, offset 0) and the second holds `rhs` (with its own stride, laid out right after
-      `lhs`). Nesting is preserved verbatim: each factor remains a genuine block. `merge` and
-      `&&` produce the same structure.
-
-      Example: `A` = 2x3 (stride `(3,1)`), `B` = 4x5 (stride `(5,1)`).
-      `A + B` shape is `{ {2,3}, {4,5} }`, stride `{ {3,1}, {5,1} }`.
+      Two top-level blocks : `lhs` at offset 0, `rhs` right after, each a genuine block with its
+      nesting preserved, as with `merge` / `&&`.
 
       @param lhs the leading block.
       @param rhs the trailing block.
@@ -469,9 +413,8 @@ namespace kwk
     /**
       @brief Inverse of the block-diagonal direct sum.
 
-      Given `C == A + B` (a two-block nested layout), `C - B` strips the trailing (second) block
-      `B` and returns the leading block `A`. This is the algebraic inverse of `+` on the left
-      operand: `(A + B) - B == A`.
+      Given `C == A + B`, `C - B` strips the trailing (second) block and returns the leading
+      one : the algebraic inverse of `+`, `(A + B) - B == A`.
 
       @param lhs the two-block layout.
       @param rhs the trailing block to strip (selects the overload only).
@@ -492,17 +435,8 @@ namespace kwk
     /**
       @brief Tensor (direct) product of two layouts.
 
-      The result is the layout of the cartesian (tensor) product of the two index spaces, keeping
-      both factors as nested blocks: `shape(A * B) = { shape(A), shape(B) }` and `stride(A * B) =
-      { stride(A) * size(B), stride(B) }`. `B` is the *minor* (inner, higher-frequency) block —
-      matching the matrix-Kronecker convention where each element of `A` expands to a scaled copy
-      of `B` — while `A`'s modes are scaled so one step of `A` sweeps an entire `B` block. Unlike
-      the previous pairwise map (which required equal ranks and produced a malformed,
-      non-contiguous result), this generalizes to arbitrary ranks and yields a contiguous layout
-      when both factors are contiguous.
-
-      Example: `A` = 2x3 (stride `(3,1)`), `B` = 4x5 (stride `(5,1)`), `size(B) == 20`.
-      `A * B` shape is `{ {2,3}, {4,5} }`, stride `{ {60,20}, {5,1} }`; `cosize == 120 == size`.
+      `B` is the minor (Kronecker) factor : one step of `A` sweeps an entire `B` block, so the
+      result is contiguous when both factors are.
 
       @param lhs the major (outer) factor.
       @param rhs the minor (inner) factor.
@@ -523,11 +457,8 @@ namespace kwk
     /**
       @brief Tiled divide, algebraic inverse of the tensor product `*`.
 
-      Given `C == A * B` (a two-block tensor product) and the minor (inner) block `B`, `C / B`
-      recovers the coarse block `A`: it strips the trailing `B` block and divides `A`'s stride
-      back down by `size(B)`.
-      `(C / B) * B == C` and, when `C == A * B`, `C / B == A`.
-      Example: `(A * B) / B` recovers `A` (2x3, stride `(3,1)`).
+      Given `C == A * B`, strips the trailing block and divides the coarse stride back down by
+      `size(B)`, recovering `A`.
 
       @param lhs the two-block tensor product.
       @param rhs the minor block to divide out.
@@ -551,13 +482,8 @@ namespace kwk
     /**
       @brief Shape remainder / complement (leftover after tiling).
 
-      Returns the layout of what remains of `lhs`'s index space once it has been tiled by `rhs`:
-      the result shape is the elementwise (Euclidean) remainder of `lhs`'s leaves modulo `rhs`'s
-      leaves (`rhs` is broadcast when it has a single mode), and the result stride keeps `lhs`'s
-      own strides so the leftover elements stay at their memory positions. The result is flat (the
-      leftover is a residual, not a tile).
-
-      Example: a 1D layout of 10 tiled by blocks of 3 leaves `10 % 3 == 1` element.
+      The shape is the elementwise (Euclidean) remainder of the leaves (`rhs` broadcast from a
+      single mode); the stride keeps `lhs`'s own, so leftovers stay at their memory positions.
 
       @param lhs the tiled layout.
       @param rhs the tile.
@@ -577,11 +503,8 @@ namespace kwk
     /**
       @brief Blocked (logical) composition of two layouts.
 
-      `merge(A, B)`, equivalently `A && B`, builds the nested two-block layout `{ shape(A),
-      shape(B) }` with stride
-      `{ stride(A), stride(B) }` — the same structure as the block-diagonal sum. It is the "make
-      both a shape and a stride out of the two factors" build: each factor keeps its own
-      (unscaled) extent and stride.
+      Nested two-block layout : each factor keeps its own (unscaled) extent and stride — the
+      same structure as the block-diagonal sum.
 
       @param lhs the leading block.
       @param rhs the trailing block.
@@ -614,11 +537,8 @@ namespace kwk
     /**
       @brief Concatenation (disjoint union of modes).
 
-      `A || B` concatenates the modes of both factors into a single (flat) shape and stride,
-      preserving each factor's internal nesting. Unlike the tensor product `*`, no stride is
-      scaled: the modes of `A` and `B` are simply juxtaposed. Example: `A` = 2x3 (stride `(3,1)`),
-      `B` = 4x5 (stride `(5,1)`): `A || B` shape is `(2,3,4,5)`, stride
-      `(3,1,5,1)`.
+      Concatenates the modes into a single flat shape/stride, preserving internal nesting : no
+      stride is scaled (unlike the tensor product `*`).
 
       @param lhs the leading factor.
       @param rhs the trailing factor.
@@ -635,9 +555,7 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief Coalesce (flatten) : merge all modes into a single flat shape/stride pair, dropping
-      nesting.
-
+      @brief Coalesce (flatten) : merge all modes into one flat shape/stride pair, dropping nesting.
       @return the flat layout, one mode per leaf.
     **/
     //================================================================================================================
@@ -717,27 +635,8 @@ namespace kwk
     @ingroup layout-utility
     @brief Checks whether a layout is compact (its address map is a bijection onto `[0, size())`).
 
-    A layout is *compact* when its stride packs the whole index space into a contiguous interval
-    with no gaps and no overlap : the address map `c -> sum_i c_i * stride_i` is a bijection onto
-    `[0, size())`. This is the canonical CuTe meaning: a compact layout needs \[0, size) as its
-    storage extent and can be stored in a plain `size()`-element buffer.
-
-    `cosize() == size()` alone is only a NECESSARY condition (a span check) : it also holds for
-    layouts whose address map overlaps, leaves holes, or escapes the interval (shape `{2,2,3}` with
-    stride `(3,2,3)` has `cosize == size == 12`, yet the addresses overlap and leave holes). The
-    check is the mixed-radix rule, stated mode by mode : for every mode of extent greater than 1,
-    the stride must equal the product of the extents of all modes with a strictly smaller stride
-    (and no two such modes may share a stride) — which is exactly `1, e0, e0*e1, ...` once the
-    modes are ordered by stride.
-
-    For fully-static layouts the result is a compile-time constant and `is_compact` is usable in
-    constant expressions (`static_assert(kwk::is_compact(L))`); for layouts with dynamic (runtime)
-    extents the check is evaluated on the runtime values.
-
-    ## Example
-        auto row = kwk::make_layout(kwk::shape{2_c, 3_c}, kwk::row_major_order);  // stride (3,1)
-        static_assert(kwk::is_compact(row));      // a permutation of the contiguous layout
-        bool ok = kwk::is_compact(a_gapped_layout);  // runtime check
+    The mixed-radix rule : each mode of extent > 1 has a stride equal to the product of the
+    extents of all modes with strictly smaller strides, and no two modes share a stride.
 
     @tparam Shape type of the layout's shape
     @tparam Stride type of the layout's stride

@@ -14,12 +14,8 @@ namespace kwk
 {
   namespace __
   {
-    // Shared recursive position traversal : map a (possibly nested) product type onto a
-    // same-nesting tuple by sending every leaf coordinate through `fn`. The whole "recurse through
-    // a nested index tuple, apply the leaf transform, reassemble" dance — previously hand-written
-    // in every boundary and grid-selecting strategy — lives here exactly once, so a stage only
-    // provides its leaf function. A scalar (non-product) position maps straight to a single `fn`
-    // application.
+    // Map a (possibly nested) position through `fn` leaf-wise, reassembling the same nesting : a
+    // scalar maps to one application.
     template<typename Pos, typename F> constexpr auto map_position(Pos&& p, F fn)
     {
       using pos_t = std::remove_cvref_t<Pos>;
@@ -28,10 +24,8 @@ namespace kwk
       else return fn(KWK_FWD(p));
     }
 
-    // Shared recursive zipped traversal : like map_position but over a `(position, shape)` leaf
-    // pair, which is the recursion behind every boundary condition (clamp/wrap/mirror/extend/halo)
-    // mapping each index leaf to a physical coordinate against its leaf extent. Both arguments must
-    // share the same nesting so each leaf index meets its own leaf extent.
+    // Like map_position over the `(index leaf, extent leaf)` pair : the recursion behind every
+    // boundary rule.
     template<typename Pos, typename Shape, typename F>
     constexpr auto map_zipped(Pos&& p, Shape&& sh, F fn)
     {

@@ -16,14 +16,8 @@ namespace kwk
 {
   namespace __
   {
-    // The slot P of flat axis I in a permuted stride scan : the P with `Order.generator(P, N)
-    // == I`, the storage-order descriptor's preimage (its true inverse). A consteval, so its
-    // result serves as the template argument of the un-permute. Bounded by N : a descriptor
-    // that is not a permutation of the flat axes yields the out-of-range slot N, which
-    // kumi::reorder rejects with a static_assert. (A `static_assert(false)` fallback in this
-    // body would be the natural spelling, but GCC 16's constant evaluator then fails to fold
-    // the generator comparison, so the recursion is bounded by `P < N` and yields the
-    // out-of-range sentinel instead.)
+    // Preimage of flat axis I in Order's generator over [0,N) ; N when absent (GCC 16 can't fold a
+    // static_assert(false) branch).
     template<std::size_t I, std::size_t P, std::size_t N, storage_order_descriptor Order>
     consteval std::size_t inv_slot()
     {
@@ -37,13 +31,9 @@ namespace kwk
   /**
     @class stride_t
     @ingroup layout-utility
-    @brief Stride of multi-dimensional container (Supports Arbitrary Layouts)
+    @brief Stride of a multi-dimensional container (Supports Arbitrary Layouts)
 
-    A nested product of per-dimension steps, one per mode of the matching shape : the number of
-    elements to advance along each axis to reach the next one. Like a `kwk::shape`, each step is
-    either a compile-time constant or a dynamic (runtime) value, and the stride can be nested to
-    mirror a nested shape. A stride is a property over itself : `stride()` exposes its
-    own value.
+    A nested product of per-dimension steps, one per mode of the matching shape.
 
     ## Example:
     @include doc/layout.cpp
@@ -84,23 +74,16 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief Cosize of the layout : the extent of the underlying flat storage
-
-      `1 + sum_(i=0)^(i<N) (shape(i) - 1) * stride(i)` — the size of the global interval
-      `[0, cosize)` the layout's elements span (>= `size()` for non-compact layouts).
-
+      @brief Size of the flat interval `[0, cosize)` the layout spans : 1 +
+    sum_(i<N)(shape(i)-1)*stride(i) ; >= size() for non-compact layouts.
       @param t the shape the cosize is computed over.
-      @return the number of elements the laid-out elements span.
+      @return the element count spanned by the layout.
     **/
     //================================================================================================================
     template<kumi::concepts::product_type T> constexpr size_type cosize(T&& t) const noexcept
     {
-      // The fold runs in the position domain (the unsigned 64-bit `position_type`), where the
-      // terms and the partial sums cannot signed-overflow : the final narrowing to the 32-bit
-      // `size_type` is the layout's documented wrap for a span past the size domain, and it is
-      // the true span mod 2^32 whatever the intermediate magnitudes (the position domain is a
-      // multiple of 2^32). An empty or unresolved axis (extent 0) contributes its true term,
-      // `-stride`, unsigned-wrapped — the same 32-bit value the read paths resolve.
+      // Folded in the unsigned position domain : the terms cannot signed-overflow, and the narrow
+      // to `size_type` is the documented wrap (true span mod 2^32).
       auto const widen = [](auto v) { return static_cast<kwk::config::position_type>(v); };
       auto const span  = kumi::inner_product(
           kumi::map(widen, kumi::flatten_all(KWK_FWD(t))),
@@ -123,8 +106,8 @@ namespace kwk
     {
     }
 
-    // Equality is over the FLAT leaves (the embedding's slot function) : a nested stride and a
-    // flat one with the same step run are the same embedding, whatever the shape's grouping.
+    // Equality over the flat leaves (the embedding's slot function) : a nested and a flat stride
+    // with the same step run are the same embedding.
     template<auto... StrideDims>
     friend constexpr bool operator==(stride_t const& a, stride_t<StrideDims...> const& b) noexcept
     {
@@ -173,8 +156,7 @@ namespace kwk
     @ingroup layout-utility
     @brief Transforms an arbitrary product type into a stride.
 
-    Maps each leaf of the product to a stride dimension, recursing into nested products so a
-    nested extent tree maps to a nested stride.
+    Maps each leaf of the product to a stride dimension, recursing into nested products.
 
     @param t the product type to transform.
     @return the `stride_t` mirroring the structure of `t`.
@@ -200,22 +182,15 @@ namespace kwk
     @ingroup layout-utility
     @brief Computes the canonical stride of a shape for a storage order.
 
-    The exclusive product scan of the (flattened) extents, permuted by the order : row-major
-    scans right-to-left (the last mode has stride 1), column-major left-to-right, and a custom
-    `storage_order_descriptor` — an arbitrary permutation of the flat axes — permutes them
-    before the scan and is reverted with its true inverse afterwards. A nested extent
-    contributes its whole flat run, in its own order, and the result is re-nested onto the
-    shape's structure.
+    The exclusive product scan of the flattened extents, permuted by the order and re-nested
+    onto the shape's structure.
 
     @param t the shape to compute the stride of.
     @return the canonical `stride_t` of `t` for the given order.
   **/
   //====================================================================================================================
-  // The descriptor rides on the template parameters (defaulted from the option's type) rather
-  // than on a local variable : the generate-lambdas below use `O.generator(...)` as a template
-  // argument, and GCC 16 ICEs (tsubst_expr) when that call reaches a REFERENCE-CAPTURED local
-  // descriptor instead of a template parameter. The option's RULE is deliberately not read here
-  // : the stride is the spatial fact, independent of the record axis' splice position.
+  // The descriptor rides on the template parameters, not a local : the generate-lambdas use
+  // `O.generator(...)` as a template argument (GCC 16 ICEs on a reference-captured descriptor).
   template<kumi::concepts::product_type T, typename Opt, storage_order_descriptor O = Opt::desc>
   constexpr auto to_stride(T&& t, Opt const&) noexcept
   {
@@ -234,9 +209,8 @@ namespace kwk
     }
     else
     {
-      // The scan runs over the FLAT extents : scanning the top-level modes alone would collapse
-      // a nested extent (its inner strides lost), so the flat list is permuted, scanned, and the
-      // result re-nested onto the shape's structure — the row / column-major idiom.
+      // Scan the flat extents : a top-level-only scan would collapse a nested extent (its inner
+      // strides lost).
       auto           flat = kumi::flatten_all(KWK_FWD(t));
       constexpr auto N    = kumi::size_v<decltype(flat)>;
       constexpr auto perm = kumi::generate<N>(
@@ -248,9 +222,8 @@ namespace kwk
 
       auto tmp      = kumi::exclusive_scan_right(kumi::function::multiplies, permuted, fixed<1>);
 
-      // The descriptor is an arbitrary permutation of the flat axes, so the un-permute uses its
-      // TRUE inverse (the preimage) : applying the descriptor again would only invert it for
-      // self-inverse (involution) orders.
+      // The un-permute uses the true inverse (the preimage) : re-applying the descriptor only
+      // inverts self-inverse (involution) orders.
       constexpr auto inv = kumi::generate<N>(
           [ & ](auto i) { return kumi::index<__::inv_slot<static_cast<int>(i), 0, N, O>()>; });
 

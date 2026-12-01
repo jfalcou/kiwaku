@@ -28,12 +28,10 @@ namespace kwk
                               {
                                 auto tp = static_cast<kwk::config::index_type>(t);
                                 auto sp = static_cast<kwk::config::index_type>(s);
-                                // Valid indices span [0, sp-1] : clamp into that range.
                                 return tp < 0 ? 0 : (tp >= sp ? sp - 1 : tp);
                               });
       }
 
-      // Identity window : the whole base cell [0, E-1] maps to itself under clamp.
       template<auto... S> static constexpr auto domain(kwk::shape<S...> const& sh)
       {
         return __::identity_window(
@@ -62,7 +60,6 @@ namespace kwk
                               });
       }
 
-      // Identity window : the whole base cell [0, E-1] maps to itself under wrap.
       template<auto... S> static constexpr auto domain(kwk::shape<S...> const& sh)
       {
         return __::identity_window(
@@ -83,11 +80,8 @@ namespace kwk
                               {
                                 auto tp = static_cast<kwk::config::index_type>(t);
                                 auto sp = static_cast<kwk::config::index_type>(s);
-                                // sp==1 mirrors onto the single index 0; sp==0 is an empty dim.
-                                // Guard both before computing the period (period=2*(sp-1) would be
-                                // 0 for sp==1 -> tp % 0 is UB). The period and the folded residue
-                                // run in the widened signed domain : a legitimate extent of 2^30+1
-                                // or more would overflow the narrow 2*(sp-1) product.
+                                // sp<=1 guards the % 0 period (`period = 2(sp-1)`) ; the fold runs
+                                // in the widened signed domain.
                                 if(sp <= 1) return kwk::config::index_type {0};
                                 auto const period = 2 * static_cast<std::int64_t>(sp - 1);
                                 auto       x      = static_cast<std::int64_t>(tp) % period;
@@ -97,7 +91,6 @@ namespace kwk
                               });
       }
 
-      // Identity window : the whole base cell [0, E-1] maps to itself under mirror.
       template<auto... S> static constexpr auto domain(kwk::shape<S...> const& sh)
       {
         return __::identity_window(
@@ -107,9 +100,8 @@ namespace kwk
       }
     };
 
-    // The projection rules are *restrictions* : each of them constrains a position into the
-    // base cell [0, E). They claim the restriction leaf role so a boundary option wrapping them
-    // reads `is_restriction_v`, and `is_boundary_v` lets the pipeline report their window.
+    // The projection rules are *restrictions* : each constrains a position into `[0, E)` and
+    // claims the restriction leaf role, so `is_boundary_v` reports their window.
     template<> inline constexpr bool is_restriction_leaf_v<clamp_t>  = true;
     template<> inline constexpr bool is_restriction_leaf_v<wrap_t>   = true;
     template<> inline constexpr bool is_restriction_leaf_v<mirror_t> = true;
@@ -118,13 +110,9 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup accessor
-    @brief Restriction boundaries : how out-of-range logical positions reach the storage.
+    @brief Restriction boundaries : logical positions map onto physical ones inside the base cell.
 
-    A restriction boundary is a staged callable mapping every logical position onto a physical
-    one before the traversal flattens it — the position stays inside the base cell. `clamp`
-    projects into `[0, extent)`, `wrap` folds periodically, `mirror` reflects. (The
-    domain-widening rules, `extend<N>` and `halo(rule)`, are *extensions* and live in
-    boundaries/extensions.hpp.)
+    `clamp` projects into `[0, extent)`, `wrap` folds periodically, `mirror` reflects.
 
     ## Example:
     @include doc/boundary.cpp

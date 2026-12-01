@@ -59,10 +59,7 @@ namespace kwk
       static constexpr auto name() noexcept { return T::name(); }
 
       //==================================================================================================================
-      // property accessors : the option is its own value (the `layout_t` pattern) —
-      // `operator()(finder_id)` re-identifies it in a properties pack, and `finder()` returns the
-      // option itself, so a collection carrying a finder reaches the strategy through
-      // `->finder().resolve(key)`.
+      // The option is its own value (the `layout_t` pattern) : `finder()` yields itself.
       //==================================================================================================================
       template<typename Self> constexpr auto&& operator()(this Self&& self, identifier_type const&)
       {
@@ -78,12 +75,8 @@ namespace kwk
     };
 
     //====================================================================================================================
-    // lookup<Key, N> — default finder strategy: key → index mapping via kumi::find
-    //
-    // Stores a sorted key sequence and a fallback index.
-    // resolve(key) performs a linear search; returns index_type directly.
-    // On miss, returns the fallback index (self-responsible — no maybe<T>, no fallback logic).
-    // The looked-up index is a flat element offset : the position domain.
+    // lookup<Key, N> : linear key scan over the sorted keys, fallback on miss — the default finder
+    // strategy.
     //====================================================================================================================
     template<typename Key, std::size_t N> struct lookup
     {
@@ -110,10 +103,7 @@ namespace kwk
       }
 
       //================================================================================================================
-      // resolve — key → index lookup
-      //
-      // Returns index_type directly: the found index if present, fallback otherwise.
-      // Self-responsible — no maybe<T> return, no fallback logic in the accessor.
+      // resolve — key -> index : the found index, fallback on miss (no maybe<T>).
       //================================================================================================================
       template<typename K>
       [[nodiscard]]
@@ -135,16 +125,7 @@ namespace kwk
     @ingroup accessor
     @brief Factory for an associative (key-addressable) finder option.
 
-    `kwk::associative(keys, fallback)` wraps a sequence of keys and a default index into a finder
-    stage. Passing it as a setting routes a collection's storage through a key -> index lookup, so
-    the resulting space is an `associative_collection` addressed by key rather than by position.
     `resolve(key)` returns the matched index or `fallback` on a miss.
-
-    Usage:
-      kwk::table(kwk::source = ref, kwk::of_shape = kwk::shape{3_c}, kwk::finder =
-      kwk::associative(keys))
-
-    The keys sequence must match the collection's product dimension size.
 
     @tparam Key the key type.
     @tparam N the number of keys.
@@ -166,17 +147,13 @@ namespace kwk
     };
   }
 
-  // Finder detection. False by default (stage_traits.hpp); associative options opt in here via
-  // partial specialization of the variable template.
+  // Finder detection : associative options opt in via partial specialization (false by default).
   template<typename T> inline constexpr bool is_finder_v<kwk::__::associative_option<T>> = true;
 
   //====================================================================================================================
   /**
     @ingroup accessor
     @brief Resolve a key through the first finder stage of a rules tuple.
-
-    Calls `resolve(key)` on the leading stage when it is a finder, returning its index (or the
-    finder's fallback on a miss); `0` when the tuple carries no finder stage.
 
     @tparam Key the key type.
     @tparam Rules the rules tuple type.

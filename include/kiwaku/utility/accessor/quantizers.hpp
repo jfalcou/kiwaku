@@ -23,29 +23,11 @@ namespace kwk
   namespace __
   {
     //==================================================================================================================
-    /*
-      Quantizer leaf rules : each policy quantizes one real leaf back onto the lattice. Only the
-      fractional decision uses floating arithmetic — every index result stays in
-      kwk::config::index_type and no <cmath> function is involved (std::floor / std::ceil /
-      std::round are not reliably constexpr across the supported toolchains), so a whole quantizer
-      stage remains constexpr-friendly. A real leaf must be finite and inside the
-      kwk::config::index_type range : the truncation runs in a widened std::int64_t intermediate (a
-      negative half-up round would otherwise push the cast operand past the narrow bound), which is
-      undefined for NaN, ±inf or out-of-range magnitudes; the final narrow to
-      kwk::config::index_type is exact for in-range results.
-
-        floor   : towards -infinity.  floor( 2.5) == 2,  floor(-2.5) == -3.
-        ceil    : towards +infinity.  ceil( 2.5) == 3,  ceil(-2.5) == -2.
-        round   : ties away from 0.   round( 2.5) == 3,  round(-2.5) == -3.
-        nearest : ties to even.       nearest(2.5) == 2, nearest(3.5) == 4.
-    */
+    // Four real-leaf quantizers : all index results in config::index_type, no <cmath> (not reliably
+    // constexpr).
     //==================================================================================================================
-    // The floor of a real leaf toward -infinity : static_cast truncates toward zero, so step down
-    // one more when the value was negative-fractional. The truncation runs in the widened signed
-    // intermediate (round and nearest add or negate half a unit, which would push the narrow cast
-    // operand past the index bound), and the callers narrow the final in-range result. Shared by
-    // the four quantizers — round, nearest and ceil (as the negated floor of the negated leaf)
-    // are built on it.
+    // Floor toward -infinity, widened : static_cast truncates toward zero. Shared by round, nearest
+    // and ceil (negated).
     template<std::floating_point T> constexpr std::int64_t floor_leaf(T x) noexcept
     {
       auto const trunc = static_cast<std::int64_t>(x);
@@ -53,12 +35,8 @@ namespace kwk
     }
 
     //==================================================================================================================
-    /*
-      The quantizer stages : (pos, shape) -> pos coordinate-coordinate stages quantizing every
-      real leaf of the position back onto the lattice before the sink, and passing an integral
-      leaf through (it already is a lattice point). The shape plays no part in the quantization —
-      it is consumed only so the stage honours the common coordinate-coordinate signature.
-    */
+    // (pos, shape) -> pos stage : real leaves quantize onto the lattice, integral leaves pass
+    // through.
     //==================================================================================================================
     struct floor_t
     {
@@ -132,32 +110,32 @@ namespace kwk
       template<typename Position, typename Shape>
       static constexpr auto operator()(Position&& p, Shape const&) noexcept
       {
-        return __::map_position(
-            KWK_FWD(p),
-            [](auto&& leaf) -> kwk::config::index_type
-            {
-              using leaf_t = std::remove_cvref_t<decltype(leaf)>;
-              if constexpr(std::floating_point<leaf_t>)
-              {
-                auto const x  = static_cast<leaf_t>(leaf);
-                auto const lo = kwk::__::floor_leaf(x); // the lower lattice point
-                auto const fr = x - static_cast<leaf_t>(lo);
-                // Split on the half unit : below .5 the floor, above it the
-                // next integer, on the exact tie the even neighbour (banker's
-                // rounding, the IEEE default).
-                if(fr < leaf_t {0.5}) return static_cast<kwk::config::index_type>(lo);
-                if(fr > leaf_t {0.5}) return static_cast<kwk::config::index_type>(lo + 1);
-                return static_cast<kwk::config::index_type>(lo % 2 == 0 ? lo : lo + 1);
-              }
-              else return static_cast<kwk::config::index_type>(leaf);
-            });
+        return __::map_position(KWK_FWD(p),
+                                [](auto&& leaf) -> kwk::config::index_type
+                                {
+                                  using leaf_t = std::remove_cvref_t<decltype(leaf)>;
+                                  if constexpr(std::floating_point<leaf_t>)
+                                  {
+                                    auto const x  = static_cast<leaf_t>(leaf);
+                                    auto const lo = kwk::__::floor_leaf(x);
+                                    auto const fr = x - static_cast<leaf_t>(lo);
+                                    // On the exact .5 tie the even neighbour wins (the IEEE
+                                    // default).
+                                    if(fr < leaf_t {0.5})
+                                      return static_cast<kwk::config::index_type>(lo);
+                                    if(fr > leaf_t {0.5})
+                                      return static_cast<kwk::config::index_type>(lo + 1);
+                                    return static_cast<kwk::config::index_type>(
+                                        lo % 2 == 0 ? lo : lo + 1);
+                                  }
+                                  else return static_cast<kwk::config::index_type>(leaf);
+                                });
       }
     };
   }
 
-  // Role opt-in : the quantizers are the pipeline's continuous front gate — they admit real
-  // coordinates and snap them back onto the lattice, so they claim the continuous role directly
-  // (the non-templated shortcuts that skip the continuous_t carrier).
+  // Role opt-in : the quantizers admit real coordinates and snap them back onto the lattice, so
+  // they claim the continuous role directly (skipping the `continuous_t` carrier).
   template<> inline constexpr bool is_continuous_v<kwk::__::floor_t>   = true;
   template<> inline constexpr bool is_continuous_v<kwk::__::ceil_t>    = true;
   template<> inline constexpr bool is_continuous_v<kwk::__::round_t>   = true;

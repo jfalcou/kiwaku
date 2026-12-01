@@ -38,58 +38,9 @@ namespace kwk
   /**
     @class shape_t
     @ingroup layout-utility
-    @brief Shape of multi-dimensional container
+    @brief Shape of a multi-dimensional container
 
-    Template class representing the shape (dimensions) of multi-dimensional containers in KIWAKU.
-    `shape` can have both compile-time known dimensions and runtime dimensions, as specified by
-    its NTTPs.
-
-    The `shape` class provides a unified interface to access dimension sizes, regardless of
-    whether they are static or dynamic. Static dimensions are stored as compile-time constants,
-    while dynamic dimensions are stored in an internal array.
-
-    To do so, `shape` is parameterized by a variadic number of NTTPs that defines the structure
-    of the `shape`, including the number of dimensions and which dimensions are static vs
-    dynamic. It is a list of dimensions where static dimensions are represented by their
-    compile-time values and dynamic dimensions are represented by the KIWAKU wildcard `kwk::_`.
-
-    For example, consider the following shape descriptors:
-    @code
-    // A shape where the first two dimensions are static (3 and 4) and the last dimension is dynamic
-    // (`kwk::_`)
-    kwk::shape<3, 4, kwk::_> shp_3_4_dyn;
-
-    // A shape where the first dimension is static (5) and the next two dimensions are dynamic
-    kwk::shape<5, kwk::_, kwk::_> shp_5_dyn_dyn;
-
-    // A shape where all dimensions are static (2, 3, and 4)
-    kwk::shape<2, 3, 4> shp_2_3_4;
-    @endcode
-
-    Beware that `shape<4>` and `shape<{4}>` are not the same : the first one is a shape with 4
-    dynamic dimensions while the second one is a shape with 1 static dimension of size 4.
-
-    `shape` also provides a template deduction guide that allows constructing a shape directly
-    from a list of dimension sizes, where static dimensions and dynamic dimensions are captured
-    to ensure accurate construction.
-
-    For example:
-    @code
-    using namespace kwk::literals;
-
-    // Constructing a shape with 4 dynamic dimensions from runtime sizes
-    auto shp_4_dyn = kwk::shape(2, 3, 4, 5);
-
-    // Constructing a shape with 2 static dimensions (3 and 4) and 1 dynamic dimension from runtime
-    // sizes
-    auto shp_3_4_dyn = kwk::shape(3_c, 4_c, 5);
-
-    // Constructing a shape with 1 static dimension (5) and 2 dynamic dimensions from runtime sizes
-    auto shp_5_dyn_dyn = kwk::shape(5_c, 2, 3);
-
-    // Constructing a shape with 3 static dimensions (2, 3, and 4) from compile-time sizes
-    auto shp_2_3_4 = kwk::shape(2_c, 3_c, 4_c);
-    @endcode
+    `shape<4>` (four dynamic dims) and `shape<{4}>` (one static size-4 dim) are not the same.
 
     @tparam Dims Constant template parameters defining the structure of the shape, including
                  the number of dimensions and which dimensions are static vs dynamic.
@@ -110,9 +61,8 @@ namespace kwk
     //================================================================================================================
     using storage_type = __::as_sequence_t<Dims...>;
 
-    // A shape is a property over itself : `shape()` exposes its own value. The cast runs here
-    // (a member of shape_t) so it can reach shape_t through the enclosing collection/layout's
-    // *private* bases.
+    // A shape is a property over itself : `shape()` exposes its own value — the cast runs here, so
+    // it can reach shape_t through the enclosing layout's private bases.
     template<typename Self>
     [[nodiscard]] KWK_ABI constexpr decltype(auto) shape(this Self&& self) noexcept
     {
@@ -144,7 +94,7 @@ namespace kwk
     constexpr size_type        size() const noexcept
     {
       // Read the dimension values directly (no bit-cast) : a fully-static shape may fold to a
-      // single empty EBO byte, so it cannot be layout_cast (bit_cast) to a same-rank flat tuple.
+      // single empty EBO byte, not bit-cast-able to a same-rank flat tuple.
       return kumi::prod(kumi::flatten_all(*this), fixed<1>);
     }
 
@@ -162,10 +112,8 @@ namespace kwk
     /**
       @brief Constructor from dimension sizes
 
-      Constructs a shape with a set of dimension sizes. Does not participate in overload
-      resolution if the provided sizes do not match the expected structure of the shape (e.g.,
-      static dimensions must match their compile-time values) or if they are not convertible to
-      the specified SizeType.
+      Does not participate in overload resolution if the sizes do not match the expected
+      structure of the shape (static dimensions must match their compile-time values).
 
       @param s Dimension sizes, which quantity must match ndim.
     **/
@@ -181,11 +129,7 @@ namespace kwk
     /**
       @brief Constructor from partial dimension sizes
 
-      Constructs a shape with a set of dimension sizes, where the number of provided sizes is
-      less than ndim. The missing dimensions are filled with zeros. Does not participate in
-      overload resolution if the provided sizes do not match the expected descriptor of the shape
-      (e.g., static dimensions must match their compile-time values) or if they are not
-      convertible to the specified SizeType.
+      With fewer sizes than `ndim`, the missing trailing dimensions are filled with zeros.
 
       @param s Dimension sizes, which quantity must be less than ndim.
     **/
@@ -278,23 +222,18 @@ namespace kwk
     @ingroup layout-utility
     @brief Transforms an arbitrary product type into a shape
 
-    Maps each leaf of the product to a shape dimension, recursing into nested products so a
-    nested extent tree maps to a nested shape. A `shape` that already carries a block level
-    (its inner group is itself a nested group) is kept verbatim : the walk below would flatten
-    that group onto the top level, losing a level of the shape's block-length hierarchy.
+    Maps each leaf to a shape dimension, recursing into nested products; a shape that already
+    carries a block level is kept verbatim.
 
     @param t the product type to transform.
-    @return the `shape_t` mirroring the structure of `t` (or `t` itself when it already carries
-    a block level).
+    @return the `shape_t` mirroring `t` (or `t` itself when it carries a block level).
   **/
   //====================================================================================================================
   template<kumi::concepts::product_type T> constexpr auto as_shape(T&& t)
   {
     using T_            = std::remove_cvref_t<T>;
-    // A shape that already carries a block level (block_count >= 2, its inner group is itself a
-    // nested group) is kept verbatim : the walk below would flatten that group onto the top level,
-    // losing a level of the shape's block-length hierarchy. A flat shape, and a sole wrapper over a
-    // flat extent (block_count < 2), convert as before.
+    // A shape with a block level (its inner group is itself nested, block_count >= 2) is kept
+    // verbatim : this walk would flatten that group onto the top level.
     constexpr bool keep = []
     {
       if constexpr(concepts::shape<T_>) return __::block_count<T_>() >= 2;
@@ -408,12 +347,8 @@ namespace kwk
     /**
       @ingroup layout-utility
       @brief Literal operator to build an n-dimensional dynamic shape
-      @related kwk::shape_t
 
-      `N_D` describes a fully-dynamic shape of rank `N`: every dimension is the `kwk::_`
-      wildcard, so the shape has no fixed extent (`size() == 0`) but a compile-time `ndim == N`.
-      It is used to build shapes whose extent is filled in at runtime, e.g. an n-D table of
-      unknown, runtime-determined dimensions.
+      Every dimension is the `kwk::_` wildcard : `size() == 0` yet `ndim` is compile-time.
 
       @return a `kwk::shape` whose rank is the number of `c` digits and whose every dimension is
       `kwk::_` (fully dynamic).
