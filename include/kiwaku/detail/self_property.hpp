@@ -13,22 +13,11 @@
 namespace kwk::__
 {
   //====================================================================================================================
-  // self_property<Derived, Id, Element> : the "field over itself" option backbone.
-  //
-  // Several kwk options are their own value (bundle, shape, stride, layout, blob, accessor,
-  // storage order, ...). Each repeats the same protocol : the self-describing type aliases, a
-  // `label()` derived from its identifier's `to_str`, and an `operator()(identifier)` that
-  // re-identifies the option through its own name. That whole block is factored here, so an option
-  // only has to inherit `self_property<Self, MyId>`.
-  //
-  // `Element` is the option's `element_type`; it defaults to the option itself, and only differs
-  // when an option names a distinct value element (e.g. `blob` whose element type is its storage
-  // intent).
+  // self_property<Derived, Id, Element> : the "field over itself" backbone — aliases, `label()`
+  // from `to_str`, identity `operator()(identifier)`.
   //====================================================================================================================
-  // The `label_type`/`element_type`/etc. aliases and the identity `operator()(identifier)` make an
-  // option usable as its own value inside a properties pack; the per-class `<name>()` accessor
-  // (that returns the option's own sub-object) lives on each option because it must cast down
-  // through the enclosing object's *private* bases, which only that option's own members may do.
+  // The per-class `<name>()` accessor lives on each option : it casts down through the enclosing
+  // *private* bases.
   template<typename Derived, typename Id, typename Element = Derived> struct self_property
   {
     using element_type    = Element;

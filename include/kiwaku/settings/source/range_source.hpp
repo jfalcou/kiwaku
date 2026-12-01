@@ -16,8 +16,6 @@
 
 namespace kwk::__
 {
-  // range_option provides a way to represent an arbitrary std::range like to extract its
-  // properties for view/table construction
   template<kwk::concepts::contiguous_range R>
   struct range_option : source_option<container_member_t<R>>
   {
@@ -72,13 +70,13 @@ namespace kwk::__
   // Range option deduction guide
   template<kwk::concepts::contiguous_range R> range_option(R&& r) -> range_option<R>;
 
-  // Helper to retrieve a pointer to the begining of a range_option
+  // Helper to retrieve a pointer to the beginning of a range_option
   template<typename T> constexpr auto source_pointer(range_option<T> const& source)
   {
     return source.data();
   }
 
-  // Helper to retrieve the shape of a range_option
+  // Helper to retrieve the shape of a range_option : one dynamic extent, its size
   template<typename T> constexpr auto shape_of(range_option<T> const& t)
   {
     return kwk::shape {t.size()};

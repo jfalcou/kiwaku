@@ -38,8 +38,8 @@ namespace kwk::__
   //`il_element_t<T>` : innermost (non-initializer_list) element type.
   template<typename T> using il_element_t = typename il_element<std::remove_cvref_t<T>>::type;
 
-  // Compile-time nesting depth of an initializer_list type (0 for a leaf). Unlike `il_element_t`
-  // (which peels all the way to the leaf), this counts each level of nesting.
+  // Nesting depth of an initializer_list type (0 for a leaf) : counts levels, unlike
+  // `il_element_t`.
   template<typename T> inline constexpr std::size_t il_rank_v = 0;
   template<typename E>
   inline constexpr std::size_t              il_rank_v<std::initializer_list<E>> = 1 + il_rank_v<E>;
@@ -47,9 +47,8 @@ namespace kwk::__
   //====================================================================================================================
   // Recursive shape derivation + rectangularity validation.
   //====================================================================================================================
-  // Build an all-zero, fully-dynamic shape of the given (compile-time) rank — the shape reported by
-  // an empty initializer_list, whose extent cannot be read (there is no first element to look at)
-  // but whose rank is fixed by the list's type.
+  // All-zero dynamic shape for an empty list : its extent is unreadable, its rank fixed by the
+  // type.
   template<std::size_t Rank> constexpr auto il_zero_shape()
   {
     return []<std::size_t... I>(std::index_sequence<I...>)
@@ -58,16 +57,14 @@ namespace kwk::__
     }(std::make_index_sequence<Rank> {});
   }
 
-  // Prefix a runtime extent `n` onto an existing shape value (the outer layer of a nested list).
-  // Shapes adapt natively to kumi algorithms, so `kumi::apply` runs straight over the shape.
+  // Prefix a runtime extent onto an existing shape (a nested list's outer layer).
   template<typename S> constexpr auto il_grow_shape(std::size_t n, S const& inner)
   {
     return kumi::apply([ & ](auto&&... dims) { return kwk::shape_t {n, KWK_FWD(dims)...}; }, inner);
   }
 
-  // Recursively derive the N-D shape of a (flat or nested) initializer list. Every sibling
-  // sub-list at every level must describe exactly the same inner shape — this is the runtime
-  // rectangularity check. The returned shape's rank is `il_rank_v<E>` and every extent is dynamic.
+  // Recursively derives the N-D shape : every sibling must share the inner shape (rectangularity) ;
+  // rank `il_rank_v<E>`, extents dynamic.
   template<typename E>
   auto il_shape(std::initializer_list<E> const& il) -> decltype(il_zero_shape<1 + il_rank_v<E>>())
   {
@@ -89,16 +86,8 @@ namespace kwk::__
   //====================================================================================================================
   // il_option : the source option behind the braced initializer-list construction.
   //====================================================================================================================
-  // Unlike every other source option, an il_option does NOT own a materialized buffer. It only
-  // borrows the (always-rvalue) braced list long enough for the builder to fill the table's fresh
-  // owning region straight from the nested list. It stores the recursively derived *as-written*
-  // shape together with the borrowed list, which the fill algorithm walks straight (the single
-  // fill authority — the option carries no fill routines of its own).
-  //
-  // The list is only ever reachable as an rvalue (through `make_il_source`), so there is no
-  // `preprocess_source` registration : `kwk::source = <il>` is always a compile error and a
-  // `kwk::view` can never be formed over it. A `table` always owns the destination region, so the
-  // borrowed list never outlives the construction call that fills it.
+  // Borrows the (rvalue-only) braced list : no materialized buffer, no `preprocess_source` —
+  // `kwk::source = <il>` is a compile error, no view can form over it.
   template<typename E> struct il_option : source_option<il_element_t<E>>
   {
     using type        = E;
@@ -133,10 +122,8 @@ namespace kwk::__
       return os << "Source: " << kumi::_::typer<source_type>();
     }
 
-    // The source's as-written (kind-agnostic, full-rank) shape is exposed through the ADL
-    // `shape_of` accessor shared by every source option (below). The builder's `drop_field_axis`
-    // recovers the collection (record) shape for a *product* kind by dropping the leading field
-    // axis.
+    // Exposed via the shared ADL `shape_of` (below) ; `drop_field_axis` recovers the record shape
+    // for a product kind.
 
     shape_type               shape_;
     std::initializer_list<E> list_;
@@ -152,15 +139,12 @@ namespace kwk::__
   //====================================================================================================================
   // make_il_source : the rvalue-only producer of an il_option.
   //====================================================================================================================
-  // Takes the initializer_list ONLY as an rvalue reference so a named (lvalue) list — the form a
-  // borrowed `kwk::view` would rely on — is rejected by construction. No buffer is materialized :
-  // only the list (borrowed) and its recursively derived shape are stored, and the builder fills
-  // the table's fresh owning region straight from `list_` during the construction call, when the
-  // temporary backing array is still alive.
+  // Rvalue-only (an lvalue list — what a borrowed view would need — is rejected by construction) :
+  // the fill runs while the temporary backing is alive.
   template<typename E> auto           make_il_source(std::initializer_list<E>&& il)
   {
-    // Single authority for the rank ceiling : at most two nesting levels (rank 1 flat, rank 2 for
-    // a 2-D table or a product-SoA per-field list). Arbitrary-depth / jagged ND is deferred.
+    // Rank ceiling : at most 2 nesting levels (2-D table / product-SoA per-field lists) ; deeper ND
+    // deferred.
     static_assert(il_rank_v<std::initializer_list<E>> <= 2,
                   "[KWK] - initializer-list source is capped at 2 nesting levels (jagged / "
                   "arbitrary-depth ND is deferred)");

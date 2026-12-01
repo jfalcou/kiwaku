@@ -21,30 +21,12 @@ namespace kwk
 {
   namespace __
   {
-    /*
-      The field (leaf) axis' ID : the record axis of a product kind. The axes of a product space
-      are the space's spatial axes plus this one extra axis, which carries the record. It never
-      appears in the shape or the stride — it lives in the axes alone, and its position among the
-      axes (first / penultimate / last) is what the storage order selects.
-    */
+    // The field (leaf) axis' ID : the record axis of a product kind — never in the shape or the
+    // stride, its position among the axes is the storage order's choice.
     inline constexpr kumi::str field_id = kumi::str {"field"};
 
-    /*
-      A single axis : a pure, TYPE-LEVEL descriptor of one mode of a space's arrangement.
-
-      An axis is named by an ID — either an integer (an *indexed* axis, `along<N>` / the implicit
-      `implicit<N>`) or a string literal (a *named* axis, `axis<"height">`). It carries the element
-      type it looks at (`Element`) as its static byte fact (`sizeof`), so the axes, living
-      alongside the shape, are the home of the static layout information a space needs.
-
-      An axis is a type : it holds no runtime state. `Element = void` marks a descriptor that does
-      not yet name its element (the pre-made `along` / `axis` / `field` constants); a space's axes
-      name it when they are built from the space's element kind.
-
-      The field axis is recognised by its ID (`field_id`), not by its position : `is_field` is a
-      fact of the axis' own identity, so the axes' tuple can find it wherever the storage order
-      has placed it.
-    */
+    // A single axis : a pure, TYPE-LEVEL descriptor of one mode of the arrangement — an indexed
+    // (`along<N>`) or named (`axis<"..">`) ID, an element type, no runtime state.
     template<auto ID, typename Element = void> struct axis_
     {
       using id_type                    = decltype(ID);
@@ -54,31 +36,24 @@ namespace kwk
       static constexpr bool is_indexed = std::integral<id_type>;
       static constexpr bool is_named   = !is_indexed;
 
-      // Whether this is the field (leaf) axis — the record axis of a product kind. Only a named
-      // ID can be the field's : the comparison is `if constexpr`-guarded so an indexed axis never
-      // forms the (ill-formed) integer-vs-string comparison.
+      // Whether this is the field (leaf) axis : only a named ID can be the field's — the test is
+      // `if constexpr`-guarded.
       static constexpr bool is_field   = []()
       {
         if constexpr(is_named) return ID == field_id;
         else return false;
       }();
 
-      // The axis' static byte fact : the size of the element it looks at. A void element (an
-      // unnamed descriptor) reports size 0 — read through `if constexpr` : `sizeof(void)` is
-      // ill-formed even in a discarded ternary branch.
+      // The axis' static byte fact : the size of the element it looks at (0 for a `void` element —
+      // a guarded read : `sizeof(void)` is ill-formed).
       static constexpr std::size_t element_size = []()
       {
         if constexpr(std::is_void_v<Element>) return std::size_t {0};
         else return sizeof(Element);
       }();
 
-      // The axis' COUNT : its radix in the space's layout tree — how many record elements one
-      // step of this axis groups. A spatial axis groups ONE record element (1) ; the field axis
-      // groups the WHOLE record (the leaf count of the record it names : 4 for an RGBA pixel).
-      // The flat axes list is the layout tree unrolled, and the byte readout walks it using these
-      // counts — so the count is what makes the walk uniform. Derived, never stored : the field
-      // count IS the record's leaf count (a kumi fact of the element it names), a void element
-      // reports 0.
+      // The axis' count : its radix in the layout tree — 1 per spatial axis, the record's leaf
+      // count for the field axis (the one fact that makes the walk uniform).
       static constexpr std::size_t count = []()
       {
         if constexpr(std::is_void_v<Element>) return std::size_t {0};
@@ -88,8 +63,8 @@ namespace kwk
 
       constexpr axis_() = default;
 
-      // Two axes are the same axis when their IDs are (the element they look at does not change
-      // the axis' identity).
+      // Two axes are the same axis when their IDs are — the element does not change the axis'
+      // identity.
       template<auto OID, typename Other>
       friend constexpr bool operator==(axis_<ID, Element> const&, axis_<OID, Other> const&) noexcept
       {
@@ -124,10 +99,6 @@ namespace kwk
   /**
     @ingroup layout-utility
     @brief The `N`-th indexed axis (a non-negative, explicit spatial axis)
-
-    A pre-made axis descriptor (an unnamed element, `void`) naming the explicit spatial axis
-    `N` of a space's arrangement.
-
     @tparam N the axis index.
   **/
   //====================================================================================================================
@@ -137,10 +108,6 @@ namespace kwk
   /**
     @ingroup layout-utility
     @brief The implicit `N`-th axis (the negative id `-N-1`)
-
-    A pre-made axis descriptor naming the `N`-th axis from the innermost end of a space's
-    arrangement (its id is the negative value `-N - 1`).
-
     @tparam N the implicit axis index.
   **/
   //====================================================================================================================
@@ -150,9 +117,6 @@ namespace kwk
   /**
     @ingroup layout-utility
     @brief A named axis, keyed by a string-literal id
-
-    A pre-made axis descriptor (an unnamed element, `void`) keyed by the string-literal id `ID`.
-
     @tparam ID the string-literal axis id.
   **/
   //====================================================================================================================
@@ -163,9 +127,8 @@ namespace kwk
     @ingroup layout-utility
     @brief The field (leaf) axis — the record axis of a product kind
 
-    The pre-made descriptor of the axis that carries the record of a product kind. It never
-    appears in the shape or the stride : its position among the axes is what the storage order
-    selects.
+    It never appears in the shape or the stride : its position among the axes is what the
+    storage order selects.
   **/
   //====================================================================================================================
   inline constexpr __::axis_<__::field_id>                    field    = {};

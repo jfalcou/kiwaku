@@ -33,8 +33,7 @@ namespace kwk
     @brief Allocates data on the heap
 
     @param n the number of bytes to allocate.
-    @return a pointer to the newly allocated memory. If zero byte was requested, the returned
-            pointer is equal to `nullptr`.
+    @return a pointer to the newly allocated memory (`nullptr` for a zero-byte request).
   **/
   //====================================================================================================================
   [[nodiscard]] inline void*      allocate(heap_allocator const&, std::size_t n) noexcept
@@ -47,8 +46,7 @@ namespace kwk
     @ingroup memory
     @brief Deallocates data on the heap
 
-    Free the heap memory from a pointer. If the deallocated memory was not allocated by an instance
-    of kwk::heap_allocator, the behavior is undefined.
+    Freeing a pointer not allocated by `kwk::heap_allocator` is undefined behavior.
 
     @param ptr the pointer to the memory to deallocate.
   **/

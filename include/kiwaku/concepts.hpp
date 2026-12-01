@@ -15,8 +15,8 @@ namespace kwk
     @defgroup concepts Concepts
     @brief    Concepts used throughout KIWAKU
 
-    This module gathers the various concepts used within KIWAKU to define constraints on template
-    parameters.
+    Constraints on template parameters : value, extent, extremum, slicer, layout, fully,
+    allocator, pointer, range, collection.
   **/
   //====================================================================================================================
 }

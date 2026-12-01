@@ -28,10 +28,7 @@ namespace kwk
       template<typename Func, typename Dimensions>
       constexpr auto operator()(Func f, Dimensions&& d) const noexcept
       {
-        // Reduce a (possibly tiled/nested) space to its flat leaf extents, then iterate row-major
-        // over every leaf so the callback gets one coordinate per flat dimension (matching
-        // `c[idxs...]`). Folding over the unflattened structure would try to iterate `i < shape`
-        // (a compile error) or silently drop trailing grid dimensions.
+        // Flat leaf extents, row-major : one coordinate per flat dimension (matching `c[idxs...]`).
         auto leaf_extents = kumi::flatten_all(KWK_FWD(d));
         return kumi::fold_right([](auto m, auto acc)
                                 { return kumi::bind_front(iteration, acc, m); },

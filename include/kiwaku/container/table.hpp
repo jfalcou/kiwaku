@@ -19,18 +19,7 @@ namespace kwk
     @ingroup container
     @brief Table factory : builds an *owning* collection.
 
-    Unlike a `kwk::view`, a table owns the memory it stores into. When no explicit source is
-    given the builder appends a deduced allocator to allocate a fresh owning region (an inline
-    stack blob for fully-static geometry, a heap blob otherwise). It also supports construction
-    from flat or nested braced initializer lists, and any ordering-independent settings
-    (`kwk::shape`, `kwk::source`, kinds, boundaries, `kwk::callable`, finders, ...) — a
-    `kwk::callable` yields a function-backed space that owns no memory, for which the
-    `kwk::generator` factory is the canonical spelling.
-
-    A table over a *collection* is built with the collection as a **source**, passed as
-    `kwk::source = my_collection`, and fills its own freshly-owned region from the collection
-    (a product table reads the source's own topology per leaf; a uniform table byte-copies the
-    re-pointed region). An optional `kwk::offset = n` anchors the table at flat element `n`.
+    Without an explicit `kwk::source`, the builder appends an inline stack or heap allocator.
 
     ## Example:
     @include doc/container.cpp
@@ -42,17 +31,13 @@ namespace kwk
       requires(__::valid_options<std::remove_cvref_t<Options>...>)
     KWK_ABI constexpr auto operator()(Options&&... opts) const
     {
-      // Appending `deduce_allocator` makes the builder allocate a fresh owning region (an inline
-      // stack blob for fully-static geometry, a heap blob otherwise) and copy the source's bytes
-      // into it. The element type keeps the source's constness, so it is a raw byte copy.
+      // `deduce_allocator` makes the builder allocate a fresh owning region and copy the
+      // source's bytes into it; the element type keeps the source's constness (raw byte copy).
       return builder(kwk::options {KWK_FWD(opts)..., kwk::__::deduce_allocator});
     }
 
-    // A braced initializer list is built through a dedicated *source* (`make_il_source`) — no
-    // `std::vector` is ever materialized. These entries are deduction shims : C++ only deduces the
-    // element type of a braced list through a concrete `std::initializer_list<P>` parameter. The
-    // source is capped at rank <= 2; deeper / jagged lists are rejected. Each entry forwards the
-    // list (always an rvalue), so a `view` over an initializer list cannot be built.
+    // A braced initializer list rides a dedicated source (`make_il_source`) — no `std::vector`
+    // is materialized, and the rvalue-only path keeps a `view` over a list unbuildable.
     template<typename E, kumi::concepts::field... Options>
     KWK_ABI constexpr auto operator()(std::initializer_list<E> init, Options&&... opts) const
     {
@@ -73,7 +58,7 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief Computes the concrete type of a `kwk::table` built with the given `Opts`.
+    @brief Concrete type of a `kwk::table` built with the given `Opts`.
 
     @tparam Opts the setting field types passed to `kwk::table`.
   **/

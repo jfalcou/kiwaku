@@ -19,11 +19,7 @@ namespace kwk
     @ingroup numeric-utility
     @brief A rational number : a numerator over a denominator.
 
-    A `ratio` pairs a numerator and a denominator (each a compile-time or integral value) and
-    supports the usual arithmetic (`+`, `-`, `*`, `/`, with ratio-ratio and ratio-scalar
-    mixed forms), exact cross-multiplication comparison (`==`, `<=>`), and explicit conversion
-    to an integral (truncating) or floating-point value. Ratios are the rate part of an
-    `kwk::extremum`.
+    Both `N` and `D` must be `kwk::concepts::integral_arithmetic_value` (constant or integral).
 
     @tparam N the numerator type.
     @tparam D the denominator type.

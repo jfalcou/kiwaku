@@ -12,8 +12,6 @@ namespace kwk
   //====================================================================================================================
   //! @defgroup settings Container Settings
   //! @brief Settings that shape a KIWAKU container
-  //!
-  //! This module gathers the various settings that define the behavior of KIWAKU containers.
   //====================================================================================================================
 }
 

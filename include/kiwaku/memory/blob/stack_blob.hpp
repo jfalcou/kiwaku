@@ -20,8 +20,6 @@ namespace kwk
 
     constexpr void   swap(stack_blob& other) noexcept
     {
-      // Byte-domain walk : the blob is a raw byte array sized in bytes (`Size` is a byte count),
-      // so the pointer loop keeps the native `ptrdiff_t` step type.
       for(std::ptrdiff_t i = 0; i < Size; ++i) std::swap(data_[ i ], other.data_[ i ]);
     }
 

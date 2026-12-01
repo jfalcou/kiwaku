@@ -25,17 +25,14 @@ namespace kwk
       friend constexpr auto to_str(blob_id) { return kumi::str {"Blob"}; }
     } inline constexpr blob_type {};
 
-    // as_storage<Storage> : maps a *storage intent* to its concrete backend — stack_allocator<Sz,A>
-    // -> stack_blob (owning, static); any allocator -> heap_blob (owning, dynamic); anything else
-    // (borrowed intent) -> shallow_blob (mutable by default). (The generator backend owns no
-    // memory and is not a blob.)
+    // Storage intent -> concrete backend : stack_allocator<Sz,A> -> stack_blob, allocator ->
+    // heap_blob, borrowed -> shallow_blob.
     template<typename Storage> extern kwk::shallow_blob<true> as_storage;
 
     template<std::size_t Sz, std::size_t Al>
     extern kwk::stack_blob<Sz, Al> as_storage<kwk::stack_allocator<Sz, Al>>;
 
-    // A const-borrowed storage intent maps to a const backend : `shallow_blob<false>` (so that a
-    // `blob<shallow_blob<false>>` reads through `std::byte const*` and cannot be written).
+    // A const-borrowed intent maps to `shallow_blob<false>` : read-only backing.
     template<bool Mutable> extern kwk::shallow_blob<Mutable> as_storage<kwk::shallow_blob<Mutable>>;
 
     template<typename Storage>
@@ -52,17 +49,9 @@ namespace kwk
     @ingroup memory
     @brief The raw byte region backing a collection.
 
-    A `blob` is the storage a collection reads and writes : a raw byte region that is either
-    *owned* (allocated through an allocator) or *borrowed* (an externally-managed pointer). The
-    concrete backend is selected by the `Storage` *intent* : any allocator (such as `kwk::heap`)
-    yields an owning, dynamically allocated region, `kwk::stack_allocator<S, A>` an owning,
-    statically sized one, and `kwk::shallow_blob` a borrowed region. The mutability of a borrowed
-    region is part of the type : a blob built from a `const` pointer (or `kwk::shallow_blob<false>`)
-    exposes `std::byte const*` from `data()` even through a non-const blob, so a read-only source
-    stays non-writable.
+    Owned via an allocator or borrowed from an external pointer; writability is part of its type.
 
-    @tparam Storage the storage intent (an allocator, a `kwk::stack_allocator`, or a
-                   `kwk::shallow_blob`) selecting the concrete backend.
+    @tparam Storage the storage intent (allocator, `kwk::stack_allocator`, or `kwk::shallow_blob`).
 
     ## Example:
     @include doc/memory.cpp
@@ -120,8 +109,8 @@ namespace kwk
     /**
       @brief Pointer to the first byte of the region.
 
-      The pointee constness follows the backing : a const backend yields `std::byte const*` even
-      through a non-const blob.
+      Pointee constness follows the backing : a const backend yields `std::byte const*` through a
+      non-const blob.
 
       @return a pointer to the first byte of the region.
     **/
@@ -139,8 +128,7 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief Identity accessor : returns the blob itself so the collection can reach storage via
-             `->storage()`.
+      @brief Identity accessor : the blob is its own storage, reachable via `->storage()`.
 
       @return a reference to this blob.
     **/
@@ -158,11 +146,7 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief Property accessor : a blob is a property over itself, exposing its own value through
-             `blob()`.
-
-      The cast runs here so it can reach `blob_t` through the enclosing collection's private
-      bases.
+      @brief Property accessor : the blob is a property over itself, exposing its own value.
 
       @tparam Self the blob's own type (value, lvalue or rvalue reference).
       @param self the blob to expose.

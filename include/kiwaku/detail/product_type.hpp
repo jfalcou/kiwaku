@@ -18,24 +18,11 @@
 namespace kwk::__
 {
   //==================================================================================================================
-  // Generic tuple / leaf toolkit : labeling, the flattened-leaf model, and flat leaf extraction
-  // over values. Shared by the bundle topology, the builder, the collection, and the memory copy
-  // algorithms.
-  //
-  // kumi routing: everything below is expressed over kumi's primitives (`kumi::element_t`,
-  // `kumi::size_v`, `kumi::label_of`, `kumi::field_value_of(_t)`, `kumi::cat`, the
-  // `kumi::concepts::product_type`/`record_type` concepts) — kumi's algorithms are used wherever
-  // directly equivalent. The one documented exception is the leaf *flattening* itself
-  // (`leaf_types_of`, `leafs_of`, `leaf_refs_of` below): kumi's
-  // `flatten_all` composes *record names* (concatenating the labels of nested records, see
-  // `kumi::result::flatten_case_t`), so it cannot flatten a record that itself contains a tuple —
-  // it would emit duplicate labels. Our own recursion only ever needs the leaf scalar types,
-  // which is strictly less than what kumi's flatten produces.
+  // Generic tuple / leaf toolkit : labeling, flattened-leaf model, flat leaf extraction (shared by
+  // bundle, builder, collection, memory-copy).
   //==================================================================================================================
   //================================================================================================================
-  // Field-fiber labeling : a plain tuple is named positionally (`fiber<"0">`, `fiber<"1">`, ...)
-  // and a labeled kumi record takes each field's label via `kumi::label_of`. The bundle's
-  // record-vs-tuple nature falls out of the `Kind`'s own labeling.
+  // Field-fiber labeling : positional for a plain tuple, `kumi::label_of` for a labeled record.
   //================================================================================================================
   constexpr kumi::str positional_label(std::size_t i) noexcept
   {
@@ -59,28 +46,17 @@ namespace kwk::__
     else return positional_label(I);
   }
 
-  // The value type held at element `I` of a `Parent` kind, unwrapping a record's `field<Id,T>`
-  // wrapper down to its stored `T`. For a tuple parent (or a scalar element) it is the element
-  // type itself. This is the type used whenever we recurse into a kind's elements: a record's
-  // fields must be unwrapped before any product/scalar test or further traversal.
+  // Value type of element `I` of a kind : a record's `field<Id,T>` unwrapped to its stored `T`.
   template<typename Parent, std::size_t I>
   using element_value_t =
       std::remove_cvref_t<kumi::result::field_value_of_t<kumi::element_t<I, Parent>>>;
 
   //================================================================================================================
-  // Flattened-leaf model : a product kind is flattened into its scalar *leaves*; the bundle holds
-  // exactly one fiber per leaf. `leaf_count_v` is the number of fibers a product kind spans
-  // (== 1 for a uniform/non-product kind). The user-facing rule is : *field count == leaf count*
-  // — the checks always ask for the flattened count.
-  //
-  // Note: leaves are computed with our own recursion (not `kumi::result::flatten_all_t`), because
-  // kumi's flatten composes *record names* (concatenating labels) and therefore cannot flatten a
-  // record that itself contains a tuple — it would emit duplicate labels. We only need the leaf
-  // scalar *types*.
+  // Flattened-leaf model : a product flattens to scalar leaves, one fiber per leaf ; own recursion,
+  // not `kumi::result::flatten_all_t`.
   //================================================================================================================
-  // Leaf scalar types of `T`, as a flat `kumi::tuple<T0, T1, ...>` in depth-first order. Scalars
-  // are a single-leaf tuple; product kinds (records and tuples alike) concatenate their
-  // children's leaf tuples.
+  // Leaf scalar types of `T` as a flat depth-first `kumi::tuple<T0, T1, ...>` (scalar : a
+  // single-leaf tuple ; children concatenated).
   template<typename T> struct leaf_types_of
   {
     using type = kumi::tuple<T>;
@@ -111,14 +87,10 @@ namespace kwk::__
   template<typename T> using leaves_t                            = typename leaf_types_of<T>::type;
 
   //================================================================================================================
-  // Nested-kind descent : whether a product kind carries a product element (a nested kind, as
-  // opposed to a flat one whose elements are all scalar leaves), and the descent of a flattened
-  // leaf index into the kind's top-level element. The nested byte readout (the axes' recursive
-  // per-level walk) descends the kind's nesting through these — one top element per level, the
-  // leaf's index re-based into that element's own leaf span.
+  // Nested-kind descent : whether a product element exists, and re-basing a flattened leaf index
+  // into its top-level element.
   //================================================================================================================
-  // Whether a product kind has at least one element that is itself a product (a nested kind). A
-  // non-product kind and a flat kind (all-scalar elements) are `false`.
+  // Product with a product element : flat and non-product kinds are false.
   template<typename R>
   inline constexpr bool has_nested_element_v = []()
   {
@@ -131,8 +103,7 @@ namespace kwk::__
     else return false;
   }();
 
-  // The flattened leaf count of each top-level element of a product `R`, as the value array the
-  // descent below runs over (a compile-time constant, runtime-indexable).
+  // Flattened leaf count per top-level element of `R` : a compile-time constant, runtime-indexable.
   template<typename R> consteval auto element_leaf_counts()
   {
     return []<std::size_t... I>(std::index_sequence<I...>)
@@ -141,8 +112,8 @@ namespace kwk::__
     }(std::make_index_sequence<kumi::size_v<R>> {});
   }
 
-  // The index of the top-level element of a product `R` whose leaf span contains the flattened
-  // leaf `J` (depth-first order). Precondition : `R` is a product and `J < leaf_count_v<R>`.
+  // Index of the top-level element of `R` whose leaf span holds flattened leaf `J` (depth-first) ;
+  // precondition : `J < leaf_count_v<R>`.
   template<typename R, std::size_t J> consteval std::size_t top_element_of() noexcept
   {
     constexpr auto counts = element_leaf_counts<R>();
@@ -155,8 +126,8 @@ namespace kwk::__
     return counts.size() - 1;
   }
 
-  // The index of the flattened leaf `J` within its own top-level element of `R` : `J` re-based by
-  // the leaf count of the preceding top-level elements. The descent of `J` into the kind's nesting.
+  // Flattened leaf `J` re-based into its top-level element : minus the preceding elements' leaf
+  // counts.
   template<typename R, std::size_t J> consteval std::size_t local_leaf_of() noexcept
   {
     constexpr auto        counts = element_leaf_counts<R>();
@@ -167,14 +138,8 @@ namespace kwk::__
   }
 
   //================================================================================================================
-  // Flat leaf extraction from a *value* (not a blob) : `leafs_of(v)` returns the flat depth-first
-  // `kumi::tuple<leaf0, leaf1, ...>` of scalar leaf *values* read out of a (possibly nested)
-  // product value `v`. This mirrors `build_nested`'s recursion but works on concrete values, and
-  // — unlike `kumi::flatten_all` — never composes record names, so it is safe for a record that
-  // contains a tuple. Used by the AoS → SoA transpose (the array-of-records table fill).
-  //
-  // `leaf_refs_of(v)` is the same walk but keeps the references (a proxy stays a view — writing
-  // through a flattened leaf aliases the underlying storage); used by `copy`.
+  // Flat leaf extraction from a *value* : `leafs_of(v)` / `leaf_refs_of(v)` give the flat
+  // depth-first scalar leaves (values / references).
   //================================================================================================================
   template<typename Parent> constexpr auto leafs_of(auto const& v);
   template<typename Parent> constexpr auto leaf_refs_of(auto const& v);
@@ -216,17 +181,8 @@ namespace kwk::__
   }
 
   //==================================================================================================================
-  // The flat domain inner product of a position with its stride, seeded as a `position_type`.
-  // Both operands flatten (`kumi::flatten_all`) and every INTEGRAL leaf widens to the unsigned
-  // element-count type BEFORE the fold, so a per-term product of a nested position never runs in
-  // the 32-bit size domain (a large stride or a far position reads as an exact flat offset). A
-  // REAL leaf keeps its value : the affine sink's coordinates must not truncate a fractional
-  // index before the fold. kumi's fold is one expression, so a real term promotes the whole sum
-  // and the result truncates ONCE when it lands in the `position_type` seed — the per-leaf
-  // widening, not the seed, sets the arithmetic type, so an all-integral fold never narrows and
-  // lands on the exact flat offset. Positions are element counts (non-negative by
-  // contract : the boundaries remap before the sink), so the widening never wraps a negative
-  // leaf. Shared by the collection read paths and the `kwk::affine` sink.
+  // Flat domain inner product of a position with its stride : integral leaves widen to the unsigned
+  // element-count type before the fold.
   //==================================================================================================================
   template<typename Position, typename Stride>
   constexpr auto positioned_dot(Position&& position, Stride&& stride)

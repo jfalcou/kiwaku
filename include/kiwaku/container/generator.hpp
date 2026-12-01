@@ -20,16 +20,7 @@ namespace kwk
     @ingroup container
     @brief Generator factory : builds a function-backed (no-allocation) collection.
 
-    The three space factories differ only in the value backend of the collection they build:
-    - `kwk::table` — owns the memory it stores into (allocation).
-    - `kwk::view` — borrows an existing region (non-owning, zero-copy).
-    - `kwk::generator` — computes every value from a callable (function-backed, no storage at
-      all).
-
-    The callable `f` maps a flat index to a value : the resulting collection never allocates
-    memory and evaluates every read on the fly. It is the natural backend for functionally-defined
-    spaces (ramps, constants, procedural data). The callable rides the bag as the `kwk::callable`
-    option and is packed into the collection itself as its value-sink terminal.
+    The callable `f` maps a flat index to a value; reads evaluate on the fly, no allocation.
 
     ## Example:
     @include doc/generator.cpp
@@ -48,8 +39,7 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief Computes the concrete type of a `kwk::generator` built with the callable `F` and the
-           given `Opts`.
+    @brief Concrete type of a `kwk::generator` built with callable `F` and `Opts`.
 
     @tparam F the callable type mapping a flat index to a value.
     @tparam Opts the setting field types passed to `kwk::generator`.

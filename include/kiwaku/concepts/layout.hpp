@@ -45,12 +45,7 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a type can be used as a shape.
 
-      A type `T` models `kwk::concepts::shape` if it is a product type with a `ndim` static
-      constant representing the number of components of the product type and an internal
-      `.size()` function returning the total size the shape represents.
-
-      ## Example types:
-      + kwk::shape
+      Product type with a static `ndim` and a `.size()` returning the total element count.
 
       @see @ref layout-utility
     **/
@@ -64,13 +59,8 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a type can be used as a stride.
 
-      A type `T` models `kwk::concepts::stride` if it is a product type with a `ndim` static
-      constant representing the number of components of the product type and an internal
-      `.cosize(shape)` function returning the total cosize of the given shape, ie : what is the
-      number of elements that this stride can represent.
-
-      ## Example types:
-      + kwk::stride
+      Product type with a static `ndim` and a `.cosize(shape)` returning the element count the
+    stride can represent.
 
       @see @ref layout-utility
     **/
@@ -84,11 +74,7 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a type can be used as a layout.
 
-      A type `T` models `kwk::concepts::layout` if it is a type containing a `kwk::shape` and a
-      `kwk::stride` on which we can do arithmetic.
-
-      ## Example types:
-      + kwk::layout
+      A type carrying a `kwk::shape` and a `kwk::stride` on which arithmetic is supported.
 
       @see @ref layout-utility
     **/

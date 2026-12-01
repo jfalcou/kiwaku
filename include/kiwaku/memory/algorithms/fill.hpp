@@ -23,10 +23,8 @@ namespace kwk
 {
   namespace __
   {
-    // The element kind a TOPOLOGY paces : the bundle's `kind_type` (a product kind), the bare
-    // fiber's `element_type` (a scalar one). Range-safe : the non-matching member is never named
-    // (a `std::conditional_t` on the product-ness would name both, and the fiber has no
-    // `kind_type`).
+    // Kind a topology paces : bundle `kind_type`, else fiber `element_type` — SFINAE keeps the
+    // non-matching member unnamed.
     template<typename Topo, typename = void> struct topology_kind_of
     {
       using type = typename Topo::element_type;
@@ -37,9 +35,6 @@ namespace kwk
     };
     template<typename Topo> using topology_kind_of_t = typename topology_kind_of<Topo>::type;
 
-    // The row-major flatten of a borrowed (possibly nested) initializer list into the bare fiber
-    // : a uniform list is the table's elements in source order, the shared `pos` pacing the
-    // recursion (the list's rectangularity was validated when its shape was derived).
     template<typename E, typename V>
     void il_fill_flat(V* out, std::size_t& pos, std::initializer_list<E> const& il)
     {
@@ -49,16 +44,8 @@ namespace kwk
         for(auto const& v: il) out[ pos++ ] = v;
     }
 
-    // The slot of the flat index `k` under a free embedding : the mixed-radix digits of `k`
-    // over the shape's flat extents (the last axis the fastest — the initializer list's nesting
-    // order) dotted with the stride, the slot of the walk position `unrank(k)`. Peels the LAST
-    // axis at each level : `k = c + e * k'` carries `slot(k) = c * s + slot(k')`. The callers
-    // pass the operands FLATTENED (a `kwk::stride` is a product, not a bare extent run) and
-    // hoist that flatten out of the per-element walk, and every integral leaf widens to the
-    // position domain before the fold (the `positioned_dot` idiom) : a dynamic (wildcard) step
-    // resolves to 0 exactly as the read paths handle it — the builder's embedding gate rejects
-    // it where it collides (an axis of extent above one), and the remaining extent-one case
-    // contributes nothing to the slot.
+    // Mixed-radix slot of walk index `k` under the free embedding : `k = c + e*k'`, `slot = c*s +
+    // slot(k')` ; last axis fastest.
     template<std::size_t depth, typename Sl, typename Fl>
     constexpr kwk::config::position_type
     strided_slot_rec(std::size_t k, Sl const& sl, Fl const& fl, kwk::config::position_type acc)
@@ -74,9 +61,6 @@ namespace kwk
       }
     }
 
-    // The strided twin of `il_fill_flat` : each element of the flattened walk lands in the slot
-    // of its walk position under the free embedding (a gapped stride scatters the walk, a
-    // compact one addresses it sequentially).
     template<typename E, typename V, typename Stride, typename Flat>
     void il_fill_flat_scatter(V*                              out,
                               std::size_t&                    pos,
@@ -95,8 +79,8 @@ namespace kwk
       }
     }
 
-    // Field `I`'s fiber, walked from the I-th inner sub-list of a product list through the
-    // bundle's per-leaf address (the layout is a property of the space, never of the fill).
+    // Field `I`'s fiber, filled from the I-th inner sub-list via the bundle's per-leaf address :
+    // the layout is a space property, never a fill one.
     template<std::size_t I,
              typename V,
              typename ByteBase,
@@ -117,9 +101,6 @@ namespace kwk
       }
     }
 
-    // The strided twin of `il_fill_field` : field `I`'s fiber, walked from the I-th inner
-    // sub-list of a product list, each element landing in the slot of its walk position under
-    // the free embedding.
     template<std::size_t I,
              typename V,
              typename ByteBase,
@@ -150,9 +131,7 @@ namespace kwk
     @ingroup memory
     @brief Fill every cell of a collection with a value.
 
-    Iterates the collection's n-dimensional shape and assigns `value` through the collection's
-    position operator, so any collection (uniform flat space, tiled/nested space, product space
-    via tuple-assignment in the acyclic leaf case) is filled uniformly.
+    Iterates the shape assigning `value` via the position operator, nested/product spaces included.
 
     ## Example:
     @include doc/memory.cpp
@@ -167,42 +146,7 @@ namespace kwk
     }
 
     //================================================================================================================
-    // The FRESH-REGION fill : the one fill of a freshly-owned region from a source — the
-    // source's OWN kind selects the fill, the destination's layout never does (the write goes
-    // through the bundle's per-leaf address over the space's axes, so flat SoA, interleaved AoS
-    // and blocked fill the same way) :
-    //   + an initializer list (no layout, no borrowable region) — each inner sub-list fills its
-    //     own leaf's fiber, a uniform list the bare fiber;
-    //   + a product memory source (a per-field pointer product or a pointer to records — no
-    //     borrowable kiwaku layout) — every leaf is read from the source and written through the
-    //     bundle's per-leaf address;
-    //   + a uniform memory source (a single contiguous fiber) — the source's bytes are the
-    //     table's bytes, copied raw (a shifted / quantized / associative read resolves after the
-    //     fill), const-aware (a const kind's constness lands in the fiber, the blob is always
-    //     writable, so the bytes copy either way);
-    //   + a product collection (the flat double readout — each leaf read from the source's own
-    //     topology at the rebase offset, written through the destination bundle's per-leaf
-    //     address) : layout-agnostic on BOTH sides, correct for any (re-)tiling — the one fill a
-    //     blocked source needs (a position copy through the source's own view would
-    //     mis-address a BLOCKED layout : the re-based view re-derives its axes over the merged
-    //     shape, and a blocked per-leaf byte address is not linear in the flat record index);
-    //   + a function-backed source (the packed callable's generator, read at each flat index) —
-    //     accessor-independent for every pipeline, because the table carries the source's
-    //     pipeline and reads through it, so slot `f` holds `gen(f)` and a read at a position
-    //     `p` resolves `pipeline(p)` into the very slot the source's view would call.
-    //
-    // The SPACE'S STRIDE is the flat embedding of its positions. The SEQUENTIAL path — source
-    // element `k` in flat slot `k`, a uniform fiber one raw copy — is valid only when the
-    // embedding IS the canonical walk. A NON-canonical stride (gapped — the cosize exceeds the
-    // count — or bijective, a transposition) names the SLOTS, not the order : the fill
-    // iterates the shape's positions, reads each source element in the source's own walk (the
-    // canonical stride of the shape over the space's storage order — the element order every
-    // source walks), and scatters it to the position's slot `dot(p, stride)`. Every position a
-    // read resolves then holds source data, and the read (which resolves positions through the
-    // space's stride) sees the very element the walk read.
-    //
-    // The destination's kind is read off the TOPOLOGY (the bundle's `kind_type`, the bare
-    // fiber's `element_type`) : the caller threads no kind argument.
+    // Fresh-region fill : the source's kind selects the fill, the destination's layout never does.
     //================================================================================================================
     template<typename Storage,
              typename Bundle,
@@ -223,24 +167,15 @@ namespace kwk
       using E          = __::topology_kind_of_t<Bundle>;
       // The shape's position count the source paces (one source element per position).
       auto const count = static_cast<kwk::config::position_type>(shp.size());
-      // The SEQUENTIAL path is valid only when the embedding IS the canonical walk (the slot of
-      // walk index k is k) : a NON-canonical stride scatters, whether gapped (the cosize
-      // exceeds the count — the free embedding names the SLOTS, not the order) or bijective
-      // (a transposition, the cosize still equals the count — the flat copy would silently
-      // permute the source). The scatter iterates the shape's positions, reads each source
-      // element in the source's own walk (the canonical stride of the shape over the space's
-      // storage order — the element order every source walks) and scatters it to the
-      // position's slot `dot(p, stride)`. Every position a read resolves then holds source
-      // data, and the read (which resolves positions through the space's stride) sees the very
-      // element the walk read. A runtime fact : a dynamic stride decides it at construction.
+      // Scatter to `dot(p, stride)` : the sequential flat copy is valid only when `stride == canon`
+      // (a gapped or transposed stride names slots, not order).
       if(stride != canon)
       {
         auto const flat = kumi::flatten_all(shp);
         if constexpr(__::is_initializer_list_source_v<Src>)
         {
-          // The initializer list's walk IS the canonical walk (its nested rectangularity was
-          // validated when its shape was derived), so the strided twins of the sequential
-          // walkers pace the same walk and scatter each element to its strided slot.
+          // The list's walk IS the canonical walk : its rectangularity was validated at shape
+          // derivation.
           if constexpr(kumi::concepts::product_type<E>)
             [ & ]<std::size_t... I>(std::index_sequence<I...>)
             {
@@ -257,9 +192,7 @@ namespace kwk
         }
         else if constexpr(requires { src(kwk::config::position_type {0}); })
         {
-          // The generator is a function of the FLAT SLOT : slot `f` holds `gen(f)` (the slot
-          // the read at the position resolves, the invariant a plain function-backed space
-          // keeps). No stable face invariant to hoist — the callable is read per slot.
+          // The generator is read per slot (`gen(f)`), no hoistable face invariant.
           __::for_each(
               [ & ](auto... idxs)
               {
@@ -281,11 +214,8 @@ namespace kwk
         }
         else if constexpr(__::is_collection_source_option<Src>)
         {
-          // The flat double readout, scattered : each leaf is read from the source's own
-          // topology (its per-leaf origin, its axes and shape) at the canonical-walk index
-          // `srcidx` anchored at the rebase offset, and written to the position's strided
-          // slot. The source's face invariants are stable for the fill's duration, so they
-          // are hoisted out of the position loop.
+          // Scattered double readout : source leaf read at its canonical-walk index, written to the
+          // strided slot (face invariants hoisted).
           auto const& s_topo = src.collection()->topology();
           auto const& s_ax   = src.collection()->axes();
           auto const& s_shp  = src.collection()->shape();
@@ -304,17 +234,15 @@ namespace kwk
         }
         else
         {
-          // A memory source : a per-field pointer product (separated allocations) or a single
-          // pointer to records (AoS) for a product kind, one contiguous fiber for a uniform
-          // one. The face invariants (the pointer, and the flattened / record view of it) are
-          // stable for the fill's duration, so they are hoisted out of the position loop.
+          // Memory source : per-field pointer product or a record pointer (product kind), one fiber
+          // (uniform) ; invariants hoisted.
           auto const sp = source_pointer(src);
           if constexpr(kumi::concepts::product_type<E>)
           {
             if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(sp)>>)
             {
-              // A fiber-bundle source : one pointer per flattened leaf, the per-leaf reads
-              // paired with the destination's leaf references by the kumi for_each.
+              // Fiber-bundle source : one pointer per flattened leaf, paired with the destination's
+              // leaf refs.
               auto const lsrc = kumi::flatten_all(sp);
               __::for_each(
                   [ & ](auto... idxs)
@@ -331,8 +259,8 @@ namespace kwk
             }
             else
             {
-              // An array-of-structures source : the record is read as its C++ aggregate and
-              // transposed across every flattened leaf.
+              // Array-of-structures source : the record is read as its aggregate and transposed
+              // across the leaves.
               using record_t          = std::remove_pointer_t<std::remove_cvref_t<decltype(sp)>>;
               auto const* src_records = reinterpret_cast<record_t const*>(sp);
               __::for_each(
@@ -351,11 +279,8 @@ namespace kwk
           }
           else
           {
-            // One element at a strided offset : the raw byte copy. The source pointer is an
-            // element pointer for a memory source but a BYTE pointer for a collection source,
-            // so the source offset is taken in BYTES (`srcidx * sizeof(E)`) — correct for
-            // either. A const element kind's constness lands in the fiber, the fresh region is
-            // always writable.
+            // Raw byte copy : the source offset is in BYTES (`srcidx * sizeof(E)`) — a collection
+            // source yields a byte pointer, a memory source an element one.
             __::for_each(
                 [ & ](auto... idxs)
                 {
@@ -373,8 +298,8 @@ namespace kwk
       }
       if constexpr(__::is_initializer_list_source_v<Src>)
       {
-        // Each inner sub-list fills its own leaf's fiber through the bundle's per-leaf address,
-        // so every layout (flat SoA, interleaved AoS, nested) fills the same way.
+        // Each inner sub-list fills its own leaf's fiber via the bundle's per-leaf address :
+        // layout-independent.
         if constexpr(kumi::concepts::product_type<E>)
           [ & ]<std::size_t... I>(std::index_sequence<I...>)
           {
@@ -388,11 +313,8 @@ namespace kwk
       }
       else if constexpr(requires { src(kwk::config::position_type {0}); })
       {
-        // The callable is read at each flat index (its own offset already re-based into the
-        // packed callable) and written through the bundle's per-leaf address. A uniform kind
-        // writes straight through the bare fiber. Checked before the collection discriminator
-        // (a generator is the one source face that is not a bag slot option, and the
-        // discriminator names the slot's `identifier_type`).
+        // Read per flat index ; checked before the collection discriminator : a generator is not a
+        // bag slot option.
         if constexpr(kumi::concepts::product_type<E>)
           for(kwk::config::position_type k = 0; k < count; ++k)
           {
@@ -407,9 +329,8 @@ namespace kwk
       }
       else if constexpr(__::is_collection_source_option<Src>)
       {
-        // The flat double readout : each leaf is read from the source's own topology (its
-        // per-leaf origin, its axes and shape) at the flat index anchored at the rebase offset,
-        // and written through the destination bundle's per-leaf address.
+        // Double readout : source leaf read from its own topology at the rebase-anchored flat
+        // index, written via the destination bundle's per-leaf address.
         auto const& s_topo = src.collection()->topology();
         auto const& s_ax   = src.collection()->axes();
         auto const& s_shp  = src.collection()->shape();
@@ -423,18 +344,15 @@ namespace kwk
       }
       else
       {
-        // A memory source : a per-field pointer product (separated allocations) or a single
-        // pointer to records (AoS) for a product kind, one contiguous fiber for a uniform one.
-        // Neither is a borrowable kiwaku layout — a record pointer names the C++ aggregate, and
-        // no storage order reproduces it for a nested kind over a nested shape — so the fill is
-        // direct.
+        // Memory source : pointer product or record pointer (product kind), one fiber (uniform) ; a
+        // record pointer is no borrowable layout.
         auto const sp = source_pointer(src);
         if constexpr(kumi::concepts::product_type<E>)
         {
           if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(sp)>>)
           {
-            // A fiber-bundle source : one pointer per flattened leaf, the per-leaf reads paired
-            // with the destination's leaf references by the kumi for_each.
+            // Fiber-bundle source : one pointer per flattened leaf, paired with the destination's
+            // leaf refs.
             auto const lsrc = kumi::flatten_all(sp);
             for(kwk::config::position_type k = 0; k < count; ++k)
             {
@@ -446,9 +364,8 @@ namespace kwk
           }
           else
           {
-            // An array-of-structures source : the record is read as its C++ aggregate and
-            // transposed across every flattened leaf, the leaf values paired with the
-            // destination's leaf references by the kumi for_each.
+            // Array-of-structures source : the record is read as its aggregate and transposed
+            // across the leaves.
             using record_t          = std::remove_pointer_t<std::remove_cvref_t<decltype(sp)>>;
             auto const* src_records = reinterpret_cast<record_t const*>(sp);
             for(kwk::config::position_type k = 0; k < count; ++k)

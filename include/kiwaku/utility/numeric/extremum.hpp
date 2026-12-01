@@ -15,11 +15,8 @@ namespace kwk
 {
   namespace __
   {
-    // One cross-product term of an `extremum` comparison, computed in the SIGNED common type of
-    // the two (possibly constant-wrapped) operands : an unsigned term (e.g. a `std::size_t`
-    // extent) must never promote a signed `extremum` offset into the unsigned domain, or the
-    // comparison against a negated offset would sign-wrap. Floats fall back to a direct
-    // multiplication.
+    // One cross-product term, in the signed common type : an unsigned term must not promote a
+    // signed `extremum` offset (sign-wrap).
     template<typename A, typename B> constexpr auto extremum_product(A a, B b) noexcept
     {
       using t = std::common_type_t<A, B>;
@@ -38,13 +35,7 @@ namespace kwk
     @ingroup numeric-utility
     @brief An affine position mapping : the `begin` / `end` descriptors.
 
-    An `extremum` is the affine mapping `f(n) = (n * factor + offset) / divisor`, where the
-    `factor` / `divisor` are the numerator / denominator of a `kwk::ratio`. It describes a
-    position *relative to an extent* rather than as a concrete index : `kwk::end` is the
-    identity mapping (factor 1, divisor 1, offset 0), `kwk::begin` the zero mapping, and
-    `kwk::end - i` is "i before the end". The mapping is applied with `operator()` and
-    composes with the arithmetic operators (add / subtract a scalar adjusts the offset,
-    multiply / divide a scalar scales the ratio).
+    The mapping `f(n) = (n * factor + offset) / divisor`; `kwk::end` is identity, `kwk::begin` zero.
 
     @tparam Offset the offset type of the mapping.
     @tparam Ratio the `kwk::ratio` type carrying the factor / divisor.
@@ -127,9 +118,8 @@ namespace kwk
     template<typename O, typename R>
     KWK_ABI friend constexpr bool operator==(extremum lhs, extremum<O, R> rhs)
     {
-      // Cross-multiply in the SIGNED common type of the two terms : a mixed signed/unsigned
-      // comparison (a `size_t` extent against a signed extremum offset) must not promote the
-      // signed side into the unsigned domain.
+      // Cross-multiply in the signed common type : a mixed signed/unsigned comparison must not
+      // promote the signed side.
       return (__::extremum_product(lhs.factor(), rhs.divisor()) ==
               __::extremum_product(rhs.factor(), lhs.divisor())) &&
              (__::extremum_product(lhs.offset(), rhs.divisor()) ==

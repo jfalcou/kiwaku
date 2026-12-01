@@ -17,14 +17,8 @@ namespace kwk::concepts
     @ingroup concepts
     @brief Concept specifying a type can be used as a slicer.
 
-    A type `T` models `kwk::concepts::slicer` if there exists a free function called `to_slicer`
-    taking that type that can be found via `adl`.
-
-    ## Example types:
-    + kwk::extremum
-    + kwk::slicer
-    + kwk::fixed<1>
-    + int
+    A type with an ADL-found `to_slicer(t)` free function.
+    Example types : `kwk::extremum`, `kwk::slicer`, `kwk::fixed<1>`, `int`.
   **/
   //====================================================================================================================
   template<typename T>

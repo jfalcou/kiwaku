@@ -19,9 +19,6 @@ namespace kwk
     @defgroup settings-allocator  Container Allocator
     @ingroup settings
     @brief Components that define the allocator used by KIWAKU containers
-
-    This group includes components that define the allocator used by KIWAKU containers, allowing
-    users to specify custom memory management strategies for their containers.
   **/
   //====================================================================================================================
 
@@ -70,9 +67,6 @@ namespace kwk
     @ingroup settings-allocator
     @brief Identifier for the allocator setting for containers
 
-    Identifies the allocator setting for KIWAKU containers, which specifies the allocator used by
-    the container.
-
     ## Example:
     @include doc/allocator.cpp
   **/
@@ -81,9 +75,7 @@ namespace kwk
 
   namespace __
   {
-    // Whether the bag names a freshly-owned region : an explicit `kwk::allocator`, or the table
-    // factory's deduced one (`kwk::__::deduce_allocator`) — the builder's table-versus-view
-    // fact, read off the two allocator slots.
+    // The bag names a freshly-owned region : the builder's table-versus-view fact.
     template<typename Bag>
     inline constexpr bool owns_region_of =
         decltype(get<kwk::__::deduce_allocator>(std::declval<Bag const&>()))::has_value ||

@@ -12,10 +12,8 @@ namespace kwk
 {
   namespace __
   {
-    // Element-wise equality of two kumi product types (shapes / strides / nested groups), compared
-    // through their own ADL `get<I>` protocol — NOT `kumi::to_tuple`, which would drop product-type
-    // semantics. A `get<I>` fold naturally handles mixed static/dynamic/nested composition and
-    // reports `false` as soon as ranks differ.
+    // Element-wise equality through the ADL `get<I>` protocol — not `kumi::to_tuple`, which would
+    // drop product-type semantics.
     template<typename X, typename Y, std::size_t... I>
     constexpr bool products_equal_impl(X const& x, Y const& y, std::index_sequence<I...>) noexcept
     {
@@ -28,9 +26,8 @@ namespace kwk
       else return products_equal_impl(x, y, std::make_index_sequence<X::ndim> {});
     }
 
-    // Element-wise equality of two products over their FLAT leaves : the slot-function fact of
-    // an embedding, where the grouping of the axes is invisible — a nested {a, {b, c}} and a
-    // flat {a, b, c} address the very same flat slots, so they compare equal.
+    // Element-wise equality over the FLAT leaves : a nested {a, {b, c}} and a flat {a, b, c}
+    // address the same slots, so they compare equal.
     template<typename X, typename Y>
     constexpr bool flat_products_equal(X const& x, Y const& y) noexcept
     {

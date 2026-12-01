@@ -17,9 +17,8 @@ namespace kwk
   namespace __
   {
     //==================================================================================================================
-    // The halo rule, one leaf : the pass-through interval [ -n, s-1+n ] of an axis (extent s,
-    // ghost width n) maps every index to itself; anything beyond it clamps onto the nearest
-    // halo edge. `extend<0>` reduces this to plain clamp.
+    // The halo rule, one leaf : indices within `[ -n, s-1+n ]` pass through, beyond clamps to the
+    // nearest halo edge (`extend<0>` reduces this to plain clamp).
     constexpr kwk::config::index_type halo_clamp(kwk::config::index_type tp,
                                                  kwk::config::index_type sp,
                                                  kwk::config::index_type n) noexcept
@@ -28,14 +27,8 @@ namespace kwk
     }
 
     //==================================================================================================================
-    /*
-      halo_t<Rule> : the user-defined halo rule, the "define any gluing" escape hatch.
-      `Rule` maps one index leaf together with its extent to an index :
-          rule(index, extent) -> index
-      and halo_t applies it component-wise over the (possibly nested) position, exactly like
-      clamp/wrap/mirror. This is how a caller encodes an arbitrary ghost-cell stitching or boundary
-      condition that none of the built-in rules express.
-    */
+    // The user halo rule : `rule(index, extent) -> index`, applied component-wise like the built-in
+    // boundaries.
     //==================================================================================================================
     template<typename Rule> struct halo_t
     {
@@ -50,9 +43,8 @@ namespace kwk
                               { return static_cast<kwk::config::index_type>(rule(t, s)); });
       }
 
-      // Identity window : a halo has no a-priori knowledge, so it reports the full extent as the
-      // domain. A caller whose rule knows better may provide a *static constexpr*
-      // `Rule::domain(shape)` and halo_t will preferentially report that.
+      // Identity window : full extent by default, replaced via a *static constexpr*
+      // `Rule::domain(shape)` when present.
       template<auto... S> static constexpr auto domain(kwk::shape<S...> const& sh)
       {
         if constexpr(requires { Rule::domain(sh); }) return Rule::domain(sh);
@@ -70,15 +62,8 @@ namespace kwk
     @ingroup accessor
     @brief Ghost-halo boundary condition : a ghost halo on each side of every dimension.
 
-    Widens the valid index interval to `[-N, extent-1+N]`, passing halo indices through
-    unchanged and clamping anything beyond onto the nearest halo edge — the rule for views
-    that live inside an enclosing buffer carrying the halo. `extend<0>` is exactly `clamp`.
-
-    The ghost widths follow the shape/stride pattern : each one may be static (a compile-time
-    value, `extend<2, 1>`) or dynamic (`kwk::_`, set at runtime through `extend_t {2, 1}`), and a
-    rule instance may mix the two. With a single width the halo is uniform : that one width
-    applies to every dimension. With one width per axis, each dimension carries its own ghost
-    count, matched one-for-one against the position's flat leaf count.
+    Widens the valid interval to `[-N, extent-1+N]`, clamping beyond onto the nearest halo edge ;
+    widths may be static, dynamic, uniform, or one per axis.
   **/
   //====================================================================================================================
   template<concepts::deep_extent auto... Ns> struct extend_t : __::as_sequence_t<Ns...>
@@ -87,9 +72,8 @@ namespace kwk
 
     constexpr extend_t() = default;
 
-    // Value constructor : the supplied widths must match the structure of `Ns` (a static width
-    // must equal its compile-time value, a dynamic one must be convertible), so
-    // `extend_t<2_c>{3}` is rejected the way `shape<5>{4}` is.
+    // Value constructor : widths must match the structure of `Ns` (static equals its NTTP, dynamic
+    // convertible), so `extend_t<2_c>{3}` is rejected like `shape<5>{4}`.
     template<concepts::extent... S>
       requires(sizeof...(S) == sizeof...(Ns) &&
                storage_type::template follow_mapping<kumi::tuple<S...>>())
@@ -102,15 +86,8 @@ namespace kwk
     // derived type has no tuple_size), so they reach the stored widths through this base view.
     constexpr storage_type const& self() const { return static_cast<storage_type const&>(*this); }
 
-    // The rule maps a (possibly nested) position onto its haloed form : each index leaf is
-    // clamped into the halo interval [ -N_i, extent_i-1+N_i ] of its own axis, the width N_i
-    // being read from the storage one leaf at a time. The uniform rule (a single width) walks the
-    // position leaf-for-leaf against the shape through the shared zipped recursion — the exact
-    // historical behaviour; the per-dimension rule reads the (flat) width that sits on the same
-    // flat leaf, so the output is flat (the sink that follows always flattens anyway).
-    // The arity contract (one width per flat leaf, or one broadcast width) is stated in the
-    // requires clause, not the body : a mismatched call must be SFINAE-rejected, while the
-    // equal-size requirement of kumi::map would make it a hard error in the body.
+    // Each leaf clamps into its own halo interval [ -N_i, extent_i-1+N_i ] ; a mismatched arity is
+    // SFINAE-rejected (the contract lives in the requires clause, not the body).
     template<kumi::concepts::product_type P, auto... shp>
       requires(sizeof...(Ns) == 1 ||
                sizeof...(Ns) == kumi::size_v<kumi::result::flatten_all_t<kwk::shape<shp...>>>)
@@ -141,12 +118,8 @@ namespace kwk
             self());
     }
 
-    // Identity window : the *widened* halo interval [ -N_i, E_i-1+N_i ] maps to itself; anything
-    // beyond it (or short of it) clamps onto the nearest halo edge. So the domain region is the
-    // extent grown by 2N_i on each flat axis i, shifted left by N_i — reported as a flat window
-    // (a flat base, a flat unit-strided box), which every consumer flattens anyway.
-    // The same SFINAE-able arity contract as `operator()` (stated here, not the body, for the
-    // same reason).
+    // Identity window : the extent grown by 2N_i on each flat axis, shifted left by N_i (the same
+    // SFINAE arity contract as `operator()`).
     template<kwk::concepts::shape Shape>
       requires(sizeof...(Ns) == 1 ||
                sizeof...(Ns) == kumi::size_v<kumi::result::flatten_all_t<Shape>>)
@@ -183,10 +156,8 @@ namespace kwk
 
   namespace __
   {
-    // The domain-widening rules are *extensions* : each of them lets a position leave the base
-    // cell without projecting it back. They claim the extension leaf role so a boundary option
-    // wrapping them reads `is_extension_v`, and `is_boundary_v` lets the pipeline report their
-    // widened window.
+    // The widening rules are extensions : a position may leave the base cell (they claim the
+    // extension leaf role).
     template<concepts::deep_extent auto... Ns>
     inline constexpr bool                         is_extension_leaf_v<extend_t<Ns...>> = true;
     template<typename Rule> inline constexpr bool is_extension_leaf_v<halo_t<Rule>>    = true;
@@ -223,9 +194,3 @@ namespace kwk
     return kwk::__::boundary_option<kwk::__::halo_t<Rule>> {kwk::__::halo_t<Rule> {rule}};
   }
 } // namespace kwk
-
-// The value-fill boundaries land here as well : `kwk::constant` and `kwk::zero` are the
-// restrictive value fills (zero = constant at 0), `kwk::extrapolate` the extending one. They wrap
-// the pipeline instead of sitting in it, produce a value instead of an index, and force the view
-// to be read-only. The family is implemented by the value-boundaries phase of the
-// access-pipeline rework; this header reserves their location next to the domain extensions.

@@ -16,9 +16,7 @@ namespace kwk
     @ingroup utility
     @brief    Arithmetic Operation utilities
 
-    This module defines various functions, types and variables to handle arithmetic in a flexible
-    way : compile-time `constant`/`fixed<Value>`, the rational `ratio`, and the affine `extremum`
-    (the `begin`/`end` descriptors).
+    `constant`/`fixed<Value>`, the rational `ratio`, and the affine `extremum` (`begin`/`end`).
 
     ## Example:
     @include doc/numeric.cpp

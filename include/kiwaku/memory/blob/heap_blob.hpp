@@ -10,9 +10,8 @@
 
 namespace kwk
 {
-  // Owning, dynamically-allocated backend : the region is allocated through the carried allocator
-  // and freed by the destructor. Copy is deleted — the blob does not know its size; the
-  // collection (which does) is the copy authority.
+  // Owning, dynamic backend : the region is allocated by the carried allocator, freed by the
+  // destructor.
   struct heap_blob
   {
     any_allocator allocator;
@@ -27,7 +26,7 @@ namespace kwk
     {
     }
 
-    // Copy is deleted, that is the role of the collection as the blob does not know it's size
+    // Copy is the collection's role : the blob does not know its size.
     heap_blob(heap_blob const&)            = delete;
     heap_blob& operator=(heap_blob const&) = delete;
 

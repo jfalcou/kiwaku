@@ -17,19 +17,7 @@ namespace kwk
     @ingroup container
     @brief View factory : builds a borrowed (non-owning, zero-copy) collection.
 
-    Passes the user options in the correct order to the collection class to build the concrete
-    object. Options are always passed in the same order, so two views with the same options in
-    different orders are guaranteed to yield the same type.
-
-    A view never owns memory : it borrows a source (C array, `std::array`, `std::vector`, pointer,
-    or a range) and reads it through a deduced layout and accessor chain. The source is passed as
-    `kwk::source = ...` and any additional settings (shape, boundaries, base index,
-    interpolators, `kwk::callable` options, finders) as ordering-independent fields.
-
-    A view over a *collection* is built with the collection as a **source**, passed as
-    `kwk::source = my_collection`, and the view derives its whole traversal (kind, storage order,
-    shape, addressing) from the collection's own components instead of re-stating them. An
-    optional `kwk::offset = n` anchors the view at flat element `n` of the collection (a sub-view).
+    `kwk::source` borrows a C array, vector, pointer, or range via a deduced layout/accessor chain.
 
     ## Example:
     @include doc/container.cpp
@@ -48,7 +36,7 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief Computes the concrete type of a `kwk::view` over `Source` with the given `Opts`.
+    @brief Concrete type of a `kwk::view` over `Source` with the given `Opts`.
 
     @tparam Source the type of the data source.
     @tparam Opts the setting field types passed to `kwk::view`.

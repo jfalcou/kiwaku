@@ -12,10 +12,7 @@ namespace kwk
 {
   namespace __
   {
-    // LAZY conditional, unlike `std::conditional_t` (which must name BOTH branches as template
-    // arguments of the instantiated `conditional`), a branch that is ill-formed for a given
-    // instantiation is simply not produced. Use this in place of `std::conditional_t` whenever a
-    // branch may not be nameable for every instantiation.
+    // Lazy conditional : the unselected branch is never named, so it may be ill-formed.
     template<bool> struct conditional
     {
       template<typename T, typename> using type = T;

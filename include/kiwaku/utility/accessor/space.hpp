@@ -16,12 +16,8 @@ namespace kwk
   namespace __
   {
     //==================================================================================================================
-    // The continuous front-gate carrier : holds a user `(pos, shape) -> pos` callable and makes it
-    // the pipeline's front gate for real coordinates. The built-in quantizers (kwk::floor,
-    // kwk::ceil, kwk::round, kwk::nearest) are non-templated shortcuts that claim the role
-    // directly and skip this carrier — it exists so any callable (a lambda among them) can be
-    // passed to the `kwk::continuous` setting. It claims the continuous role so a pipeline reports
-    // real coordinates as legal, and must sit first in the chain.
+    // The `kwk::continuous` carrier : wraps a user callable as the front gate for real coordinates
+    // (claims the role itself).
     //==================================================================================================================
     template<typename Callable> struct continuous_t
     {

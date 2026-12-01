@@ -26,10 +26,7 @@ namespace kwk
     @ingroup memory
     @brief Initialize every cell of a collection.
 
-    Constructs each element in place through the collection's position operator : implicit-
-    lifetime elements (scalars, aggregates, trivial types) go through `start_lifetime_as`,
-    anything else is default-constructed. A product kind initializes every flattened leaf of the
-    cell.
+    Constructs each element in place: implicit-lifetime via `start_lifetime_as`, else default.
 
     ## Example:
     @include doc/memory.cpp
@@ -41,8 +38,6 @@ namespace kwk
     {
       using T = typename std::remove_cvref_t<InOut>::value_type;
 
-      // Product kind : start the lifetime of every flattened leaf of the cell, one leaf at a time,
-      // so the rule is the same for scalar and product elements.
       kwk::__::for_each(
           [ & ](auto... idxs)
           {

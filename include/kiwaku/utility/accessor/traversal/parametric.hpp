@@ -23,9 +23,8 @@ namespace kwk
 {
   namespace __
   {
-    // ceil(log2) of a positive extent : the number of bits needed to number `extent` consecutive
-    // positions (0 for a single-element axis). Both curves pack the code space down to the product
-    // of the extents, so a 1-element axis contributes no bit.
+    // ceil(log2) of a positive extent : bits needed to number `extent` consecutive positions (0
+    // for a single-element axis, which contributes no bit).
     constexpr std::size_t sfc_bits(std::size_t extent)
     {
       std::size_t bits = 0;
@@ -33,21 +32,8 @@ namespace kwk
       return bits;
     }
 
-    // Morton (Z-order) sink : interleaves the leaves of a flattened position — the LAST leaf (the
-    // fast axis of the row-major lattice) at the least-significant bit group, mirroring the storage
-    // order. The bits of the extents are split into per-axis levels, one per bit of each axis, so
-    // axes of unequal depth interleave at successive levels and the whole curve is a bijection of
-    // the index domain onto `[0, product of extents)` (the code space is exactly the buffer size).
-    // The extents are read from the shape the pipeline threads through — the collection's own —
-    // so the sink is stateless and never holds a second copy of it. Requires per-axis power-of-two
-    // extents and a code space that fits in a flat offset : the bijection holds only for such
-    // shapes — a wider extent interleaves a bit the lattice cannot hold and its codes escape the
-    // buffer, so the sink reports such a shape with KWK_ERROR. The curve index is the point's own
-    // code; the (flat) linear order is the special case where every group collapses to its axis
-    // bits (1-D, or equidepth axes) — never assumed, always recomputed.
-    //
-    // A coordinate leaf must be a non-negative integer inside its extent; the sink maps a (possibly
-    // nested) position by flattening it, then running the mixed-radix bit interleave.
+    // Z-order sink : interleaves the flattened leaves, fast axis at the least-significant bit
+    // group ; extents come from the shape (stateless).
     struct morton_t
     {
       using element_type = morton_t;
@@ -57,14 +43,10 @@ namespace kwk
       {
         auto const leafs = kumi::map([](auto const& c) { return static_cast<std::size_t>(c); },
                                      kumi::flatten_all(KWK_FWD(p)));
-        // The extent leaves stay mixed (constant / integral): every consumer below accepts them
-        // through constant's converting operator. The coordinate leaves, by contrast, may be real
-        // (a finite space), so they are cast to a uniform size_t tuple.
+        // Coordinate leaves cast to a uniform size_t tuple ; the extent leaves stay mixed.
         auto const dims  = kumi::flatten_all(sh);
 
-        // The extents are this sink's own contract — checked here, its only consumer : 0 is not a
-        // power of two, and the curve's code space (the sum of the axis bits) must fit in a flat
-        // offset.
+        // The power-of-two / flat-offset contract is checked here, the sink's only consumer.
         kumi::for_each(
             [](auto const& e)
             {
@@ -81,10 +63,8 @@ namespace kwk
           KWK_ERROR("[KWK] - kwk::morton requires a code space that fits in a flat offset (the "
                     "curve must cover the shape exactly)");
 
-        // The level structure : level t owns one bit per axis still holding bits (width > t), the
-        // fast axis at the least-significant end of the level — level by level the code space is
-        // exactly the product of the extents. The levels walk at runtime (the extents are
-        // dynamic); the per-axis pass is unrolled by kumi.
+        // Level t : one bit per axis still holding bits (width > t), the fast axis at the
+        // least-significant end.
         auto const max_width =
             kumi::fold_left([](std::size_t a, auto const& b) { return a > b ? a : b; }, widths, 0);
 
@@ -112,16 +92,8 @@ namespace kwk
       }
     };
 
-    // Hilbert (space-filling) sink : the 2-D Skilling `xy2d` map (d = the distance along the
-    // curve) on a square lattice. The order is the bits of the (single power-of-two) side; the
-    // FIRST flattened leaf is the row (slow) axis y, the LAST the column (fast) axis x, so the
-    // curve's low-order steps run along the same direction as the storage. The side is read from
-    // the shape the pipeline threads through — the collection's own — so the sink is stateless.
-    // Requires a square power-of-two 2-D lattice whose code space fits in a flat offset : the
-    // curve covers `2^order x 2^order` cells exactly, one per bit of the code — a non-square or
-    // non power-of-two lattice leaves codes outside the buffer (or re-uses cells), so the sink
-    // reports such a shape with KWK_ERROR. The classic `rot` flip uses unsigned wraparound
-    // (s - 1 - x); that is intentional and well-defined.
+    // Hilbert sink : the 2-D Skilling `xy2d` distance on a square power-of-two lattice read from
+    // the shape (stateless).
     struct hilbert_t
     {
       using element_type = hilbert_t;
@@ -181,13 +153,7 @@ namespace kwk
     @ingroup accessor
     @brief The Morton (Z-order) parametric traversal sink.
 
-    `kwk::traversal = kwk::morton` orders the (flattened) leaves of a position along the Z-order
-    of the collection's shape — the fast (row-major) axis at the least-significant bit group —
-    into a flat element offset. The extents are read from the shape the pipeline threads through
-    and the stride is never read. Preconditions : every per-axis extent is a power of two (the
-    curve covers the buffer exactly once) — a wider extent leaves codes outside the buffer and
-    is rejected (KWK_ERROR) — the sum of the axis bits fits in a flat offset, and coordinates
-    are non-negative integral leaves inside their extents.
+    Orders the flattened leaves along the Z-order of the shape ; the stride is never read.
 
     ## Example:
     @include doc/coordinate.cpp
@@ -200,14 +166,7 @@ namespace kwk
     @ingroup accessor
     @brief The Hilbert parametric traversal sink, over a 2-D square shape.
 
-    `kwk::traversal = kwk::hilbert` maps the point (row leaf, column leaf) of a position to the
-    distance `d` along the 2-D Skilling space-filling curve of the collection's shape, which
-    becomes the flat element offset. The side is read from the shape the pipeline threads through
-    and the stride is never read. Preconditions : the shape flattens to exactly two axes of
-    equal power-of-two extent (the curve covers the `2^order x 2^order` lattice once) — a
-    non-square or non power-of-two lattice is rejected (KWK_ERROR) — the code space (side <=
-    2^32) fits in a flat offset, and coordinates are non-negative integral leaves inside their
-    extents.
+    Maps `(row, column)` to the distance along the 2-D Skilling curve of the shape.
 
     ## Example:
     @include doc/coordinate.cpp
