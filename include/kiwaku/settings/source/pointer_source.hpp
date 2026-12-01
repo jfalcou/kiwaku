@@ -15,8 +15,6 @@
 
 namespace kwk::__
 {
-  // pointer_option provides a way to represent a pointer to extract it's properties for
-  // view/table construction
   template<kwk::concepts::pointer P> struct pointer_option : source_option<std::remove_pointer_t<P>>
   {
     using type        = P;
@@ -48,7 +46,7 @@ namespace kwk::__
     return source.data();
   }
 
-  // Helper to retrieve a the shape of a pointer_option
+  // Helper to retrieve the shape of a pointer_option : one dynamic dimension
   template<typename P> constexpr auto shape_of(pointer_option<P> const&) { return shape {kwk::_}; }
 
 }

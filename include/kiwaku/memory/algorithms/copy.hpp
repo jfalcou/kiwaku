@@ -19,8 +19,7 @@ namespace kwk
     @ingroup memory
     @brief Copy every cell of `in` into the corresponding cell of `out`.
 
-    Iterates the source's n-dimensional shape and assigns each element across, using the position
-    operator on both collections (`out[idxs...] = in[idxs...]`).
+    Iterates the source's shape, assigning `out[idxs...] = in[idxs...]` via the position operator.
 
     ## Example:
     @include doc/memory.cpp
@@ -36,15 +35,8 @@ namespace kwk
           {
             if constexpr(kumi::concepts::product_type<typename Out::value_type>)
             {
-              // Product kind : assign leaf by leaf, so the copy never depends on a whole-record
-              // `operator=` (which is not provided by every accessor). The proxies mirror the
-              // kind's nesting, so each is flattened to its scalar leaf references
-              // (`leaf_refs_of`) and the leaves are paired by their flat index — the same
-              // flattened-leaf model the bundle addresses with. A record containing a tuple
-              // flattens to its leaves (kumi's own `flatten_all` cannot: it composes record
-              // names), and the const source flattens to const references, so the pairing is
-              // one uniform rule for every product kind : the kumi for_each over the two
-              // reference tuples.
+              // Product kind : assign leaf by leaf — not every accessor provides a whole-record
+              // `operator=`.
               auto out_p    = o[ idxs... ];
               auto in_p     = in[ idxs... ];
               auto out_refs = kwk::__::leaf_refs_of<typename Out::value_type>(out_p);

@@ -19,16 +19,8 @@ namespace kwk::__
 {
   //====================================================================================================================
   /*
-    tuple_option : a source for a *product-kind* (SoA) container.
-
-    A product kind (`kwk::as<kumi::tuple<T0,T1,...>>()`) is stored structure-of-arrays: each field
-    is its own contiguous fiber in the owning region. The natural source for such a space is a kumi
-    tuple of "struct of pointers" -- one pointer per field, each over `T_I`.
-
-    tuple_option<kumi::tuple<P0,P1,...>> holds those per-field pointers and exposes them through the
-    same `source_pointer` / `shape_of` accessors the scalar source options do (the pointer accessor
-    returns a kumi tuple of per-field pointers; the shape accessor returns the common shape over
-    which every fiber extends).
+    A source for a *product-kind* (SoA) container : a kumi tuple of per-field pointers, one over
+    each `T_I`, exposed through the shared `source_pointer` / `shape_of` accessors.
   */
   //====================================================================================================================
   template<typename POINTERS> struct tuple_option;

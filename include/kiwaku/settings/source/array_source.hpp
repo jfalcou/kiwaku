@@ -15,8 +15,6 @@
 
 namespace kwk::__
 {
-  // array_option provides a way to represent a contiguous_static_range to extract it's properties
-  // for view/table construction
   template<kwk::concepts::contiguous_static_range R>
   struct array_option : source_option<container_base_t<R>>
   {
@@ -65,13 +63,13 @@ namespace kwk::__
   // Array option deduction guide
   template<kwk::concepts::contiguous_static_range R> array_option(R&& r) -> array_option<R>;
 
-  // Helper to retrieve the pointer to the begining of an array_option
+  // Helper to retrieve the pointer to the beginning of an array_option
   template<typename T> constexpr auto source_pointer(array_option<T> const& source)
   {
     return source.data();
   }
 
-  // Helper to retrieve a the shape of an array_option
+  // Helper to retrieve the shape of an array_option : its static container size
   template<typename T> constexpr auto shape_of(array_option<T> const&)
   {
     return container_shape_v<T>;

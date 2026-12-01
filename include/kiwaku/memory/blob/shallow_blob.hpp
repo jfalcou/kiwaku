@@ -20,12 +20,7 @@ namespace kwk
     @ingroup memory
     @brief A borrowed (non-owning) storage region.
 
-    The storage intent for a `blob` that borrows an externally-managed region : no allocation, no
-    free. `Mutable` bakes the writability of the borrowed region into the *type* : `shallow_blob`
-    (the default) addresses mutable bytes, while `shallow_blob<false>` addresses read-only
-    (const-borrowed) bytes. Carrying the mutability in the type — rather than in the constness of
-    the object reaching it — is what lets a read-only source stay non-writable even when reached
-    through a non-const collection, view or slice.
+    No allocation, no free : `Mutable` bakes the region's writability into the type.
 
     @tparam Mutable whether the borrowed region is writable.
 

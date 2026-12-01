@@ -88,9 +88,6 @@ namespace kwk
     @ingroup settings-kind
     @brief Identifier for the kind setting for containers
 
-    Identifies the kind setting for KIWAKU containers, which specifies the type to be used within
-    the container.
-
     ## Example:
     @include doc/kind.cpp
   **/

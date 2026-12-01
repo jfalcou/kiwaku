@@ -19,9 +19,8 @@ namespace kwk
     @ingroup memory
     @brief Opaque allocator type
 
-    kwk::any_allocator is a type-erased object that can store and use any allocator satisfying the
-    kwk::concepts::allocator concept. It provides a uniform interface to allocate and deallocate
-    memory without exposing the underlying allocator type.
+    Type-eraser over any allocator satisfying `kwk::concepts::allocator` : a uniform allocate /
+    deallocate interface without exposing the underlying type.
   **/
   //====================================================================================================================
   struct any_allocator

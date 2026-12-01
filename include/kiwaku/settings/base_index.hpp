@@ -22,10 +22,7 @@ namespace kwk
 
   namespace __
   {
-    // Value type carried by `base_index = <kumi::index<N>>` (also via `c_index`/`fortran_index`).
-    // It *is* a `kumi::index_t<N>` (base `N` reads through the inherited static `value`) and also
-    // masquerades as a proper `kwk` option via `element_type`, which the `maybe` monad used by
-    // `get<base_index>(opts)` requires — a bare `kumi::index_t<N>` cannot sit in an option bag.
+    // A `kumi::index_t<N>` with `element_type` so it can sit in the option bag.
     template<std::size_t N> struct base_index_option : kumi::index_t<N>
     {
       using element_type = kumi::index_t<N>;
@@ -46,9 +43,6 @@ namespace kwk
   /**
     @ingroup settings-base-index
     @brief Identifier for the base index setting for KIWAKU containers
-
-    Identifies the base index setting for KIWAKU containers, which specifies the base index to be
-    used within the container.
 
     ## Example:
     @include doc/base_index.cpp

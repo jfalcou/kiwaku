@@ -13,11 +13,7 @@ namespace kwk
   //! @defgroup memory Memory Utilities
   //! @brief Memory management utilities
   //!
-  //! This module defines the allocators (`kwk::heap`, `kwk::stack<N>`), the opaque
-  //! `kwk::any_allocator`, the raw storage backend `kwk::blob`, and the memory algorithms that
-  //! populate and manage collection cells (`kwk::copy`, `kwk::fill`, `kwk::initialize`,
-  //! `kwk::destroy`). Function-backed (generator) spaces own no memory and live outside this
-  //! module.
+  //! Allocators, `kwk::blob`, and the cell algorithms `kwk::copy`, `kwk::fill`, `kwk::destroy`.
   //!
   //! ## Example:
   //! @include doc/memory.cpp

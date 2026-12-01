@@ -67,9 +67,6 @@ namespace kwk
     @ingroup settings-source
     @brief Identifier for the source setting for containers
 
-    Identifies the source setting for KIWAKU containers, which specifies the source of the data for
-    the container.
-
     ## Example:
     @include doc/source.cpp
   **/

@@ -22,7 +22,7 @@ namespace kwk
     @ingroup memory
     @brief Stack based allocator
 
-    Propagates informations for a stack allocation consisting of a Size and an Alignment
+    Propagates the stack region's size and alignment.
 
     @tparam Size the stack region size, in bytes.
     @tparam Alignment the stack region alignment.
