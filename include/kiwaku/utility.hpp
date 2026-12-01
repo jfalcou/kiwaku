@@ -15,14 +15,9 @@ namespace kwk
     @defgroup utility Miscellaneous Helpers
     @brief    Quality of Life helpers
 
-    This module defines various functions, types and variables for improving Quality of Life when
-    using **KIWAKU**.
-
     @{
       @defgroup meta-utility Meta-programming Utilities
       @brief    Meta-programming utilities
-
-      This module defines various functions, types and variables to perform compile-time tasks.
     @}
   **/
   //====================================================================================================================

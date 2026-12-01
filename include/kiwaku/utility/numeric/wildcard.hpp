@@ -16,10 +16,7 @@ namespace kwk
     @ingroup numeric-utility
     @brief The wildcard type : an unknown (dynamic) extent.
 
-    The type behind `kwk::_`. It marks a dimension whose extent is not known at compile time : a
-    shape/stride dimension written as `kwk::_` is a dynamic one. It compares unequal to any
-    concrete value and propagates through multiplication (`kwk::_ * anything` is still
-    `kwk::_`), so a product containing a wildcard stays dynamic.
+    The type behind `kwk::_` : unequal to any concrete value, propagates through multiplication.
 
     ## Example:
     @include doc/numeric.cpp

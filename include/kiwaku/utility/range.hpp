@@ -14,9 +14,8 @@ namespace kwk
 {
   namespace __
   {
-    // Peels one rank off a raw C-array of *any* dimension. kumi only supports one-dimensional
-    // raw arrays (`container_type_t<long[10]>` yields `long`), so multi-dimensional raw arrays
-    // must be peeled here. Everything else defers to kumi's container type.
+    // Kumi only supports one-dimensional raw arrays : peel multi-dimensional C-arrays rank by rank
+    // here.
     template<typename T> struct container_layer
     {
       using type = kumi::container_type_t<T>;
@@ -75,9 +74,8 @@ namespace kwk
     @ingroup utility
     @brief The shape of a range-like object, from the type of its elements
 
-    `container_shape<T>` builds the `kwk::shape` of a nested range-like `T` by peeling its
-    container layers: one extent per rank, the innermost rank's size from `kumi::container_size_v`.
-    A type that is not a range is the empty shape.
+    `container_shape<T>` peels a nested range-like `T` into one extent per container layer
+    (the innermost from `kumi::container_size_v`) ; a non-range type gives the empty shape.
 
     @tparam T the range-like type to analyze.
   **/
@@ -110,9 +108,8 @@ namespace kwk
     @ingroup utility
     @brief Pointer to the first element of a range-like value
 
-    Recurses through static containers to the first element, falls back to `kwk::data` for a
-    `kwk::concepts::range`, to the pointer itself for a `kwk::concepts::pointer`, and to the
-    address of the value otherwise.
+    Static containers recurse to the first element ; otherwise falls back to `kwk::data` for
+    ranges, the pointer itself for pointers, and the value's address.
 
     @tparam T the range-like type.
     @param val the value to read the base address of.

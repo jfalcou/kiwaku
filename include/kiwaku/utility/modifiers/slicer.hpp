@@ -28,12 +28,6 @@ namespace kwk
       else return def;
     }
 
-    // The magnitude of a signed or constant-wrapped integral, read through its OWN signedness :
-    // a `kwk::fixed<...>` constant is a CLASS type, so it unwraps to its `value_type` first (a
-    // negative constant would otherwise rate unsigned by `is_signed_v` on the wrapper itself and
-    // fold nothing); a signed type then folds for its absolute value; an unsigned (count-typed)
-    // value never reaches the sign fold, so the -Wtype-limits always-false comparison and the
-    // negation wrap are never instantiated.
     template<typename T> constexpr auto mag(T v) noexcept
     {
       if constexpr(concepts::static_constant<T>) return mag(static_cast<typename T::value_type>(v));
@@ -41,12 +35,6 @@ namespace kwk
       else return v;
     }
 
-    // The slot count of a run of `|span|` positions stepped by `|s|` : the ceil-division of the
-    // span by an absolute step — the domain a slicer's range is resolved against when it
-    // composes or sizes. Both operands are folded to magnitudes here, so a REVERSED run (a
-    // negative span, a negative step, or both) sizes against the run's absolute length and
-    // rate; `slice_extent`, which passes positive spans, is a no-op. A null step degenerates
-    // to 0 slots (a null stride selects nothing).
     template<typename Span, typename Step> constexpr auto ceil_div(Span span, Step s) noexcept
     {
       auto const sp = mag(span);
@@ -60,18 +48,13 @@ namespace kwk
   /**
     @class slicer
     @ingroup meta-utility
-    @brief A sub-range selector along one or more dimensions.
+    @brief Sub-range selector : `slicer{start, stop, step}` selects a strided run of indices.
 
-    A `slicer{start, stop, step}` selects a strided run of indices and is itself an iterable
-    range. Any argument may be the `kwk::_` wildcard : a missing start is 0, a missing stop is
-    `kwk::end`, a missing step is 1. Convenience factories (`kwk::at`, `kwk::every`,
-    `kwk::first`, `kwk::last`, `kwk::between`, ...) and shape/stride transforms (`kwk::reshape`,
-    `kwk::restride`, `kwk::origin`) build sub-views of a container or index space.
+    An iterable range, `kwk::_` defaulting start/stop/step to `0`/`kwk::end`/`1`.
 
-    @tparam Start the start type (an integral value, an `kwk::extremum`, or the `kwk::_`
-                  wildcard).
-    @tparam Stop the stop type (an integral value, an `kwk::extremum`, or the `kwk::_` wildcard).
-    @tparam Step the step type (an integral value or the `kwk::_` wildcard).
+    @tparam Start the start type (an integral value, an `kwk::extremum`, or the `kwk::_` wildcard).
+    @tparam Stop  the stop type (an integral value, an `kwk::extremum`, or the `kwk::_` wildcard).
+    @tparam Step  the step type (an integral value or the `kwk::_` wildcard).
 
     ## Example:
     @include doc/slicer.cpp
@@ -129,11 +112,8 @@ namespace kwk
     //================================================================================================================
     struct iterator
     {
-      // The iteration state runs in the 64-bit signed domain : the (one-past-the-end) stop is a
-      // sentinel one composed step past the last member, and a base-anchored run (`indexes` over
-      // a nonzero origin) pushes that sentinel one past the narrow index domain even though the
-      // members themselves still fit in it. The elements widen exactly; the members' values are
-      // unchanged.
+      // 64-bit signed state : the stop sentinel sits one step past the last member, past the narrow
+      // index domain for base-anchored runs.
       using value_type      = std::int64_t;
       using difference_type = std::ptrdiff_t;
 
@@ -142,10 +122,8 @@ namespace kwk
 
       constexpr bool operator==(iterator const& b) const noexcept
       {
-        // The sentinel compares along the direction of travel : an ascending run (positive
-        // step) walks up to its stop, a descending run (negative step) walks down to it — a
-        // stop-exclusive run in both directions. Without the sign probe a reversed run would
-        // read `i >= b.i` with `end.i < begin.i` as already-at-the-end and iterate nothing.
+        // Compare along the direction of travel : ascending walks up to the stop, descending down
+        // to it.
         return (s >= 0) ? (i >= b.i) : (i <= b.i);
       }
 
@@ -294,10 +272,8 @@ namespace kwk
     /**
       @brief The concrete stop index, resolved against the space extent `e`
 
-      A concrete stop is clamped to `e`; an `extremum` stop (e.g. `kwk::end`) is evaluated
-      against it. When both the stop and `e` are extrema there is no concrete boundary to close
-      against yet — the composed slicer keeps the (inner) extremum stop and the next composition
-      step resolves it.
+      A concrete stop is clamped to `e` ; an `extremum` stop is evaluated against it. Both
+      extrema : the composed slicer keeps the (inner) extremum stop for the next resolution.
 
       @tparam Self the self type.
       @tparam E the space extent type.
@@ -307,9 +283,8 @@ namespace kwk
     //================================================================================================================
     template<typename Self, typename E> constexpr auto process_end(this Self&& self, E e) noexcept
     {
-      // Both the stop and a concrete extent live in the signed index domain, so a direct
-      // comparison is -Wsign-compare clean; an unsigned concrete extent (a `size_t` literal) is
-      // compared in a signed type of the same width.
+      // Signed-domain comparison : an unsigned extent compares as make_signed_t<E> (-Wsign-compare
+      // clean).
       bool cond;
       if constexpr(std::integral<E>) cond = self.stop() < static_cast<std::make_signed_t<E>>(e);
       else cond = self.stop() < e;
@@ -323,9 +298,7 @@ namespace kwk
     /**
       @brief Selects a sub-run of this slicer with another slicer
 
-      @tparam Self the slicer's own type.
       @tparam Slc the selecting slicer type.
-      @param self the slicer.
       @param s the selecting slicer.
       @return the composed sub-run slicer.
     **/
@@ -339,25 +312,8 @@ namespace kwk
     template<typename Self, typename B, typename E, typename S>
     constexpr auto operator[](this Self&& self, slicer<B, E, S> const& slc) noexcept
     {
-      // The composed run keeps the OUTER run's spatial extent and steps the inner slicer along
-      // it : the inner `start` / `stop` are slot descriptors over that run's emit index set.
-      //
-      //   - a CONCRETE descriptor is an emit index of the outer run itself, so it maps straight
-      //     back by the outer step (`kwk::slicer{2, 6, 2}` on a length-7 range selects emits
-      //     2 and 4);
-      //   - an `extremum` descriptor (e.g. `kwk::end`, `kwk::end - i`) is written against an
-      //     emit COUNT, so it resolves against the composed run's slot count
-      //     `slots = ceil(span, outer_step * inner_step)` and maps back by the composed step.
-      //     Both are clipped into `[0, slots]`, so an `end - i` deeper than the run reads as
-      //     its start, and the stop is clamped onto the concrete outer stop. A stop-side
-      //     extremum deferred by a previous composition (`kwk::every(2)[kwk::drop_last(1)]`)
-      //     stays a descriptor and composes identically; a START-side extremum defers only
-      //     through another concrete bound — with an extremum outer stop (the fallback branch)
-      //     it resolves eagerly at 0, as before.
-      //
-      // When the outer stop is itself an extremum there is no concrete extent to build the slot
-      // domain from : the composition keeps the zero-resolution fallback (bounds already
-      // absolute) and lets the next composition resolve the descriptors.
+      // Slot descriptors resolve against the composed run : concrete = outer-index domain, extremum
+      // = emit-count domain.
       if constexpr(kwk::concepts::extremum<decltype(self.stop())>)
       {
         return kwk::slicer {self.process_start() + slc.process_start() * self.step(),
@@ -369,10 +325,8 @@ namespace kwk
         auto const step      = self.step();
         auto const sstep     = step * slc.step();
 
-        // The direction probes read a step through its own signedness — a `kwk::fixed<...>`
-        // constant through its `value_type` (a negative constant rated unsigned by
-        // `is_signed_v` on the wrapper itself), an unsigned step cannot be negative, that
-        // always-false comparison is folded out before it can trip -Wtype-limits.
+        // Sign probes read a `fixed<...>` constant through its value_type ; unsigned can't be
+        // negative (-Wtype-limits fold-out).
         auto const step_down = []<typename St>(St s) -> bool
         {
           if constexpr(concepts::static_constant<St>)
@@ -381,24 +335,12 @@ namespace kwk
           else return false;
         };
 
-        // The OUTER run's travel direction fixes the slot domain : the outer span is measured
-        // along the direction the outer run EMITS — `stop - start` positions for an ascending
-        // run, `start + 1` for a descending one (which descends to zero-inclusive, the
-        // `slice_extent` counting convention) — and the stop clamp convention below.
+        // Travel direction fixes the slot domain : span = stop - start ascending, start + 1
+        // descending (zero-inclusive).
         auto const descending = step_down(step);
 
-        // The composed slot domain, read in the signed 64-bit domain : the outer run's start and
-        // stop may sit one past the narrow index domain (a base-anchored `indexes` stop, or a
-        // descending run from its top), so the span, the slot count and the spatial mapping size
-        // in the widened domain — an in-domain run sizes identically. The inner descriptors
-        // (extremum or concrete) resolve against it and the clamps compare it, warning-clean
-        // whatever the storage type of the outer bounds — an unsigned-typed bound must not
-        // promote a negative slot into the unsigned domain or trip -Wsign-compare. The span is
-        // the run's own length along the direction of travel : `stop - start` positions for an
-        // ascending run, `start + 1` for a descending one, which descends to zero-INCLUSIVE
-        // (the `slice_extent` counting convention) — 7 slots for `{6, 0, -1}`. Absolute spans
-        // and steps are folded into `__::ceil_div`, so a reversed run's span sizes against the
-        // magnitude of its step.
+        // Slot domain in the signed 64-bit widened domain : outer bounds may sit one past the
+        // narrow index domain.
         auto const slot       = [](auto v) { return static_cast<std::int64_t>(v); };
         auto const span       = descending ? (slot(self.process_start()) + 1)
                                            : (slot(self.stop()) - slot(self.process_start()));
@@ -407,35 +349,21 @@ namespace kwk
         auto const lo         = slot(__::handle(slc.start(), slots, fixed<0>));
         auto const hi         = slot(__::handle(slc.stop(), slots, slots));
         auto const clo = (lo < 0) ? 0 : ((kwk::concepts::extremum<B> && lo > slots) ? slots : lo);
-        // A negative stop is out of band for an ASCENDING composed run: no emitted index lies
-        // below zero, so it clamps to the run's start (select nothing past it). A DESCENDING
-        // composed run walks into negative territory naturally : its stop is the exclusive
-        // floor below its last member (`{1,-1,-1}` iterates {1, 0}), so the negative slot is
-        // the run's true stop and must be kept. The composed direction is the sign of the
-        // composed step — not the outer step : `indexes(0)` (`{0,7,1}`) composing a reversed
-        // inner run ascends outward while the composed run itself descends.
+        // Negative stop : clamped to the start when ascending ; kept as the floor of the run when
+        // descending.
         auto const composed_down = step_down(sstep);
         auto const chi       = (hi < 0) ? (composed_down ? hi : 0)
                                         : ((kwk::concepts::extremum<E> && hi > slots) ? slots : hi);
 
-        // Map a slot onto the spatial index : a concrete descriptor is an outer emit (outer
-        // step); an extremum descriptor is an emit count of the composed run (composed step).
-        // Every operand goes through the signed `slot()` so an unsigned bound or step never
-        // pulls the composed index into the unsigned domain; both land as 64-bit signed.
+        // Slot -> spatial index : concrete descriptor maps by the outer step, extremum descriptor
+        // by the composed step.
         auto const start     = slot(self.process_start()) +
                                clo * (kwk::concepts::extremum<B> ? slot(sstep) : slot(step));
         auto const stop      = slot(self.process_start()) +
                                chi * (kwk::concepts::extremum<E> ? slot(sstep) : slot(step));
 
-        // Clamp the composed stop onto the outer run, compared in the signed domain. An
-        // ascending run may not select past its (exclusive) stop, so an over-shooting stop is
-        // pulled back onto it. A descending run walks the OTHER way : its stop is the exclusive
-        // bound below the run, one composed step under its last member, so a too-deep slot
-        // clamp lands on the outer stop minus one composed step (`upper - |sstep|`). The
-        // magnitude and the outer bound run in the widened signed domain : a composed step of
-        // INT_MIN or a descending stop slot near INT_MIN would otherwise wrap the negation and
-        // the subtraction in the narrow index_type. The composed stop lands in the same domain
-        // the iterator carries, so a base-anchored run composes without narrowing its stop.
+        // Clamp the composed stop onto the outer run : descending lands one composed step under the
+        // outer stop.
         auto const upper     = slot(self.stop());
         auto const magnitude = composed_down ? -slot(sstep) : slot(sstep);
         auto const bound     = descending ? (upper - magnitude) : upper;
@@ -499,13 +427,8 @@ namespace kwk
 
   namespace __
   {
-    // Whether a slicer's TYPE is the whole-group spelling : start `fixed<0>`, stop `kwk::end`,
-    // step `fixed<1>` — the type of the `kwk::_` wildcard. A nested (product) axis is selected
-    // as ONE block, so this is the only selection legal over it. It is a TYPE test rather than
-    // a value check because the slicing path is noexcept : a runtime rejection could not report
-    // through a `noexcept` boundary, and a value-dynamic slicer could be neither admitted (it
-    // might select a partial run) nor refused with a message — so only the exact whole-group
-    // type is admitted, and anything else is a compile-time rejection at `slice_extent`'s gate.
+    // The whole-group spelling : start `fixed<0>`, stop `kwk::end`, step `fixed<1>` — a type test,
+    // the only selection legal over a nested (product) axis.
     template<typename S> struct whole_group : std::false_type
     {
     };
@@ -518,9 +441,8 @@ namespace kwk
     };
     template<typename S> inline constexpr bool whole_group_v = whole_group<S>::value;
 
-    // The origin of one dimension : the slicer's start along a flat axis, or a zero mirror of a
-    // nested (product) axis selected as a whole group — the mirror's own nesting pairs
-    // leaf-for-leaf with the nested stride under `positioned_dot`'s flattening.
+    // A dimension's origin : the slicer's start, or an all-zero mirror for a whole-group nested
+    // (product) axis.
     template<typename Dim, typename B, typename E, typename S>
     constexpr auto origin_leaf(Dim const& dim, slicer<B, E, S> const& slc)
     {
@@ -534,9 +456,8 @@ namespace kwk
     @ingroup meta-utility
     @brief Builds a `kwk::slicer` from a type
 
-    A `slicer` is returned as-is; an integral value selects the single element at that index;
-    an `extremum` (e.g. `kwk::end`) keeps its offset/ratio; the `kwk::_` wildcard selects the
-    whole range.
+    A `slicer` is returned as-is ; an integral value picks that index, an `extremum` keeps its
+    offset/ratio, and the `kwk::_` wildcard selects the whole range.
 
     @param s the value to convert.
     @return the `kwk::slicer` describing `s`.
@@ -583,12 +504,8 @@ namespace kwk
   template<typename B, typename E, typename S>
   constexpr auto slice_extent(auto dim, slicer<B, E, S> const& slc)
   {
-    // A nested (product) dim is ONE block : the whole-group selection (the only legal one —
-    // `__::whole_group_v`) passes the extent back as the nested shape itself, anything else is
-    // a compile-time rejection : the slicing path is noexcept, so a partial run over a nested
-    // axis cannot report at runtime and is refused at this gate instead. The flat arithmetic
-    // below must be the discarded ELSE branch : it names nested arithmetic (an `extremum`
-    // applied to a nested extent) that only compiles over an integral dim.
+    // A nested (product) dim is one whole-group block ; the flat arithmetic below is discarded by
+    // if constexpr over an integral dim.
     if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(dim)>>)
     {
       static_assert(__::whole_group_v<slicer<B, E, S>>,
@@ -603,9 +520,8 @@ namespace kwk
       {
         if constexpr(concepts::static_constant<Len> && concepts::static_constant<Step>)
         {
-          // Read the compile-time values through the constants' conversion operators (never
-          // `.value`) so `fixed<...>` is fed from a constant expression without touching the static
-          // members.
+          // Read through the conversion operators (never `.value`) so `fixed<...>` stays
+          // constant-expression-fed.
           auto const lv = static_cast<typename Len::value_type>(l);
           auto const sv = static_cast<typename Step::value_type>(st);
           return fixed<__::ceil_div(lv, sv)>;
@@ -636,7 +552,7 @@ namespace kwk
   template<typename B, typename E, typename S>
   constexpr auto slice_stride(auto strd, slicer<B, E, S> const& slc)
   {
-    // A nested (product) stride belongs to a whole-group axis : it passes through unmultiplied.
+    // A nested (product) stride belongs to a whole-group axis : passed through unmultiplied.
     if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(strd)>>) return strd;
     else if constexpr(is_wildcard_v<std::remove_cvref_t<S>>) return strd;
     else return slc.step() * strd;
@@ -776,7 +692,6 @@ struct std::tuple_element<I, kwk::slicer<B, E, S>>
 
 namespace kwk
 {
-  // Catch errors and make diagnostics clearer
   template<typename Start, typename Stop, typename Step>
     requires((!kwk::concepts::integral_arithmetic_value<Start> && !kwk::concepts::extremum<Start> &&
               !kwk::is_wildcard_v<Start>) &&

@@ -26,14 +26,8 @@ namespace kwk
 {
   namespace __
   {
-    // Identifier of the TOPOLOGY option (part of the uniform "field over itself" option protocol)
-    // : the space's topology is its own value when carried in an option bag. Both the product
-    // space's `bundle_t` and the scalar space's bare `fiber_t` identify through this SAME
-    // identifier, so the builder's `get<__::topology>` (keyed on it) finds either : a sub-view /
-    // field view carries the parent's re-based topology verbatim, and the builder uses it instead
-    // of re-deriving. The pass-through `operator=` (the `layout_id` pattern) lets the option bag
-    // carry the topology verbatim. Defined here (the fiber is the more fundamental backend,
-    // included before the bundle) so both backends share the one identifier.
+    // Identifier of the TOPOLOGY option (the uniform "field over itself" protocol) : bundle and
+    // bare fiber share it, so the builder's `get<__::topology>` finds either.
     struct topology_id : kumi::identifier<topology_id>
     {
       template<typename Topology> constexpr auto operator=(Topology&& t) const noexcept
@@ -43,8 +37,8 @@ namespace kwk
 
       friend constexpr auto to_str(topology_id) { return kumi::str {"Topology"}; }
     };
-    // Named `topology` (not `bundle`) : `bundle` is a common local name, and a namespace-scope
-    // constant would shadow it under -Wshadow. The value carried is the space's topology.
+    // Named `topology`, not `bundle` : a namespace-scope `bundle` would shadow that common local
+    // name under -Wshadow.
     inline constexpr topology_id topology {};
   }
 
@@ -53,38 +47,11 @@ namespace kwk
     @ingroup topology
     @brief A metadata-bearing position unit over a shared base : an origin offset.
 
-    The `fiber` is the *topology* of a scalar (single-leaf) space. It lives at the intersection
-    between a product factor (field) of the space and the shared blob that backs it.
-
-    Like `shape` / `stride`, the fiber is a list of NTTP dimensions, each dimension carrying its
-    own value at compile time (absorbed, zero-storage, EBO-friendly) or marked dynamic by the
-    wildcard `kwk::_` (a runtime value stored in the fiber):
+    The topology of a scalar (single-leaf) space : the kind leads, the offset is its only state.
     @code
-    // A fiber at compile-time byte offset 24 : fully static, sizeof == 1.
-    kwk::fiber<float, 24u>;
-
-    // A fiber whose offset is filled at runtime (the bundle's per-field origins).
-    kwk::fiber<float, kwk::_> f;
+    kwk::fiber<float, 24u>;       // a fiber at compile-time byte offset 24 (fully static, sizeof ==
+  1) kwk::fiber<float, kwk::_> f;  // an offset filled at runtime (the bundle's per-field origins)
     @endcode
-
-    The KIND (`Element`) leads — a fiber always names its flattened scalar element, which can
-    never be `void`. The leaf's byte size is NOT a dimension : it is `sizeof(Element)`, a pure
-    type-level fact read by `byte_stride()`. The name is NOT a dimension either : it is implicit
-    in the space's kind (a record kind's field labels, positional for a tuple, `"0"` for a
-    scalar), read from the kind where the labels are needed — the fiber carries no label.
-
-    A fiber is NOT an accessor. The accessor is the coordinate *morphism* (the operation that maps
-    a position onto a physical index); the fiber is the *object* (the data slice / field metadata).
-    The accessor tells the collection *how to get* to an index; the fiber tells it *what is there*
-    (which field, at what offset, spanning how many bytes).
-
-    The fiber carries ONLY its origin and its leaf identity — the index-dependent part of the
-    byte address (the walk) is the space's AXES (`utility/layout/axes.hpp`), the byte-world
-    counterpart of the element stride, which the read receives as its own argument (together with
-    the shape). A bare fiber at origin 0 is the topology of every one-fiber space : a uniform
-    (scalar) collection (leaf 0 of its own single-leaf record), and a field view cut from a
-    product parent (its field's leaf, which KEEPS the parent's axes whole — the nested readout
-    included).
 
     ## Example:
     @include doc/vector.cpp
@@ -107,36 +74,27 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief The index of this fiber's leaf among the flattened leaves of the record its space's
-             axes name
+      @brief The index of this fiber's leaf among the flattened leaves of its axes' record
 
-      Every one-fiber space paces exactly one leaf of its axes' record : a scalar space paces
-      leaf `0` of its own single-leaf record (the default), a field view paces its field's leaf
-      of the PARENT's record, kept whole in the view's axes. The read routes through the axes'
-      per-leaf readout at this index — `leaf_step<leaf_index>` — when the axes' readout is
-      nested (the `nested_blocked` gate : a balanced nested record over a nested block
-      hierarchy), and takes the single-`W` walk with the fiber's own element size otherwise.
+      A one-fiber space paces exactly one leaf : a scalar paces leaf `0` of its own record, a
+      field view its field's leaf of the parent's, kept whole.
     **/
     //================================================================================================================
     static constexpr std::size_t leaf_index = Leaf;
 
-    // The read `operator()` below (fiber, base, index, axes) would otherwise HIDE the
-    // inherited identity `operator()(topology_id)` of the "field over itself" protocol. Re-expose
-    // it : the two overloads differ in arity, so resolution stays unambiguous (the `bundle_t`
-    // pattern).
+    // Re-expose the inherited identity `operator()(topology_id)` : the 4-arg read below would hide
+    // it, breaking the option bag's `field` requirement (the arities keep resolution unambiguous).
     using __::self_property<fiber_t<Element, Offset, Leaf>, __::topology_id, Element>::operator();
 
-    // The storage is VALUE-initialized in every ctor, never left default-initialized : a
-    // wildcard-form slot left default-initialized read back an indeterminate origin.
+    // The storage is VALUE-initialized in every ctor : a wildcard-form slot left
+    // default-initialized would read back an indeterminate origin.
     constexpr fiber_t()
         : storage_type()
     {
     }
 
-    // The (kind, offset) value pair, validated against the fiber's own static/dynamic pattern
-    // (a static slot takes a matching constant or a wildcard, a dynamic slot any convertible
-    // runtime value). The kind leads the value list (the CTAD guide deduces it from this first
-    // argument) — the value itself is a type tag, only its TYPE is read.
+    // The (kind, offset) pair : the kind is a type tag, only its TYPE is read ; the offset
+    // validates against the fiber's static / dynamic pattern.
     template<concepts::extent S0>
       requires(storage_type::template follow_mapping<kumi::tuple<S0>>())
     constexpr fiber_t(Element, S0 off)
@@ -160,7 +118,7 @@ namespace kwk
     /**
       @brief The in-blob byte size of this fiber's leaf.
 
-      Its contiguous per-element byte step. A pure type-level fact (`sizeof(Element)`) — not a
+      Its contiguous per-element byte step : a pure type-level fact (`sizeof(Element)`) — not a
       dimension, not a stored value.
 
       @return the per-element byte stride of the leaf.
@@ -172,9 +130,7 @@ namespace kwk
     /**
       @brief Exposes the fiber as its own topology
 
-      The shared topology interface — the SAME surface `bundle_t` exposes, so the collection
-      reads every space uniformly through `topology()`. A bare fiber is a single-leaf space :
-      one contiguous `Element` region at its origin, addressed by the shared index domain.
+      The same topology surface `bundle_t` exposes, so every space reads uniformly.
 
       @tparam Self the fiber's own type (value, lvalue or rvalue reference).
       @param self the fiber to expose.
@@ -210,11 +166,8 @@ namespace kwk
     /**
       @brief The element `step` bytes into the fiber's region
 
-      The shared RESOLVE step (the byte offset → typed reference), used by the fiber's own
-      `operator()` and by the bundle's per-leaf read : the region base (the blob base plus the
-      fiber's own origin) advanced by the index-dependent byte step, reinterpreted to the scalar
-      type and `std::launder`-ed. Constness is carried by `Base` — a `std::byte const*` yields
-      `Element const*`, a `std::byte*` yields `Element*`, so no const_cast is ever needed.
+      The shared read of the fiber's `operator()` and the bundle's per-leaf read : base + the
+      fiber's origin advanced by the byte step, reinterpreted and `std::launder`-ed.
 
       @tparam Self the self type.
       @tparam Base the base pointer type.
@@ -235,15 +188,8 @@ namespace kwk
     /**
       @brief The `index`-th point of the space the fiber covers, over the blob base
 
-      A reference to the scalar `Element`. The space's AXES are THREADED from the enclosing
-      collection for interface uniformity with `bundle_t` : the index-dependent byte step is
-      the axes' own per-leaf readout at the fiber's own leaf. When the axes' readout is nested
-      (the `nested_blocked` gate — a balanced nested record over a nested block hierarchy, as
-      a field view keeps the parent's axes whole), the fiber addresses its leaf `leaf_index`
-      through the axes' NESTED per-leaf readout (`leaf_step`), the same formula the bundle's
-      `get<J>` uses for its per-leaf read. Otherwise the single-`W` walk with the fiber's own
-      element size threaded in — so a flat one degenerates to the contiguous
-      `index · sizeof(Element)` walk and a blocked one decomposes against the inner block.
+      A reference to the scalar `Element` ; the byte step is the axes' per-leaf readout at the
+      fiber's own leaf.
 
       @tparam Self the self type.
       @tparam Base the base pointer type.
@@ -281,9 +227,8 @@ namespace kwk
   using fiber = fiber_t<Element, Offset>;
 
   //====================================================================================================================
-  // CTAD : the kind leads (a fiber always names its scalar element), the trailing value is the
-  // offset, mapped to its NTTP by the shared `as_dimension_v` rule (a compile-time value keeps
-  // its constant, a runtime value — or the wildcard — becomes `kwk::_`).
+  // CTAD : the kind leads ; the trailing offset maps to an NTTP via the shared `as_dimension_v`
+  // (a compile-time value keeps its constant, a runtime one — or the wildcard — becomes `kwk::_`).
   template<typename E, concepts::deep_extent S0>
   fiber_t(E, S0&&) -> fiber_t<E, __::as_dimension_v<std::unwrap_ref_decay_t<S0>>>;
 } // namespace kwk

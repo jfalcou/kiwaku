@@ -19,10 +19,8 @@ namespace kwk
     @ingroup meta-utility
     @brief Tiling modifier : a tiling scheme (the solver) bound to a tile's shape and stride.
 
-    A `tiler` wraps a tiling *solver* (`kwk::pave` / `kwk::overlap`) together with the tile's
-    shape and stride, which are carried by the type only (re-materialized as `Shape{}` /
-    `Stride{}` when the tiler is applied). Applied to a layout through `layout[tiler]`, the
-    solver rewrites the layout according to the scheme.
+    Wraps a tiling *solver* (`kwk::pave` / `kwk::overlap`) with the tile's shape and stride,
+    carried by the type only ; `layout[tiler]` applies the rewrite.
 
     @tparam T the solver (tiling scheme) type.
     @tparam Shape the tile's shape.
@@ -33,8 +31,7 @@ namespace kwk
   {
     using solver_t = T;
 
-    // The tile's shape/stride are carried by the type only (re-materialized as `Shape{}` /
-    // `Stride{}` when the tiler is applied) : the single stored state is the solver itself.
+    // Shape/stride are carried by the type only : the single stored state is the solver.
     constexpr tiler(T solver, Shape const&, Stride const&) noexcept
         : T(solver)
     {
@@ -56,9 +53,7 @@ namespace kwk
     @brief Paving tiling scheme : the full-tile grid merged with the per-leaf leftover.
 
     `(lhs / rhs) && (lhs % rhs)` : for a tensor-tiled layout `lhs == A * rhs`, the tensor
-    quotient recovers the grid `A` of full tiles, and the remainder keeps what is left of each
-    leaf mode after tiling (the tile's own modes degenerate to 0). The result is the nested
-    `{ grid, leftover }` layout.
+    quotient recovers the grid `A` of full tiles, the remainder the per-leaf leftover.
   **/
   //====================================================================================================================
   struct paving_t
@@ -75,9 +70,8 @@ namespace kwk
     @ingroup meta-utility
     @brief Overlapping tiling scheme : the leading block merged with the per-leaf leftover.
 
-    `(lhs - rhs) && (lhs % rhs)` : the direct-sum inverse takes the leading block (which keeps
-    its own, unscaled stride) instead of the tensor quotient; the remainder is the same
-    per-leaf leftover as in `kwk::pave`.
+    `(lhs - rhs) && (lhs % rhs)` : the direct-sum inverse keeps the leading block (with its own
+    stride) instead of the tensor quotient ; the remainder matches `kwk::pave`.
   **/
   //====================================================================================================================
   struct overlap_t
@@ -95,9 +89,7 @@ namespace kwk
     @ingroup meta-utility
     @brief Tiler factory : a tiling scheme CPO bound to a tile's shape and stride.
 
-    `tiles(shape, stride)` (or `tiles(shape)`, with the canonical row-major stride) builds a
-    `kwk::tiler` applying the wrapped scheme; `tiles[other_scheme]` switches the scheme. The
-    built tiler is applied to a layout through `layout[tiler]`.
+    `tiles(shape)` takes the canonical row-major stride ; `tiles[scheme]` switches the scheme.
 
     @tparam T the solver (tiling scheme) type.
 
