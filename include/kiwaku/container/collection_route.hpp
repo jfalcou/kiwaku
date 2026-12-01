@@ -32,75 +32,21 @@ namespace kwk
 {
   namespace __
   {
-    // ── The builder's collection route : a collection as the source of a view / table ───────
-    //
-    // The builder's construction contract is one option bag -> one collection, in three phases :
-    // take the source's resolved properties, check the user's options are compatible with them,
-    // and assemble the collection. A bag whose `source` slot holds a COLLECTION is the special
-    // case : a collection is a source in its own right (`kwk::source = my_collection` — the only
-    // route to a view / table over a collection), held by pointer in a shallow
-    // `__::collection_source_option`, and it ALREADY carries its resolved options (its component
-    // pack), so the route takes them directly off the collection's public interface — its kind,
-    // the storage order RECOVERED from its stored layout (`source_order_of`), its shape, its OWN
-    // accessor (the whole pipeline verbatim, the one value that carries its entire addressing
-    // mode) — rather than extracting raw properties and computing them as the byte-region
-    // sources do. `collection_bag` re-expresses those taken options as a plain option bag, the
-    // user's bag is merged over it (`right_merge`, the user wins), and the merged bag is folded
-    // by the single shared `derive_layout` / `make_pack` — so the collection route and the
-    // byte-region route share one pipeline, differing only in how the base bag is taken.
-    //
-    // The user may override only what is compatible : a shape whose region fits the collection's,
-    // an explicit stride whose cosize fits the collection's region (a free embedding — it need
-    // not be the canonical one), the collection's own kind and recovered order, the whole
-    // pipeline (a `kwk::__::pipeline` field — the only way to change its addressing), and an
-    // `offset` — a flat element position that anchors the built space at a point of the
-    // collection's region (a sub-view / sub-table). A single stage is not patchable over a
-    // collection : the pipeline rides verbatim, so there is no stage slot to replace.
-    //
-    // The value source is re-pointed at the built region : a storage-backed collection re-points
-    // its data (a uniform space shifts the base itself, a product re-bases its per-leaf origins
-    // in the carried bundle), a function-backed collection stays function-backed (a view keeps
-    // the callable — re-wrapped in an `offset_callable` when the offset is non-zero — and a
-    // table fills its fresh region from it). Everything the route reads of the collection goes
-    // through the collection's public interface (`collection()` on the option, the collection's
-    // own member access and slot facts behind it). A byte region — the pointer / array / range /
-    // IL sources — is a different value of the same `source` slot.
-    //
-    // The storage order is never a user-facing input for a collection source : the collection
-    // stores no order (it is a construction-time fact, folded into the carried axes and bundle),
-    // so the recovered order is a product's stored arrangement or a scalar's (shape, stride)
-    // readout.
-    //
-    // A `static_assert` in the builder body is a hard error even in a SFINAE context (the
-    // factory's deduced return type forces the body to instantiate inside a `requires`
-    // expression), so the type-level compatibility of a collection source with the user's option
-    // fields is a TRAIT : the `view_type` / `table_type` factories constrain their signature with
-    // it (`__::valid_options`), and an incompatible bag is simply not constructible. The runtime
-    // residuals — a canonical source stride, a dynamic-shape region fit, an offset that runs
-    // past the region, a user stride whose cosize runs past the region — stay in
-    // `check_collection_source` (KWK_ERROR).
 
-    // NOTE : GCC 16 misclassifies a dependent nested name written DIRECTLY in a template
-    // argument list as a value ("type/value mismatch ... expected a type"), so every such
-    // name below is first introduced through a plain `using` alias and only the simple
-    // alias ever enters a template argument.
-    // The sub-view offset field : the default-wrapped `kumi::field<offset_id, T>`, recognized by
-    // its identifier alone (no other option names `offset_id`).
+    // GCC 16 type/value-mismatch : give a dependent nested name a `using` alias before it
+    // enters a template argument list.
     template<typename O>
     concept is_offset_field = std::is_same_v<slot_id_of<O>, offset_id>;
 
-    // The (empty) value carrier of a type : the type-level source routing below reads the bag's
-    // slots as TYPES (the `valid_options` factory constraint, the builder's
-    // `bag_holds_collection` routing), and a constexpr function / `kumi::fold_left` carries
-    // values only — a type travels as a value of this empty wrapper, read back off its `type`.
+    // An empty value carrier : a type travels a constexpr fold as a value, read back off its
+    // `type`.
     template<typename T> struct type_value
     {
       using type = T;
     };
 
-    // The value type a bag's `source` slot holds (void when the slot is absent) : read
-    // off the slot's `maybe` binder's held value without naming the absent slot's `.value` (a
-    // source-less bag is a `maybe<void>` with no value member).
+    // The bag's `source` value (void when the slot is absent) : the `maybe` binder's `.value`,
+    // unnamed when absent.
     template<typename M> static constexpr auto slot_value_of()
     {
       if constexpr(requires(M const& m) { m.value; })
@@ -128,13 +74,8 @@ namespace kwk
       using acc_t    = std::remove_cvref_t<decltype(std::declval<C const&>()->accessor())>;
     };
 
-    // A bag that re-bases a PARAMETRIC collection source : the curve over the sub-region is not
-    // the source's curve restricted to the slice, so the construction is refused at the type
-    // level. The factory constraint (`valid_options`) already rejects such a bag; this is the
-    // signature-level backstop for the sub-view / slicer routes, which call the builder directly
-    // (unconstrained). The concept is SFINAE-safe : a bag whose source is not a parametric
-    // collection fails one of the three terms (not a collection, no offset, or not parametric)
-    // and is simply false.
+    // Refused : the curve over a re-based sub-region is not the source's curve restricted to the
+    // slice.
     template<typename Bag>
     concept parametric_rebase =
         bag_holds_collection<Bag> &&
@@ -142,12 +83,8 @@ namespace kwk
         source_components<std::remove_cv_t<typename source_slot_t<decltype(get<kwk::source>(
             std::declval<Bag const&>()))>::element_type>>::acc_t::parametric_sink;
 
-    // Whether the collection KEEPS THE PARENT'S multi-leaf axes whole (a field view, or a
-    // sub-view of one) : a leaf-only kind cannot re-derive that record geometry, so the
-    // sub-view carries the parent's axes verbatim (its leaf index is kept readout
-    // information). The structural test is the discriminator : a plain scalar space's axes pace
-    // a one-leaf record (the kind itself), a field view's axes pace the PARENT's multi-leaf
-    // record — the record the axes name and the kind's own leaf count disagree.
+    // A field view keeps the parent's multi-leaf axes : a leaf-only kind cannot re-derive that
+    // geometry.
     template<kwk::__::collection_like C>
     inline constexpr bool keeps_parent_axes_v = []()
     {
@@ -156,23 +93,10 @@ namespace kwk
       return axes_t::leaf_count != kwk::__::leaf_count_v<kind_t>;
     }();
 
-    // The storage order the collection source is laid out in, recovered from its stored layout :
-    //  - a product source carries its order in its stored axes — the option type the axes were
-    //    inferred under, read directly (a view never changes the order) ;
-    //  - a scalar source's order is read off its (shape, stride) : the canonical order whose
-    //    stride matches — row-major when both match (a 1-D source, where the order is
-    //    unobservable) or the shape is dynamic (the match defers to the runtime check in
-    //    `check_collection_source`). A static source whose stride matches no canonical order
-    //    yields `no_match_order` : the source is non-canonical and the factory constraint
-    //    rejects it (SFINAE-soft).
     struct no_match_order
     {
     };
 
-    // The stride-match comparison : the canonical stride of `Shp` under `Ord` equals `Str`.
-    // Formed only when the order is a real order and the (shape, stride) pair is fully static :
-    // the default (no match) is the answer otherwise, no expression formed. The single
-    // comparison primitive behind both `canonical_stride_order` and `source_canonical`.
     template<typename Shp, typename Str, typename Ord>
     static constexpr bool canonical_stride_match() noexcept
     {
@@ -182,10 +106,6 @@ namespace kwk
       else return (kwk::to_stride(Shp {}, Ord {}) == Str {});
     }
 
-    // The canonical-order match of a (shape, stride) pair : row-major first (the default — it
-    // also answers a 1-D shape, where row and column match, and a dynamic pair, where the
-    // runtime check in `check_collection_source` decides), column-major second,
-    // `no_match_order` when a fully static pair matches neither.
     template<typename Shp, typename Str> struct canonical_stride_order
     {
       using row_order_t = std::remove_cv_t<decltype(kwk::row_major_order)>;
@@ -215,11 +135,8 @@ namespace kwk
     template<kwk::__::collection_like C>
     using source_order_of_t = typename source_order_of<C>::type;
 
-    // The storage-order constant of a recovered order type : the presets share their types
-    // (`soa_order` is `row_major_order`, `aos_order` is `column_major_order`), so the three
-    // arrangement types name every recovered order. A `no_match_order` here means the source
-    // slipped past the factory constraint (a direct `kwk::builder` call) — a hard error with
-    // the message the runtime check would throw.
+    // The presets share types (`soa_order` IS `row_major_order`) : the three arrangements name
+    // every recovered order.
     template<typename Order> constexpr auto order_constant() noexcept
     {
       static_assert(!std::same_as<Order, no_match_order>,
@@ -230,18 +147,6 @@ namespace kwk
       else return kwk::aosoa_order;
     }
 
-    // The region fit of a required region (laid out by `Axes` over `ReqShp`, `req_count`
-    // elements) against a source region (the same axes over `BaseShp`, `base_count` elements) :
-    // the required region's bytes against the source's, and the fit — never more bytes than the
-    // source, and for a product kind an EXACT byte match when `Exact` (the source's record count
-    // is kept, the byte copy paces the leaf blocks on it) : a re-based product (an `offset`
-    // present) is fit-only, the per-leaf fill / borrow handling the sub-count. Both regions are
-    // measured in the source's OWN axes : every valid source carries the axes its (kind,
-    // recovered order) derives, so one axes type serves both sides (a field view — the one source
-    // that keeps a foreign parent's axes — is not a valid source, `fresh_source` rejects it). The
-    // one shared computation of the type-level `region_fit` gate (which reads `fits`) and the
-    // runtime backstop in `check_collection_source` (which reads `required` / `available` to keep
-    // its two distinct messages).
     struct region_fit_result
     {
       std::size_t required;
@@ -260,9 +165,6 @@ namespace kwk
                   (!kumi::concepts::product_type<Kind> || !Exact || required == available)};
     }
 
-    // The region fit of the merged shape over the source's region, anchored at the origin. A
-    // shape with a dynamic extent defers to the runtime check in `check_collection_source`; a
-    // fully static pair is decided here.
     template<kwk::__::collection_like C, typename Shp, bool Exact = true>
     static constexpr bool region_fit() noexcept
     {
@@ -279,9 +181,6 @@ namespace kwk
             .fits;
     }
 
-    // A source is canonical when its stored stride is the canonical one for its recovered order.
-    // A static source is decided here (type-level) ; an undecidable source (a dynamic shape or
-    // stride) defers to the runtime check in `check_collection_source`.
     template<kwk::__::collection_like C> static constexpr bool source_canonical_of() noexcept
     {
       using shape_t  = source_components<C>::shape_t;
@@ -294,11 +193,8 @@ namespace kwk
     template<typename C>
     concept source_canonical = source_canonical_of<C>();
 
-    // The value a slot carries : a bare option is its own value, but a slot stored wrapped in a
-    // `kumi::field` (the finder / base_index / traversal / continuous settings) carries the
-    // field's payload (a `kumi::field` is the only slot type naming an `inner_type`). The read
-    // is a function, not a `conditional_t` alias : `conditional_t` forms both branches as
-    // template arguments, so it would name the `inner_type` of an unwrapped slot and hard-fail.
+    // Slot value : a `kumi::field` wrapper carries its payload (`inner_type`) — read by
+    // function, not `conditional_t`.
     template<typename O>
     concept wrapped_slot = requires { typename std::remove_cvref_t<O>::inner_type; };
     template<typename O> static constexpr auto slot_payload_of()
@@ -310,29 +206,8 @@ namespace kwk
     template<typename O>
     using slot_payload_t = typename std::remove_cvref_t<decltype(slot_payload_of<O>())>::type;
 
-    // One user option field against the collection source : the ALLOWLIST of the fields a view /
-    // table may carry alongside the source, each on its own terms —
-    //   + `kwk::source`       : the source itself (its compatibility is `fresh_source`'s) ;
-    //   + `kwk::offset`       : the flat element anchor of the sub-view / sub-table (a rebase) —
-    //                           over a non-parametric source only (the curve over the sub-region
-    //                           is not the source's curve restricted to the slice) ;
-    //   + `kwk::of_shape`     : the region must fit the source's, and only over a FLAT,
-    //                           non-parametric source (one contiguous, canonically-strided
-    //                           region — the curve over a re-shaped parametric source is not the
-    //                           source's curve restricted to the slice) ; a re-based product
-    //                           (an `offset` present) is fit-only, a non-re-based product keeps
-    //                           its record count (exact match) ;
-    //   + `kwk::of_stride`    : a free embedding — any stride of the shape's dimensionality,
-    //                           its cosize bounded against the source's region by the runtime
-    //                           span fit in `check_collection_source` ;
-    //   + `kwk::as<K>`        : the source's own kind ;
-    //   + `kwk::storage_order` : the source's recovered order ;
-    //   + `kwk::__::pipeline` : the WHOLE pipeline replaced verbatim (the one way to change the
-    //                           source's addressing).
-    // Every other field is rejected : a single stage (`kwk::boundary` / `kwk::traversal` /
-    // `kwk::continuous` / `kwk::base_index` — the pipeline is the unit of replacement, not a
-    // stage), an addressing mode (a finder, a callable), an allocator (a view borrows, a table
-    // owns through the factory's own flag).
+    // The allowlist : source / offset / shape / stride / kind / recovered order / the whole
+    // pipeline — the unit of replacement, a single stage or addressing mode refused.
     template<kwk::__::collection_like C, typename O, bool Rebase>
     static constexpr bool field_ok_of() noexcept
     {
@@ -351,9 +226,7 @@ namespace kwk
       if constexpr(std::is_same_v<id_t, source_id> || std::is_same_v<id_t, accessor_id> ||
                    std::is_same_v<id_t, stride_id>)
         return true;
-      else if constexpr(std::is_same_v<id_t, offset_id>)
-        // The curve over the sub-region is not the source's curve restricted to the slice.
-        return !parametric_base;
+      else if constexpr(std::is_same_v<id_t, offset_id>) return !parametric_base;
       else if constexpr(std::is_same_v<id_t, shape_id>)
         return region_fit<C, val_t, !Rebase>() &&
                (std::is_same_v<val_t, base_shape_t> || (flat_base && !parametric_base));
@@ -366,17 +239,9 @@ namespace kwk
         return std::is_same_v<val_t, base_order_t>;
       else return false;
     }
-    // A non-collection `C` makes the helper's constraint fail : the concept is simply false.
     template<typename C, typename O, bool Rebase = true>
     concept field_ok = field_ok_of<C, O, Rebase>();
 
-    // A collection is a FRESH source when it holds no finder (an associative source addresses
-    // its region by key, not by position — a managed view derives positional addressing), its
-    // topology and axes are the ones a fresh build of its (kind, recovered order, shape) gives
-    // (a sliced / field-view source carries its region offset in the bundle or its kept parent
-    // axes — a managed view re-derives them from the region start, so those sources stay on
-    // `inner_view` / `get<I>` / the slicer), and its layout is canonical. The pipeline is NOT
-    // part of the check : it rides the merged bag verbatim.
     template<kwk::__::collection_like C> static constexpr bool fresh_source_of() noexcept
     {
       using kind_t       = source_components<C>::kind_t;
@@ -390,14 +255,11 @@ namespace kwk
       return !C::has_finder && std::same_as<topo_t, fresh_topo_t> &&
              std::same_as<axes_t, fresh_axes_t> && source_canonical<C>;
     }
-    // A non-collection `C` makes the helper's constraint fail : the concept is simply false.
     template<typename C>
     concept fresh_source = fresh_source_of<C>();
 
-    // The collection a field holds as a source (void for every non-collection-source field) : a
-    // `collection_source_option` names its held collection as `element_type`. Function-form, not
-    // a `conditional_t` alias : the branch naming `element_type` must not be formed for a wrapped
-    // non-collection-source slot — a `kumi::field` wrapper names no `element_type` of its own.
+    // Function-form, so `conditional_t` never forms the `element_type` of a non-collection-source
+    // slot.
     template<typename O> static constexpr auto source_of_of()
     {
       if constexpr(is_collection_source_option<O>)
@@ -407,10 +269,8 @@ namespace kwk
     template<typename O>
     using source_of_t = typename std::remove_cvref_t<decltype(source_of_of<O>())>::type;
 
-    // The collection the pack's source slot holds (void when the pack carries no collection
-    // source) : a left fold over the per-field sources, the non-void operand winning (a void is
-    // the identity). `kumi::fold_left` because the accumulator's type evolves (void -> C on the
-    // first non-void source) : each step re-deduces the carried value.
+    // The held collection (void when none) : left fold, the non-void operand winning (void is the
+    // identity).
     template<typename... Opts> static constexpr auto held_source_of()
     {
       return kumi::fold_left(
@@ -426,11 +286,8 @@ namespace kwk
     template<typename... Opts>
     using held_source_t = typename std::remove_cvref_t<decltype(held_source_of<Opts...>())>::type;
 
-    // A pack of option fields (a factory's argument list) : compatible when it carries no
-    // collection source, or (carrying one) when the source is a fresh source and every field is
-    // on the source's allowlist. With no collection source the only restriction is an `offset`
-    // field (an offset needs a collection source to anchor against — a byte region names no
-    // element extent), so every other field is allowed as a plain byte-region build.
+    // Without a collection source the only restriction is `offset` : it needs a source collection
+    // to anchor against.
     template<typename C, typename... Opts> static constexpr bool valid_options_of() noexcept
     {
       constexpr bool rebase = (is_offset_field<Opts> || ...);
@@ -448,21 +305,8 @@ namespace kwk
           get<kwk::offset>(bag).value_or(kwk::__::offset_option {0}));
     }
 
-    // The option bag a view / table over a collection derives from the collection itself : the
-    // collection's kind, the storage order recovered from its stored layout, the merged shape
-    // (the user's `of_shape` ?: the collection's own), the collection's OWN accessor (the whole
-    // pipeline verbatim — the one value that carries the collection's entire addressing mode),
-    // the RE-POINTED value source, the finder (an associative / slicer route), and — for a
-    // re-based product VIEW — the re-based per-leaf bundle and the merged axes. The user's own
-    // bag is merged under it (`right_merge`, the user wins), the source field consumed (the
-    // value source is re-pointed here, not the user's).
-    //
-    // The value source is re-pointed at the built region : a storage-backed PRODUCT keeps the
-    // collection option (the region is borrowed by a view / filled per-leaf by a table, both
-    // through the collection's own topology); a storage-backed SCALAR re-points its data (a byte
-    // shift in the collection's own axes over its own shape, when re-based); a FUNCTION-BACKED
-    // collection stays function-backed (a view keeps the callable — re-wrapped in an
-    // `offset_callable` when re-based — and a table fills its fresh region from it).
+    // The collection-derived bag : kind, recovered order, merged shape, whole accessor, the
+    // re-pointed value source — the user's bag merged on top.
     template<kwk::__::collection_like Col, typename Bag>
     [[nodiscard]] constexpr auto collection_bag(Col& col, Bag const& bag)
     {
@@ -474,10 +318,6 @@ namespace kwk
 
       constexpr bool is_product        = kumi::concepts::product_type<kind_t>;
       constexpr bool function_backed   = Col::has_generator;
-      // A field view (or a sub-view of one) carries a LEAF kind but the PARENT's multi-leaf axes
-      // : a leaf-only kind cannot re-derive that record geometry, so the sub-view keeps the
-      // parent's axes whole and carries the bare fiber verbatim (its leaf index is kept readout
-      // information).
       constexpr bool keeps_parent_axes = keeps_parent_axes_v<Col>;
       constexpr bool owns_region       = owns_region_of<Bag>;
       constexpr bool rebase            = decltype(get<kwk::offset>(bag))::has_value;
@@ -504,11 +344,8 @@ namespace kwk
         }
         else
         {
-          // The re-point, in the collection's own axes over its own shape : a field view (or a
-          // sub-view of one) takes the per-leaf readout at its fiber's leaf index (the nested
-          // readout when the record is itself nested, byte-identical to the single-`W` walk
-          // otherwise), a plain scalar space the single-`W` walk with its own element size. A
-          // non-re-based sub-view shifts by nothing.
+          // The re-point : per-leaf readout at the fiber's leaf index (a field view), the
+          // single-`W` walk otherwise.
           auto const shift = [ & ]
           {
             if constexpr(!rebase) return kwk::config::position_type {0};
@@ -527,11 +364,8 @@ namespace kwk
         else return kumi::tuple<> {};
       }();
 
-      // The rebase extras : for a re-based product VIEW, the per-leaf bundle is re-based (each
-      // leaf's origin shifts by its `leaf_step` at the offset, computed in the collection's own
-      // axes over its own shape) and the axes are re-derived over the merged shape. A table
-      // re-derives its own bundle (a fresh region can't carry parent-relative origins), a scalar
-      // re-derives its bare fiber.
+      // Re-based product view : per-leaf origins shifted, axes re-derived over the merged
+      // shape ; a table owns a fresh region and re-derives its own bundle.
       auto const rebase_extras = [ & ]
       {
         if constexpr(is_product && rebase && !owns_region)
@@ -550,10 +384,6 @@ namespace kwk
         else return kumi::tuple<> {};
       }();
 
-      // The field-view extras : a field view (or a sub-view of one) keeps the parent's axes whole
-      // and carries the bare fiber verbatim (its leaf index is kept readout information — a
-      // re-derivation would lose it). A plain scalar space re-derives both from its (kind, shape,
-      // order), so it carries nothing.
       auto const scalar_extras = [ & ]
       {
         if constexpr(!is_product && keeps_parent_axes)
@@ -571,23 +401,6 @@ namespace kwk
           kumi::cat(base_fields, KWK_FWD(finder), KWK_FWD(rebase_extras), KWK_FWD(scalar_extras)));
     }
 
-    // The RUNTIME compatibility gates for a view / table over a collection source. The
-    // type-level facts (a fresh topology / axes, the static-geometry region fit, the static
-    // canonicality) are a SFINAE-soft constraint on the factories (`__::valid_options`) — a
-    // `static_assert` here would be a hard error even in a SFINAE context. Only the facts a
-    // value decides remain :
-    //  - the source is laid out in its canonical stride, where its (shape, stride) is dynamic;
-    //  - the offset does not run past the source's region;
-    //  - a re-based view over a blocked (AoSoA / tiled) source keeps the source's block
-    //    structure (anchors on a block boundary, the window paces its blocks whole or stays
-    //    inside the anchored block);
-    //  - the region fit, where the merged shape carries a dynamic extent (and the product
-    //    record count, for a non-re-based product);
-    //  - the window's span (the explicit stride's cosize over the merged shape) fits the
-    //    source's remaining range — for a rebase and a re-interpretation alike (an explicit
-    //    of_stride is a free embedding : it need not be canonical, only bounded).
-    // The window's span : the explicit stride's cosize over the merged shape — the flat
-    // element count the window walks (a canonical stride spans exactly the shape's count).
     template<typename Shp> struct span_of_stride_fn
     {
       Shp                                 shp;
@@ -610,9 +423,8 @@ namespace kwk
       constexpr bool owns_region = owns_region_of<Bag>;
       auto const     off         = rebase_offset_of(bag);
 
-      // A source whose (shape, stride) is not fully static is checked at runtime : the canonical
-      // stride for its recovered order (a static source was already decided by the type-level
-      // gate in `fresh_source`).
+      // A dynamic (shape, stride) is checked at runtime : a static source was decided by the
+      // type-level gate.
       if constexpr(!(concepts::fully_static<shape_t> && concepts::fully_static<stride_t>))
         if(col->stride() != kwk::to_stride(col->shape(), order_constant<order_t>()))
           KWK_ERROR("[KWK] - a view / table over a collection source requires the source laid out "
@@ -622,70 +434,24 @@ namespace kwk
       using shp_t                = std::remove_cvref_t<decltype(shp)>;
       constexpr bool static_geom = concepts::fully_static<shp_t> && concepts::fully_static<shape_t>;
 
-      // The offset runs past the source's region : a flat element anchor beyond the last element.
-      // The guard precedes the (unsigned) subtraction.
+      // The offset runs past the region : the guard precedes the (unsigned) subtraction.
       auto const     source_count = static_cast<kwk::config::position_type>(col->shape().size());
       if(off > source_count)
         KWK_ERROR("[KWK] - the offset runs past the source collection's region");
       auto const available_count = source_count - off;
 
-      // The runtime fit, two distinct checks by whether the region is re-based :
-      //  - A REBASE (an `offset` present) is a sub-view : the flat indices it accesses —
-      //    off + dot(c, S) for c in [0, shp) — span the view's stride's cosize over the merged
-      //    shape, and that span must lie within the source's element range [off, source_count).
-      //    This is a flat-element check, not a byte-region check : the elements are counted in
-      //    the source's element index even when they are not contiguous in bytes (a nested /
-      //    blocked layout, a field view paced through the parent's per-leaf readout). The offset
-      //    is a value, not a type, so a rebase is decided here even over fully static geometry
-      //    (the type-level fit compares against the source's FULL region).
-      //  - A NON-REBASE with a dynamic extent is the runtime twin of the type-level `region_fit`
-      //    (the shared `region_fit_of` computation) : the view's origin-anchored region must fit
-      //    the source's, measured in the source's own byte geometry — its derived (kind, shape,
-      //    order) axes, the kept axes for every source except a field view, which keeps the
-      //    PARENT's multi-leaf axes whole (mismatched with its scalar kind). A product keeps its
-      //    record count (an exact byte match).
-      // The window's span : the explicit stride's cosize over the merged shape (a canonical
-      // stride spans exactly shp.size()). An explicit of_stride is a free embedding — it may
-      // span more flat elements than the shape — so a BORROWED view must fit the span (not
-      // the shape) against the source's remaining range (an owning table sizes its region by
-      // the cosize and needs only the shape's element count from the source — the trailing
-      // check below bounds it by the position count).
       auto const span = get<kwk::of_stride>(bag)
                             .transform(span_of_stride_fn<shp_t> {shp})
                             .value_or(static_cast<kwk::config::position_type>(shp.size()));
 
       if constexpr(rebase)
       {
-        // A re-based VIEW over a BLOCKED source (AoSoA / tiled SoA — a product, or a field view
-        // keeping the parent's blocked axes whole) re-points its base at the source's blocked
-        // readout for the rebase offset, then reads the sub-region through the reading the
-        // window's OWN shape carries over the source's axes. It composes only when that reading
-        // matches the source's block `W` (its inner-group extent, a static fact) :
-        //  - A BLOCKED window (a static shape the source's axes pace in blocks — a whole row, a
-        //    grid row of tiles) paces the source's blocks whole, in order, from the anchored
-        //    block : it keeps the block structure when the anchor lands on a block boundary and
-        //    its inner extent IS the block (a mid-block anchor starts a block run inside the
-        //    previous block, a shorter inner extent re-splits the block) — and any window size
-        //    then composes, the region-fit check below bounding the tail.
-        //  - A FLAT window (a dynamic window, whose shape hides the runtime block, or a static
-        //    one the source's axes pace flat — a standalone tile group, whose leaf block is
-        //    contiguous) walks linearly from the anchored leaf origin : valid only up to that
-        //    leaf run's boundary, so the anchor's within-block position plus the window's span
-        //    must not cross the block (past it the flat walk lands in the sibling field's block
-        //    and misreads the records).
-        // The flat (AoS / SoA) source is linear in the flat index and composes for any off, the
-        // TABLE route fills through the source's own topology at the rebase offset, and a plain
-        // scalar view paces its own flat axes (never blocked) — so only a blocked reading is
-        // gated. The NESTED blocked reading paces the leaves through a block-length hierarchy
-        // the single-`W` test cannot express, so it is left to its own (pre-existing)
-        // composition, not rejected here.
         if constexpr(!owns_region && axes_t::template blocked<shape_t>() &&
                      !axes_t::template nested_blocked<shape_t>())
         {
           constexpr std::size_t W = kwk::__::last_extent<shape_t>();
-          // A blocked window keeps the source's block structure (its inner extent is the block,
-          // the anchor lands on a block boundary) ; a flat window stays inside the source block
-          // the anchor lands in.
+          // A blocked window keeps the source's block structure ; a flat window must stay
+          // inside the block the anchor lands in.
           bool const            keeps_block =
               axes_t::template blocked<shp_t>()
                   ? off % W == 0 && kwk::__::last_extent<shp_t>() == W
@@ -708,15 +474,6 @@ namespace kwk
             KWK_ERROR("[KWK] - a product view / table keeps the source collection's record count");
       }
 
-      // The span fit, one check for both routes : the window's reach into the source must not
-      // run past the source's remaining range — [off, source_count) for a rebase, the whole
-      // region for a re-interpretation (off == 0). The reach is the span (the explicit
-      // stride's cosize over the merged shape) for a BORROWED view, whose reads resolve
-      // positions straight into that span, and the shape's position count for an OWNING table,
-      // which sizes its region by the cosize and reads one source element per position (a
-      // gapped cosize is fine). A canonical stride spans exactly shp.size(), so a canonical
-      // window is already bounded by the region fits above ; a free embedding may span more
-      // flat elements, and this is the check that bounds it against the source.
       auto const required =
           owns_region ? static_cast<kwk::config::position_type>(shp.size()) : span;
       if(required > available_count)

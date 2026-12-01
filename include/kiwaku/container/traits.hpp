@@ -15,8 +15,8 @@ namespace kwk
     @ingroup container
     @brief The shape type carried by a collection
 
-    Reaches *through* a collection's `properties` object (via `operator->`), so it gives the
-    proper type regardless of which storage/bundle/accessor the collection is built upon.
+    Read through the collection's `operator->` properties object, so it is the type regardless
+    of which storage / bundle / accessor the collection is built upon.
 
     @tparam T a collection type.
   **/
@@ -90,8 +90,8 @@ namespace kwk
     @ingroup container
     @brief The element type of a collection's kind
 
-    The kind's `element_type` : a scalar for a uniform collection, the record itself for a
-    product (SoA) one.
+    The kind's `element_type` : a scalar for a uniform collection, the record for a product (SoA)
+    one.
 
     @tparam T a collection type.
   **/

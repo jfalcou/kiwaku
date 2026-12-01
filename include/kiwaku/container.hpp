@@ -13,7 +13,7 @@ namespace kwk
   //! @defgroup container Containers
   //! @brief KIWAKU containers
   //!
-  //! This module gathers the various container classes and helpers provided by KIWAKU.
+  //! Container classes and helpers : traits, builder, collection, generator, view, table.
   //====================================================================================================================
 }
 
