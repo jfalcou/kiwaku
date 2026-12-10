@@ -1,0 +1,242 @@
+//======================================================================================================================
+//! @file
+/*
+  KIWAKU - Shape Up Your Data
+  Copyright : KIWAKU Project Contributors
+  SPDX-License-Identifier: BSL-1.0
+*/
+//======================================================================================================================
+#pragma once
+
+#include <kiwaku/detail/type_traits.hpp>
+#include <kiwaku/utility/numeric/wildcard.hpp>
+
+namespace kwk::__
+{
+  //====================================================================================================================
+  // Compute a compile-time map of dynamic/static dimensions
+  //====================================================================================================================
+  template<kumi::concepts::product_type T> consteval auto compute_storage_map()
+  {
+    struct storage_map
+    {
+      int           data[ kumi::size_v<T> ] = {};
+
+      consteval int operator[](int i) const { return data[ i ]; }
+    } map;
+
+    int  storage_idx = 0, logical_idx = 0;
+
+    auto step = [ & ]<typename E>(E&)
+    {
+      map.data[ logical_idx ] = !std::is_empty_v<E> ? storage_idx++ : -1;
+      logical_idx++;
+    };
+
+    auto v = kumi::values_of(T {});
+    kumi::for_each(step, v);
+
+    return map;
+  }
+
+  // Empty-product base, distinct per instantiation : a shared kumi::tuple<> base would block the
+  // EBO of two.
+  template<typename... Ts> struct empty_product
+  {
+    template<typename... Us> constexpr empty_product(Us&&...) noexcept {}
+  };
+
+  template<typename... Ts>
+  using mixed_type = __::conditional_t<(std::is_empty_v<Ts> && ...),
+                                       empty_product<Ts...>,
+                                       decltype(kumi::filter_not<std::is_empty>(
+                                           std::declval<kumi::tuple<Ts...>>()))>;
+
+  template<typename... Ts> struct compressed_tuple : mixed_type<Ts...>
+  {
+    using base_tuple                  = kumi::tuple<Ts...>;
+    using parent                      = mixed_type<Ts...>;
+
+    static constexpr auto rank        = sizeof...(Ts);
+    static constexpr auto stored_rank = kumi::size_v<parent>;
+    static constexpr auto mapping     = compute_storage_map<base_tuple>();
+
+    template<kumi::concepts::product_type U> static consteval bool follow_mapping()
+    {
+      // mapping[I] == -1 : the slot is STATIC, so U must carry a wildcard or a matching constant ;
+      // otherwise its element converts to the stored one.
+      bool valid = true;
+
+      auto check = [ & ]<std::size_t I>(kumi::index_t<I>)
+      {
+        using u_type = std::remove_cvref_t<kumi::element_t<I, U>>;
+
+        if constexpr(mapping[ I ] == -1)
+        {
+          // Static slot : wildcard, matching constant, or another fully-static product.
+          if constexpr(std::same_as<u_type, kwk::wildcard_t>) return true;
+          else if constexpr(requires { u_type::value; })
+            return (u_type::value == kumi::element_t<I, base_tuple>::value);
+          else return std::is_empty_v<u_type>;
+        }
+        else return std::convertible_to<u_type, kumi::element_t<mapping[ I ], parent>>;
+      };
+
+      [ & ]<std::size_t... I>(std::index_sequence<I...>)
+      { valid = (valid && ... && check(kumi::index<I>)); }(std::make_index_sequence<rank> {});
+
+      return valid;
+    }
+
+    template<typename... Us> static constexpr auto pre_convert(Us&&... us)
+    {
+      auto base    = kumi::tuple {KIWAKU_FWD(us)...};
+
+      // Follow the mapping : -1 keeps `us` as-is (empty), else convert to the mixed_type element.
+      auto convert = [ & ]<std::size_t I>(kumi::index_t<I>, auto m)
+      {
+        if constexpr(mapping[ I ] == -1) return m;
+        else return static_cast<kumi::element_t<mapping[ I ], parent>>(m);
+      };
+
+      return kumi::map_index(convert, base);
+    }
+
+    constexpr compressed_tuple() = default;
+
+    template<typename... Us>
+      requires(... && !std::is_base_of_v<compressed_tuple, std::decay_t<Us>>)
+    KIWAKU_ABI constexpr compressed_tuple(Us&&... us)
+        : parent {kumi::filter_not<std::is_empty>(pre_convert(KIWAKU_FWD(us)...))}
+    {
+    }
+
+    template<typename C, typename Ct>
+    friend auto& operator<<(std::basic_ostream<C, Ct>& os, compressed_tuple const& ms)
+    {
+      os << "(";
+      kumi::for_each([ & ](auto e) { os << " " << e; }, ms);
+      return os << " )";
+    }
+
+    template<std::size_t I>
+      requires(I < rank)
+    KIWAKU_ABI constexpr decltype(auto) operator[](this auto&& self, kumi::index_t<I>) noexcept
+    {
+      if constexpr(mapping[ I ] == -1) return kumi::element_t<I, base_tuple> {};
+      else
+      {
+        // Cast `self` to its `parent` subobject with the same cv-/ref-qualifiers : a plain
+        // `parent&` cast would silently drop const.
+        using self_ref  = decltype(self);
+        using plain     = std::remove_reference_t<self_ref>;
+        using parent_cv = __::conditional_t<std::is_const_v<plain>, parent const, parent>;
+        using parent_view =
+            __::conditional_t<std::is_lvalue_reference_v<self_ref>, parent_cv&, parent_cv&&>;
+        return kumi::get<mapping[ I ]>(static_cast<parent_view>(self));
+      }
+    }
+
+    template<std::size_t I> KIWAKU_ABI friend constexpr decltype(auto) get(compressed_tuple& s)
+    {
+      return s[ kumi::index<I> ];
+    }
+
+    template<std::size_t I> KIWAKU_ABI friend constexpr decltype(auto) get(compressed_tuple&& s)
+    {
+      return static_cast<compressed_tuple&&>(s)[ kumi::index<I> ];
+    }
+
+    template<std::size_t I>
+    KIWAKU_ABI friend constexpr decltype(auto) get(compressed_tuple const& s)
+    {
+      return s[ kumi::index<I> ];
+    }
+  };
+
+  template<> struct compressed_tuple<>
+  {
+    static constexpr auto rank        = 0;
+    static constexpr auto stored_rank = 0;
+  };
+
+  template<typename... Ts>
+  compressed_tuple(Ts&&...) -> compressed_tuple<std::unwrap_ref_decay_t<Ts>...>;
+
+  template<typename T> KIWAKU_ABI consteval auto extract_map(std::size_t N)
+  {
+    if constexpr(kumi::concepts::product_type<T>)
+      return [ & ]<std::size_t... I>(std::index_sequence<I...>)
+      {
+        return kumi::tuple {extract_map<kumi::element_t<I, T>>(I)...};
+      }(std::make_index_sequence<kumi::size_v<T>> {});
+    else return N;
+  }
+
+  template<auto t> KIWAKU_ABI consteval auto as_projection_map()
+  {
+    if constexpr(kumi::concepts::product_type<decltype(t)>)
+      return [ & ]<std::size_t... I>(std::index_sequence<I...>)
+      {
+        return kumi::projection_map {as_projection_map<get<I>(t)>()...};
+      }(std::make_index_sequence<kumi::size_v<decltype(t)>> {});
+    else return kumi::index<t>;
+  }
+
+  template<kumi::concepts::product_type Target, kumi::concepts::product_type T>
+  [[nodiscard]] KIWAKU_ABI constexpr decltype(auto) layout_cast(T&& t) noexcept
+  {
+    using flat_t             = kumi::result::flatten_all_t<T>;
+    constexpr auto t_1       = kwk::__::extract_map<flat_t>(0);
+    using t_2                = decltype(kwk::__::extract_map<Target>(0));
+
+    constexpr auto final_map = as_projection_map<std::bit_cast<t_2>(t_1)>();
+    using skeletton_t        = kumi::result::reindex_t<flat_t, final_map>;
+
+    static_assert(sizeof(skeletton_t) == sizeof(T),
+                  "[KIWAKU] - Cannot layout_cast product types of incompatible size");
+
+    return std::bit_cast<skeletton_t>(KUMI_FWD(t));
+  }
+}
+
+//======================================================================================================================
+// Structured Binding Support
+//======================================================================================================================
+template<typename... Ts>
+struct std::tuple_size<kwk::__::empty_product<Ts...>> : std::integral_constant<std::size_t, 0>
+{
+};
+
+template<typename... Dims>
+struct std::tuple_size<kwk::__::compressed_tuple<Dims...>>
+    : std::integral_constant<std::size_t, sizeof...(Dims)>
+{
+};
+
+template<std::size_t I, typename... Dims>
+struct std::tuple_element<I, kwk::__::compressed_tuple<Dims...>>
+{
+  using type = kumi::stored_element_t<I, typename kwk::__::compressed_tuple<Dims...>::base_tuple>;
+};
+
+#ifndef KIWAKU_DOXYGEN_INVOKED
+// Builder protocol
+template<typename... Ts> struct kumi::builder<kwk::__::compressed_tuple<Ts...>>
+{
+  using type                        = kwk::__::compressed_tuple<Ts...>;
+
+  template<typename... Us> using to = kwk::__::compressed_tuple<Us...>;
+
+  template<typename... Args> [[nodiscard]] KUMI_ABI static constexpr auto make(Args&&... args)
+  {
+    return kwk::__::compressed_tuple(KUMI_FWD(args)...);
+  }
+
+  template<typename... Args> [[nodiscard]] KUMI_ABI static constexpr auto build(Args&&... args)
+  {
+    return kwk::__::compressed_tuple {KUMI_FWD(args)...};
+  }
+};
+
+#endif
