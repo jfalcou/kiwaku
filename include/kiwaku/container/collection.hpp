@@ -1,0 +1,571 @@
+//======================================================================================================================
+//! @file
+/*
+  KIWAKU - Shape Up Your Data
+  Copyright : KIWAKU Project Contributors
+  SPDX-License-Identifier: BSL-1.0
+*/
+//======================================================================================================================
+#pragma once
+
+#include <kiwaku/detail/product_type.hpp>
+#include <kiwaku/fwd.hpp>
+#include <kiwaku/memory/blob.hpp>
+#include <kiwaku/utility/layout.hpp>
+#include <kiwaku/utility/layout/axes.hpp>
+#include <kiwaku/utility/accessor.hpp>
+#include <kiwaku/utility/topology.hpp>
+#include <kiwaku/settings/kind.hpp>
+#include <kiwaku/settings/options.hpp>
+#include <kiwaku/settings/source.hpp>
+#include <kiwaku/settings/layout.hpp>
+#include <kiwaku/settings/callable.hpp>
+#include <kiwaku/settings/accessor.hpp>
+#include <kiwaku/container/cells.hpp>
+#include <kiwaku/container/traits.hpp>
+#include <kiwaku/concepts/collection.hpp>
+#include <kiwaku/concepts/fully.hpp>
+#include <kiwaku/concepts/value.hpp>
+#include <utility>
+
+namespace kwk
+{
+  //====================================================================================================================
+  /**
+    @class collection
+    @ingroup container
+    @brief The concrete collection type built by `kwk::table` / `kwk::view`.
+
+    A collection is the pack of the components the space carries — the layout, the bundle, the
+    axes, the accessor and the kind for every space, the storage for a memory-backed one, the
+    finder for an associative one, the callable for a function-backed one — produced by
+    `kwk::builder`. A component the space does not carry is simply absent from the pack : a member
+    lookup for it fails, and the type-level facts (the addressing mode, the value-sink mode, the
+    component types) are read off the pack through the container traits, never stored twice. It is
+    not normally named directly : the factories deduce the concrete `collection<Opts...>`
+    specialization, and `kwk::table_t<Opts...>` / `kwk::view_t<Source, Opts...>` compute it.
+
+    The components are exposed through the `operator->` properties interface : `shape()`,
+    `stride()`, `order()`, `layout()`, `kind()`, `topology()`, `accessor()`, `storage()`,
+    `axes()`, plus the derived `size()` (element count), `cosize()` (flat extent) and
+    `indexes(dim)` (the valid positions of one dimension). `ndim` and `itemsize` are static members
+  of the collection itself. Positions are read and written through the `operator[]` overloads
+  (see below), and a product (SoA) kind's fields are reached through `kwk::get<I>` ; the byte
+  facts live in the topology (the record and its interleaving), not in the spatial axes.
+    @tparam Opts the (decayed) component types of the assembled pack.
+
+    ## Example:
+    @include doc/container.cpp
+  **/
+  //====================================================================================================================
+  template<typename... Opts> struct collection
+  {
+  private:
+    struct KIWAKU_STRUCT_ABI properties_t : Opts...
+    {
+      //==================================================================================================================
+      /**
+        @brief Total number of elements : the product of the shape's extents (the layout's
+        element count, so `collection->size()` is unambiguous).
+
+        ## Example:
+        @include doc/container.cpp
+      **/
+      //==================================================================================================================
+      [[nodiscard]] KIWAKU_ABI constexpr auto size() const noexcept
+      {
+        return this->layout().size();
+      }
+
+      //==================================================================================================================
+      /**
+        @brief Size of the region the collection reads from (>= `size()` for non-compact layouts).
+
+        ## Example:
+        @include doc/layout.cpp
+      **/
+      //==================================================================================================================
+      [[nodiscard]] KIWAKU_ABI constexpr auto cosize() const noexcept
+      {
+        return this->layout().cosize();
+      }
+
+      //==================================================================================================================
+      /**
+        @brief The valid positions of one dimension : the accessor's index generator over that axis.
+
+        @tparam Dim the (integral) dimension descriptor.
+        @param dim the dimension.
+
+        ## Example:
+        @include doc/indexes.cpp
+      **/
+      //==================================================================================================================
+      template<typename Dim> [[nodiscard]] constexpr decltype(auto) indexes(Dim dim) const noexcept
+      {
+        return this->accessor().indexes(dim, this->shape());
+      }
+    } properties;
+
+    // Copies the packed generator out of the option and calls it ; the copy is probed through the
+    // standard trait (a by-value return gives a conservatively false nothrow specification).
+    static constexpr bool generator_nothrow() noexcept
+    {
+      if constexpr(kwk::__::collection_function_backed_v<collection>)
+      {
+        using C = std::remove_cvref_t<decltype(std::declval<collection&>()->generator())>;
+        // Probe the exact index the read hands the terminal, so a type-sensitive callable
+        // reports the throwability of the call the path actually makes.
+        return std::is_nothrow_copy_constructible_v<C> &&
+               noexcept(std::declval<C&&>()(kwk::config::position_type {0}));
+      }
+      else return true;
+    }
+
+    // Nothrow of the finder's key resolution ; an indexable space (no finder member) is vacuously
+    // nothrow.
+    static constexpr bool finder_nothrow() noexcept
+    {
+      if constexpr(kwk::__::collection_associative_v<collection>)
+      {
+        using F = std::remove_cvref_t<decltype(std::declval<collection&>()->finder())>;
+        return noexcept(std::declval<F&>().resolve(std::declval<typename F::key_type>()));
+      }
+      else return true;
+    }
+
+    // The re-base (slicer / partial-index) is nothrow when neither type-settleable throw source
+    // can fire : the blocked-rebase gate and the canonical-stride backstop (dynamic geometry only).
+    static constexpr bool rebase_nothrow() noexcept
+    {
+      using topo_t  = topology_t<collection>;
+      using shp_t   = shape_t<collection>;
+      using strd_t  = stride_t<collection>;
+      using inter_t = interleaving_t<topo_t>;
+      using rec_t   = topology_record_t<topo_t>;
+      return (!__::blocked_v<inter_t, shp_t> || __::pacing_v<rec_t, inter_t, shp_t>) &&
+             (concepts::fully_static<shp_t> && concepts::fully_static<strd_t>);
+    }
+
+    // Nothrow unless the carried sink is parametric or a carried terminal (generator, finder)
+    // throws ; the slice / partial-index routes additionally require `rebase_nothrow()`.
+    static constexpr bool path_nothrow = !accessor_t<collection>::parametric_sink &&
+                                         generator_nothrow() && finder_nothrow() &&
+                                         rebase_nothrow();
+
+  public:
+    using impl_type                     = properties_t;
+
+    using size_type                     = typename impl_type::size_type;
+    using value_type                    = typename impl_type::kind_t;
+    using source_type                   = void;
+
+    //==================================================================================================================
+    /**
+      @brief Number of dimensions of the collection's shape
+
+      The compile-time dimension count of the (possibly nested) shape.
+    **/
+    //==================================================================================================================
+    static constexpr size_type ndim     = impl_type::ndim;
+
+    //==================================================================================================================
+    /**
+      @brief Size in bytes of one element of the collection
+
+      The element width the storage is laid out in : the kind's element size for a uniform
+      collection, the record size for a product (SoA) one.
+    **/
+    //==================================================================================================================
+    static constexpr size_type itemsize = impl_type::itemsize;
+
+    template<typename... Args>
+      requires(sizeof...(Args) == sizeof...(Opts))
+    constexpr collection(Args&&... args)
+        : properties(KIWAKU_FWD(args)...)
+    {
+    }
+
+  private:
+    using lifetime = __::cell_lifetime<value_type, Opts...>;
+
+    template<typename Opt> static constexpr decltype(auto) uninitialized_option(collection const& o)
+    {
+      if constexpr(__::stack_blob_v<Opt>) return Opt {};
+      else if constexpr(__::owning_blob_v<Opt>)
+      {
+        using shape_t     = std::remove_cvref_t<decltype(o->shape())>;
+        using order_t     = std::remove_cvref_t<decltype(o->order())>;
+        auto const cosize = static_cast<kwk::config::position_type>(o->stride().cosize(o->shape()));
+        return Opt {static_cast<Opt const&>(o.properties).get_allocator(),
+                    kwk::region_bytes<value_type, order_t, shape_t>(o->shape(), cosize)};
+      }
+      else return static_cast<Opt const&>(o.properties);
+    }
+
+    constexpr collection(__::uninitialized_t, collection const& o)
+        : properties(uninitialized_option<Opts>(o)...)
+    {
+    }
+
+  public:
+    constexpr ~collection()
+      requires(!lifetime::destroy)
+    = default;
+
+    constexpr ~collection()
+      requires(lifetime::destroy)
+    {
+      __::destroy_cells(*this);
+    }
+
+    constexpr collection(collection const&)
+      requires(lifetime::default_copy)
+    = default;
+
+    constexpr collection(collection const& o)
+      requires(!lifetime::default_copy)
+        : collection(__::uninitialized_t {}, o)
+    {
+      __::construct_cells(*this, o);
+    }
+
+    constexpr collection(collection&&)
+      requires(lifetime::default_move)
+    = default;
+
+    constexpr collection(collection&& o)
+      requires(!lifetime::default_move)
+        : collection(__::uninitialized_t {}, o)
+    {
+      __::construct_cells(*this, std::move(o));
+    }
+
+    constexpr collection& operator=(collection const&)
+      requires(lifetime::default_copy)
+    = default;
+
+    constexpr collection& operator=(collection const& o)
+      requires(!lifetime::default_copy)
+    {
+      if(this != &o)
+      {
+        if constexpr(lifetime::stack) __::assign_cells(*this, o);
+        else *this = collection(o);
+      }
+      return *this;
+    }
+
+    constexpr collection& operator=(collection&&)
+      requires(lifetime::default_move_assign)
+    = default;
+
+    constexpr collection& operator=(collection&& o)
+      requires(!lifetime::default_move_assign)
+    {
+      if(this != &o)
+      {
+        if constexpr(lifetime::stack) __::assign_cells(*this, std::move(o));
+        else
+        {
+          __::destroy_cells(*this);
+          properties = std::move(o.properties);
+        }
+      }
+      return *this;
+    }
+
+    //==================================================================================================================
+    /**
+      @brief Member access to the collection's properties
+
+      Returns a pointer to the properties base so that `collection->shape()`,
+      `collection->size()`, `collection->kind()`, ... all resolve on the stored components.
+
+      @return a pointer to the stored properties object.
+    **/
+    //==================================================================================================================
+    constexpr impl_type*       operator->() noexcept { return &properties; }
+    constexpr impl_type const* operator->() const noexcept { return &properties; }
+
+    //==================================================================================================================
+    /**
+      @brief The base bag the builder assembles over this collection when it rides as a
+             `kwk::source`
+
+      The slots the bag carries, directly : `kwk::source` (the by-pointer hold of this
+      collection), `kwk::kind`, `kwk::of_shape`, `kwk::of_stride`, `kwk::storage_order` (the
+      stored order), the whole accessor pipeline ; `kwk::finder` for an associative space ;
+      `kwk::callable` for a function-backed one. The user's options merge on top ; the builder's
+      gate verifies them against these facts before assembling.
+    **/
+    //==================================================================================================================
+    template<typename Self> [[nodiscard]] KIWAKU_ABI constexpr auto options(this Self&& self)
+    {
+      // The reference comes off, the constness stays : a const collection holds a `const C`.
+      using held_t                   = std::remove_reference_t<Self>;
+
+      constexpr bool function_backed = kwk::__::collection_function_backed_v<collection>;
+      constexpr bool associative     = kwk::__::collection_associative_v<collection>;
+
+      // The base fields : the held source (a by-pointer hold, the raw option — the `operator=`
+      // spelling would just re-derive the same option through `preprocess_source`) + the layout
+      // facts (the stored order among them) + the whole accessor pipeline (the unit of
+      // addressing the view / table rides).
+      auto const     base_fields     = kumi::tuple {
+          __::collection_source_option<held_t> {static_cast<held_t*>(std::addressof(self))},
+          kwk::kind          = self->kind(),
+          kwk::of_shape      = self->shape(),
+          kwk::of_stride     = self->stride(),
+          kwk::storage_order = self->order(),
+          __::pipeline       = self->accessor()};
+      auto const finder_part = [ & ]()
+      {
+        if constexpr(associative) return kumi::tuple {kwk::finder = self->finder()};
+        else return kumi::tuple<> {};
+      }();
+      auto const callable_part = [ & ]()
+      {
+        if constexpr(function_backed) return kumi::tuple {kwk::callable = self->generator()};
+        else return kumi::tuple<> {};
+      }();
+      auto const all = kumi::cat(base_fields, finder_part, callable_part);
+      return kumi::apply([](auto&&... f) { return kwk::options {KIWAKU_FWD(f)...}; }, all);
+    }
+
+    //==================================================================================================================
+    /**
+      @brief Read the value at a position given as a tuple of indices
+
+      Spreads a `kumi::tuple` over the scalar `operator[]` ; slicers route to the slicing overload.
+
+      @tparam T the position (product of indices) type.
+
+      ## Example:
+      @include doc/matrix.cpp
+    **/
+    //==================================================================================================================
+    template<kwk::concepts::position T>
+      requires(!kwk::concepts::slicer<std::remove_cvref_t<T>>)
+    constexpr decltype(auto) operator[](T&& t) noexcept(path_nothrow)
+    {
+      return kumi::apply([ & ](auto&&... i) -> decltype(auto)
+                         { return (*this)[ KIWAKU_FWD(i)... ]; },
+                         KIWAKU_FWD(t));
+    }
+
+    //==================================================================================================================
+    /**
+      @brief Read the value at a scalar position
+
+      Resolves the indices into a flat offset — the finder first on an associative space — then
+      reads the storage or the generator terminal.
+
+      @include doc/matrix.cpp
+    **/
+    //==================================================================================================================
+    template<typename Self, kwk::concepts::arithmetic_value... Is>
+    // A parametric traversal cannot be re-based onto a sub-shape (the sub-curve is not the parent
+    // curve restricted), so a partial index is refused ; a full index is unaffected.
+      requires(sizeof...(Is) >= 1 && !(accessor_t<Self>::parametric_sink && sizeof...(Is) < ndim))
+    constexpr decltype(auto) operator[](this Self&& self, Is... is) noexcept(path_nothrow)
+    {
+      if constexpr(sizeof...(Is) < ndim) return self.inner_view(is...);
+      else return self.resolve((kumi::tuple {is...}));
+    }
+
+    //==================================================================================================================
+    /**
+      @brief Write a value at a scalar integral position
+
+      Enabled only for writable storage + accessor (a generator-backed accessor has nothing to write
+    to).
+
+      @param is the indices the value is written at.
+      @param value the value to write.
+    **/
+    //==================================================================================================================
+    template<typename Self, std::integral... Is, typename Value>
+      requires(sizeof...(Is) >= 1 && concepts::writable_storage<Self> &&
+               !std::is_same_v<std::remove_cvref_t<Value>, Self> &&
+               !std::is_same_v<std::remove_cvref_t<Value>, std::remove_cvref_t<Self>>)
+    constexpr void operator[](this Self&& self, Is... is, Value const& value) noexcept(path_nothrow)
+    {
+      self.set((kumi::tuple {is...}), value);
+    }
+
+    //==================================================================================================================
+    /**
+      @brief Slice the collection with one or more slicers
+
+      A slicer yields a sub-collection re-pointed to the sliced offset, reduced shape and stride.
+
+      @tparam S the slicer types, one per selected dimension.
+
+      ## Example:
+      @include doc/slicer.cpp
+    **/
+    //==================================================================================================================
+    template<typename Self, kwk::concepts::slicer... S>
+    // A slice is a re-base ; a parametric traversal cannot be re-based, so the slice is refused.
+      requires(!accessor_t<Self>::parametric_sink)
+    constexpr auto operator[](this Self&& self, S&&... s) noexcept(path_nothrow)
+    {
+      auto const [ position, subl ] = self->layout()[ KIWAKU_FWD(s)... ];
+      // Start coords widen to the flat domain before the fold : a per-term `start * stride`
+      // must not run in the (32-bit) size domain.
+      auto offset_elements          = kwk::__::positioned_dot(position, self->stride());
+      // Rebase : the parent rides as a COLLECTION SOURCE (`kwk::source = self`), the shape /
+      // stride explicit, the sliced offset anchoring the flat element domain.
+      return kwk::builder(kwk::options {kwk::source    = KIWAKU_FWD(self),
+                                        kwk::of_shape  = subl.shape(),
+                                        kwk::of_stride = subl.stride(),
+                                        kwk::offset    = offset_elements});
+    }
+
+  private:
+    // Write helper : resolve the position (view+traversal, or finder), then assign through the
+    // topology ; only reachable under `writable_storage`.
+    template<typename Self, typename Position, typename Value>
+      requires(concepts::writable_storage<Self>)
+    constexpr void set(this Self&& self, Position&& p, Value const& value) noexcept(path_nothrow)
+    {
+      // Typed write-through : uniform gives a `value_type&`, product the record-of-references
+      // proxy forwarding into every per-leaf fiber — no const_cast needed.
+      self->topology()(
+          self->storage().data(), self.resolve_index(KIWAKU_FWD(p)), self->axes(), self->shape()) =
+          value;
+    }
+
+    // Resolve a position to a flat element offset : view's transform + traversal, or the finder
+    // (key -> storage index) for an associative space.
+    template<typename Self, typename Position>
+    constexpr kwk::config::position_type resolve_index(this Self&& self,
+                                                       Position&&  p) noexcept(path_nothrow)
+    {
+      // The space's addressing mode is the pack's own fact : an associative collection carries
+      // a finder, an indexable one does not (the member is simply absent).
+      if constexpr(kwk::__::collection_associative_v<Self>)
+        return self->finder().resolve(kumi::get<0>(kumi::flatten_all(KIWAKU_FWD(p))));
+      else return self->accessor().resolve(KIWAKU_FWD(p), self->shape(), self->stride());
+    }
+
+    // The read wiring : the resolved offset selects the generator terminal on a function-backed
+    // space, or the topology over the blob on a memory-backed one.
+    template<typename Self, typename Position>
+    constexpr decltype(auto) resolve(this Self&& self, Position&& p) noexcept(path_nothrow)
+    {
+      auto const idx = self.resolve_index(KIWAKU_FWD(p));
+      // The value-sink fact decides the path : a function-backed collection carries a packed
+      // callable, a memory-backed one does not (the member is simply absent).
+      if constexpr(kwk::__::collection_function_backed_v<Self>) return self->generator()(idx);
+      else return self->topology()(self->storage().data(), idx, self->axes(), self->shape());
+    }
+
+    // Partial indexing : fewer indices than flat `ndim` select an inner block — the structure
+    // after consuming `K` front leaves, offset by the leading flattened strides.
+    template<typename Self, typename... Is> constexpr auto inner_view(this Self&& self, Is... is)
+    {
+      constexpr auto K  = sizeof...(Is);
+      // The consumed indices are logical : the sub-view inherits the parent pipeline, so each is
+      // translated by the parent's base origin before the dot with the leading strides.
+      auto const     b0 = [ & ]()
+      {
+        if constexpr(accessor_t<Self>::has_base)
+          return static_cast<kwk::config::position_type>(get<0>(self->accessor().base().self()));
+        else return kwk::config::position_type {0};
+      }();
+      // REAL leaves truncate toward zero BEFORE the fold (no continuous front gate on a sub-view).
+      auto offset_elements = kwk::__::positioned_dot(
+          kumi::tuple {static_cast<kwk::config::position_type>(is) - b0...},
+          kumi::extract(kumi::flatten_all(self->stride()), kumi::index<0>, kumi::index<K>));
+
+      auto const inner_shp  = kwk::__::inner_shape<K>(self->shape());
+      auto const inner_strd = kwk::__::inner_stride<K>(self->stride());
+      // Rebuilt from an option bag, as `operator[]` : parent rides as a collection source, the
+      // consumed block anchors the `offset`.
+      return kwk::builder(kwk::options {kwk::source    = KIWAKU_FWD(self),
+                                        kwk::of_shape  = inner_shp,
+                                        kwk::of_stride = inner_strd,
+                                        kwk::offset    = offset_elements});
+    }
+  };
+
+  //====================================================================================================================
+  /**
+    @brief Deduction guide : decay the component arguments into the option pack
+
+    Decays each so an lvalue argument does not inject reference types (an lvalue would
+    otherwise bind the implicit guide's forwarding reference).
+
+    @tparam Opts the (forwarded) component argument types.
+  **/
+  //====================================================================================================================
+  template<typename... Opts>
+  collection(Opts&&... opts) -> collection<std::unwrap_ref_decay_t<Opts>...>;
+
+  //==================================================================================================================
+  /**
+    @brief Borrowed scalar view over field I of a product (SoA) collection
+
+    Field I exposed as a scalar collection over its own fiber, aliasing the record view's bytes.
+
+    @tparam I the field index within the record kind.
+    @param collec the collection.
+
+    ## Example:
+    @include doc/soa.cpp
+  **/
+  //==================================================================================================================
+  // Field views : ONE factory — the field's own (leaf-only) kind over a bare fiber at origin 0 :
+  // the leaf origin folded into the source pointer, the parent's stride projected onto the leaf
+  // (the flat walk reproduces the parent's per-leaf readout ; over an empty domain the walk is
+  // unconstrained and the canonical stride is carried), the parent's order carried whole.
+  template<std::size_t I, typename C>
+    requires concepts::collection<std::remove_cvref_t<C>>
+  [[nodiscard]] constexpr auto get(C&& collec)
+  {
+    // A field view over a parametric (space-filling curve) parent is refused : the curve emits
+    // slots in the parent's storage unit, which the view's own scalar layout cannot interpret.
+    static_assert(!accessor_t<std::remove_cvref_t<C>>::parametric_sink,
+                  "[KIWAKU] - a field view over a parametric traversal is not yet supported : the "
+                  "curve emits slots in the parent's storage unit, which the view's own layout "
+                  "cannot read");
+    using record_t       = value_type<std::remove_cvref_t<C>>;
+    using field_t        = kumi::element_t<I, kwk::leaves_t<record_t>>;
+    using parent_inter_t = interleaving_t<std::remove_cvref_t<decltype(collec->topology())>>;
+    auto       off       = static_cast<std::size_t>(kwk::get<I>(collec->topology()).offset());
+    auto const opts =
+        kwk::options {kwk::source    = collec->storage().data() + off,
+                      kwk::of_shape  = collec->shape(),
+                      kwk::of_stride = kwk::__::projected_stride<record_t, I, parent_inter_t>(
+                          collec->shape(), collec->stride(), collec->order()),
+                      kwk::kind          = kwk::as<field_t>(),
+                      kwk::storage_order = collec->order(),
+                      topology           = kwk::__::fiber_t<field_t, 0> {},
+                      __::pipeline       = collec->accessor()};
+    // A function-backed pack has no `storage()` : `get<I>` cannot form a field view over one.
+    return kwk::builder(opts);
+  }
+}
+
+//======================================================================================================================
+/* Tuple protocol : collection reflects the kind when it is a product type. */
+//======================================================================================================================
+namespace std
+{
+  template<std::size_t I, typename... Opts>
+    requires(kumi::concepts::product_type<typename kwk::collection<Opts...>::value_type> &&
+             I < kumi::size_v<typename kwk::collection<Opts...>::value_type>)
+  struct tuple_element<I, kwk::collection<Opts...>>
+      : std::tuple_element<I, typename kwk::collection<Opts...>::value_type>
+  {
+  };
+
+  template<typename... Opts>
+    requires(kumi::concepts::product_type<typename kwk::collection<Opts...>::value_type>)
+  struct tuple_size<kwk::collection<Opts...>>
+      : std::tuple_size<typename kwk::collection<Opts...>::value_type>
+  {
+  };
+}
