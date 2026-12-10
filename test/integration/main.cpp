@@ -1,14 +1,12 @@
-#include <kwk/container.hpp>
+//======================================================================================================================
+/*
+  KIWAKU - Shape Up Your Data
+  Copyright : KIWAKU Project Contributors
+  SPDX-License-Identifier: BSL-1.0
+*/
+//======================================================================================================================
 #include <iostream>
 
-int main()
-{
-  float ref[] = {1,2,3,4,5,6,7,8,9,10,11,12};
+#include <kiwaku/kiwaku.hpp>
 
-  auto v = kwk::view{ kwk::source = ref
-                    , kwk::of_size(4,3)
-                    , kwk::label = "Test matrix"
-                    };
-
-  std::cout << v << "\n";
-}
+int main() { std::cout << "kiwaku " << kwk::version << "\n"; }

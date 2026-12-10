@@ -1,6 +1,6 @@
 ##======================================================================================================================
-##  KIWAKU - Containers Well Made
-##  Copyright : KIWAKU Contributors & Maintainers
+##  KIWAKU - Shape Up Your Data
+##  Copyright : KIWAKU Project Contributors
 ##  SPDX-License-Identifier: BSL-1.0
 ##======================================================================================================================
 name: KIWAKU Documentation Generation
@@ -8,29 +8,17 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
 
 jobs:
-  generate-doc:
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/jfalcou/compilers:v9
-    strategy:
-      fail-fast: false
-    steps:
-      - name: Fetch current branch
-        uses: actions/checkout@v4.1.1
-      - name: Prepare KIWAKU
-        run: |
-          mkdir build && cd build
-          cmake .. -G Ninja -DKIWAKU_BUILD_TEST=OFF -DKIWAKU_BUILD_DOCUMENTATION=ON
-
-      - name: Generate Doxygen
-        run: |
-          cd build
-          ninja kiwaku-doxygen
-
-      - name: Deploy to gh-pages
-        uses: peaceiris/actions-gh-pages@v3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./build/doc
+  documentation:
+    permissions:
+      contents: write
+    uses: jfalcou/copacabana/.github/workflows/documentation.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    with:
+      project: kiwaku
+      coverage: true
+      image: ghcr.io/jfalcou/compilers:v11

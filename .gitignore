@@ -27,10 +27,6 @@
 *.out
 *.app
 
-# Reprise presenation : .cache ; .vscode
-.cache
-.vscode
-
 # Backup
 *~
 *_
@@ -39,24 +35,10 @@
 # Setup
 .idea/
 *.sublime-*
-compile_commands.json
 
 # Potential local build repository
 *build*/
 Testing/
-doc/conf.py
-.vscode/*
-.cache/*
-.ideas/*
-
-
-test/sycl_sandbox/obsolete
-test/sycl_sandbox/test_templates_include.hpp
-test/sycl_sandbox/test_templates.cpp
-exec.sh
-*.save
-*.txt
-*.save*
-
-*.inactive
-*.ignore
+.vscode/
+.cache
+compile_commands.json

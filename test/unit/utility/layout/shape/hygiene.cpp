@@ -1,0 +1,62 @@
+//==================================================================================================
+/**
+  KIWAKU - Shape Up Your Data - Copyright: KIWAKU Project Contributors
+  SPDX-License-Identifier: BSL-1.0
+**/
+//==================================================================================================
+#include "test.hpp"
+#include <kiwaku/kiwaku.hpp>
+#include <kumi/tuple.hpp>
+#include <cstddef>
+
+using namespace kwk::literals;
+
+//==================================================================================================
+// Pinned public shape utilities : equivalent, squeeze, N_D.
+//==================================================================================================
+
+TTS_CASE("Shape : squeeze removes trivial dimensions")
+{
+  using kwk::shape;
+
+  TTS_EQUAL(shape {3}, kwk::squeeze(shape {1_c, 3}));
+  TTS_EQUAL(shape {3}, kwk::squeeze(shape {3, 1_c}));
+  TTS_EQUAL((shape {3, 4}), kwk::squeeze(shape {1_c, 3, 1_c, 4}));
+  TTS_EQUAL((shape {3, 4}), kwk::squeeze(shape {3, 1_c, 4}));
+  TTS_EQUAL(shape {}, kwk::squeeze(shape {1_c}));              // all-trivial collapses to empty
+  TTS_EQUAL((shape {3, 5, 7}), kwk::squeeze(shape {3, 5, 7})); // no trivial dims : unchanged
+};
+
+TTS_CASE("Shape : equivalent detects the same data space across trivial dimensions")
+{
+  using kwk::shape;
+
+  TTS_EXPECT(kwk::equivalent(shape {3}, shape {1_c, 3}));
+  TTS_EXPECT(kwk::equivalent(shape {3}, shape {1_c, 1_c, 3}));
+  TTS_EXPECT(kwk::equivalent(shape {3, 4}, shape {1_c, 3, 4}));
+  TTS_EXPECT(kwk::equivalent(shape {3, 4}, shape {3, 1_c, 4}));
+  TTS_EXPECT(kwk::equivalent(shape {3, 1_c, 4}, shape {3, 4}));
+
+  TTS_EXPECT_NOT(kwk::equivalent(shape {3, 5}, shape {5, 3}));
+
+  TTS_EXPECT_NOT(kwk::equivalent(shape {2, 6}, shape {3, 4}));
+  TTS_EXPECT_NOT(kwk::equivalent(shape {15}, shape {3, 5}));
+
+  TTS_EXPECT(kwk::equivalent(shape {1_c}, shape {}));
+};
+
+TTS_CASE("Shape : N_D builds the n-dimensional wildcard shape")
+{
+  TTS_EQUAL(decltype(0_D)::ndim, 0);
+  TTS_EQUAL(decltype(1_D)::ndim, 1);
+  TTS_EQUAL(decltype(2_D)::ndim, 2);
+  TTS_EQUAL(decltype(4_D)::ndim, 4);
+  TTS_EQUAL(decltype(12_D)::ndim, 12);
+
+  TTS_EQUAL(decltype(2_D)::ndim, decltype(kwk::shape {kwk::_, kwk::_})::ndim);
+
+  TTS_EQUAL((4_D).size(), 0);
+
+  TTS_EXPECT(kwk::equivalent(4_D, 4_D));
+  TTS_EXPECT(kwk::equivalent(1_D, 1_D));
+};

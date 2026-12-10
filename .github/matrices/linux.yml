@@ -1,0 +1,12 @@
+##======================================================================================================================
+##  KIWAKU - Shape Up Your Data
+##  Copyright : KIWAKU Project Contributors
+##  SPDX-License-Identifier: BSL-1.0
+##======================================================================================================================
+runs-on: ubuntu-latest
+rows:
+  - { name: "gcc"          , preset: "gcc"             , image: "v11" }
+  - { name: "clang"        , preset: "clang"           , image: "v11" }
+  - { name: "gcc16"        , preset: "gcc"             , image: "v11", args: "-DCMAKE_CXX_COMPILER=g++-16" }
+  - { name: "icpx"         , preset: "icpx"            , image: "sycl-v1", setup: "/opt/intel/oneapi/setvars.sh" }
+  - { name: "icpx sycl"    , preset: "icpx-sycl"       , image: "sycl-v1", setup: "/opt/intel/oneapi/setvars.sh" }

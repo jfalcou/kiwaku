@@ -1,6 +1,6 @@
 ##======================================================================================================================
-##  KIWAKU - Containers Well Made
-##  Copyright : KIWAKU Contributors & Maintainers
+##  KIWAKU - Shape Up Your Data
+##  Copyright : KIWAKU Project Contributors
 ##  SPDX-License-Identifier: BSL-1.0
 ##======================================================================================================================
 cmake_minimum_required(VERSION 3.22)

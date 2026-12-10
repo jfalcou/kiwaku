@@ -1,0 +1,114 @@
+//======================================================================================================================
+//! @file
+/*
+  KIWAKU - Shape Up Your Data
+  Copyright : KIWAKU Project Contributors
+  SPDX-License-Identifier: BSL-1.0
+*/
+//======================================================================================================================
+#pragma once
+
+#include <kiwaku/configuration.hpp>
+#include <kiwaku/traits/stage_traits.hpp>
+
+#include <kumi/kumi.hpp>
+
+#include <concepts>
+#include <cstddef>
+#include <type_traits>
+#include <utility>
+
+namespace kwk
+{
+  namespace __
+  {
+    // Carries the slice shift : a function-backed sub-view has no storage pointer to re-point.
+    template<typename C> struct offset_callable : private C
+    {
+      // Derived against `position_type`, the argument the read path invokes with.
+      using value_type = std::remove_cvref_t<std::invoke_result_t<C&, kwk::config::position_type>>;
+
+      constexpr offset_callable(C c, kwk::config::position_type off)
+          : C(std::move(c))
+          , offset_(off)
+      {
+      }
+
+      template<std::integral Index>
+      constexpr value_type operator()(Index index) const
+          noexcept(noexcept(std::declval<C const&>()(std::declval<kwk::config::position_type>())))
+      {
+        return static_cast<C const&>(*this)(static_cast<kwk::config::position_type>(index) +
+                                            offset_);
+      }
+
+      kwk::config::position_type offset_;
+    };
+
+    template<typename C> struct callable_option;
+
+    struct callable_id : kumi::identifier<callable_id>
+    {
+      template<typename C> constexpr auto operator=(C const& c) const noexcept
+      {
+        return callable_option<C> {c};
+      }
+
+      friend constexpr auto to_str(callable_id) { return kwk::str {"Callable"}; }
+    };
+
+    //====================================================================================================================
+    // The single function-backed representation : both a settings option and the collection's value
+    // sink.
+    //====================================================================================================================
+    template<typename C> struct callable_option : private C
+    {
+      using element_type    = C;
+      using type            = callable_option<C>;
+      using identifier_type = callable_id;
+      using label_type      = kwk::str;
+
+      // The single source of truth for the value type : no parallel generator_value_t chain exists.
+      using value_type = std::remove_cvref_t<std::invoke_result_t<C&, kwk::config::position_type>>;
+
+      constexpr callable_option() = default;
+
+      constexpr callable_option(C c)
+          : C(std::move(c))
+      {
+      }
+
+      // ── settings-option protocol ──
+      constexpr auto              operator()(identifier_type) const { return *this; }
+
+      static constexpr label_type label() { return kwk::str {"Callable"}; }
+
+      // By-value : `t->generator()` stays a value-yielding accessor (historical contract).
+      constexpr auto              generator() const -> C { return static_cast<C const&>(*this); }
+
+      template<typename CharT, typename Traits>
+      friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
+                                                           callable_option const&) noexcept
+      {
+        return os << "Callable: " << kumi::_::typer<C>();
+      }
+    };
+  }
+
+  // Generator detection : the function-backed value terminal a collection packs.
+  template<typename C> inline constexpr bool is_generator_v<__::callable_option<C>> = true;
+  template<typename C> inline constexpr bool is_generator_v<__::offset_callable<C>> = true;
+
+  //================================================================================================
+  /**
+    @ingroup settings
+    @brief Callable setting for kwk::table and kwk::view
+
+    `kwk::callable = f` maps a flat index to a value, computing reads on the fly (no allocation).
+
+    ## Example:
+    @include doc/generator.cpp
+  **/
+  //================================================================================================
+  inline constexpr __::callable_id           callable {};
+} // namespace kwk
