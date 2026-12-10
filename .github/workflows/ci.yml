@@ -1,0 +1,56 @@
+##======================================================================================================================
+##  KIWAKU - Shape Up Your Data
+##  Copyright : KIWAKU Project Contributors
+##  SPDX-License-Identifier: BSL-1.0
+##======================================================================================================================
+name: Unit Tests
+on:
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: '50 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: kiwaku-unit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  precommit:
+    name: Meta Checks
+    uses: jfalcou/copacabana/.github/workflows/precommit.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+
+  sanitizer-tests:
+    name: Sanitizers
+    uses: jfalcou/copacabana/.github/workflows/sanitizers.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    with:
+      image: ghcr.io/jfalcou/compilers:v11
+
+  coverage-report:
+    name: Coverage
+    uses: jfalcou/copacabana/.github/workflows/coverage.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    with:
+      project: kiwaku
+      image: ghcr.io/jfalcou/compilers:v11
+
+  linux-tests:
+    name: Linux
+    needs: [precommit, sanitizer-tests]
+    uses: jfalcou/copacabana/.github/workflows/matrix.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    with:
+      file: .github/matrices/linux.yml
+
+  macos-tests:
+    name: MacOS
+    needs: [precommit, sanitizer-tests]
+    uses: jfalcou/copacabana/.github/workflows/matrix.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    with:
+      file: .github/matrices/macos.yml
+
+  windows-tests:
+    name: Windows
+    needs: [precommit, sanitizer-tests]
+    uses: jfalcou/copacabana/.github/workflows/matrix.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    with:
+      file: .github/matrices/windows.yml

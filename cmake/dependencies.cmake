@@ -1,64 +1,59 @@
 ##======================================================================================================================
-##  KIWAKU - Containers Well Made
-##  Copyright : KIWAKU Contributors & Maintainers
+##  KIWAKU - Shape Up Your Data
+##  Copyright : KIWAKU Project Contributors
 ##  SPDX-License-Identifier: BSL-1.0
 ##======================================================================================================================
+option(KIWAKU_EXTERNAL_DEPENDENCIES "Take dependencies from the environment instead of fetching them" OFF)
 
 ##======================================================================================================================
-## Download and setup CPM
+## Retrieve a package declared below, from the environment or by CPM
 ##======================================================================================================================
-set(CPM_DOWNLOAD_VERSION 0.40.8)
+macro(kiwaku_get_package name)
+  if(KIWAKU_EXTERNAL_DEPENDENCIES)
+    find_package(${name} CONFIG REQUIRED)
+  else()
+    CPMGetPackage(${name})
+  endif()
+endmacro()
 
-if(CPM_SOURCE_CACHE)
-  set(CPM_DOWNLOAD_LOCATION "${CPM_SOURCE_CACHE}/cpm/CPM_${CPM_DOWNLOAD_VERSION}.cmake")
-elseif(DEFINED ENV{CPM_SOURCE_CACHE})
-  set(CPM_DOWNLOAD_LOCATION "$ENV{CPM_SOURCE_CACHE}/cpm/CPM_${CPM_DOWNLOAD_VERSION}.cmake")
-else()
-  set(CPM_DOWNLOAD_LOCATION "${CMAKE_BINARY_DIR}/cmake/CPM_${CPM_DOWNLOAD_VERSION}.cmake")
+if(KIWAKU_EXTERNAL_DEPENDENCIES)
+  if(NOT COPACABANA_SOURCE_DIR)
+    message(FATAL_ERROR "[${PROJECT_NAME}] - dependencies from the environment need COPACABANA_SOURCE_DIR")
+  endif()
+  return()
 endif()
 
-if(NOT (EXISTS ${CPM_DOWNLOAD_LOCATION}))
-  message(STATUS "[${PROJECT_NAME}] Downloading CPM.cmake to ${CPM_DOWNLOAD_LOCATION}")
-  file(DOWNLOAD
-       https://github.com/TheLartians/CPM.cmake/releases/download/v${CPM_DOWNLOAD_VERSION}/CPM.cmake
-       ${CPM_DOWNLOAD_LOCATION}
-  )
-endif()
-
-include(${CPM_DOWNLOAD_LOCATION})
+include(${CMAKE_CURRENT_LIST_DIR}/CPM.cmake)
 
 ##======================================================================================================================
 ## Retrieve dependencies
 ##======================================================================================================================
-CPMAddPackage(NAME COPACABANA GITHUB_REPOSITORY jfalcou/copacabana GIT_TAG main)
+CPMAddPackage(
+  NAME COPACABANA
+  GITHUB_REPOSITORY jfalcou/copacabana
+  VERSION 9
+  GIT_TAG 3e627ca0ccb800cf0012f8772e21056bbbe160a0)
 
-if(KIWAKU_BUILD_TEST)
-  CPMAddPackage ( NAME TTS   GITHUB_REPOSITORY jfalcou/tts
-                  GIT_TAG main
-                  OPTIONS "TTS_BUILD_TEST OFF"
-                          "TTS_BUILD_DOCUMENTATION OFF"
-                          "TTS_QUIET ON"
-                )
-endif()
+CPMDeclarePackage(
+  TTS
+  NAME TTS
+  GITHUB_REPOSITORY jfalcou/tts
+  GIT_TAG 4.0
+  SYSTEM YES
+  OPTIONS "TTS_BUILD_TEST OFF" "TTS_BUILD_DOCUMENTATION OFF" "TTS_QUIET ON")
 
-CPMAddPackage(NAME KUMI   GITHUB_REPOSITORY jfalcou/kumi
-              GIT_TAG main
-              OPTIONS "KUMI_BUILD_TEST OFF"
-                      "KUMI_BUILD_DOCUMENTATION OFF"
-                      "KUMI_QUIET ON"
-              )
+CPMDeclarePackage(
+  SPY
+  NAME SPY
+  GITHUB_REPOSITORY jfalcou/spy
+  GIT_TAG v3.0.0
+  SYSTEM YES
+  OPTIONS "SPY_BUILD_TEST OFF" "SPY_BUILD_DOCUMENTATION OFF" "SPY_QUIET ON")
 
-CPMAddPackage(NAME RABERU GITHUB_REPOSITORY jfalcou/raberu
-              GIT_TAG main
-              OPTIONS "RABERU_BUILD_TEST OFF"
-                      "RABERU_BUILD_DOCUMENTATION OFF"
-                      "RABERU_QUIET ON"
-              )
-
-CPMAddPackage ( NAME EVE   GITHUB_REPOSITORY jfalcou/eve
-                GIT_TAG main
-                OPTIONS "EVE_BUILD_TEST OFF"
-                        "EVE_BUILD_BENCHMARKS OFF"
-                        "EVE_BUILD_DOCUMENTATION OFF"
-              )
-
+CPMDeclarePackage(
+  KUMI
+  NAME KUMI
+  GITHUB_REPOSITORY jfalcou/kumi
+  GIT_TAG v5.0
+  SYSTEM YES
+  OPTIONS "KUMI_BUILD_TEST OFF" "KUMI_BUILD_DOCUMENTATION OFF" "KUMI_QUIET ON")

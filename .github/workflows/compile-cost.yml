@@ -1,0 +1,30 @@
+##======================================================================================================================
+##  KIWAKU - Shape Up Your Data
+##  Copyright : KIWAKU Project Contributors
+##  SPDX-License-Identifier: BSL-1.0
+##======================================================================================================================
+name: KIWAKU Compile Cost
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: kiwaku-compile-cost-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-cost:
+    permissions:
+      actions: read
+      contents: write
+    uses: jfalcou/copacabana/.github/workflows/compile-cost.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    with:
+      project: kiwaku
+      preset: clang-compile-cost
+      image: ghcr.io/jfalcou/compilers:v11
+      series: true
+      exclude: '^doc\.'

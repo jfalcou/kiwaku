@@ -1,6 +1,6 @@
 ##======================================================================================================================
-##  KIWAKU - Containers Well Made
-##  Copyright : KIWAKU Contributors & Maintainers
+##  KIWAKU - Shape Up Your Data
+##  Copyright : KIWAKU Project Contributors
 ##  SPDX-License-Identifier: BSL-1.0
 ##======================================================================================================================
 cmake_minimum_required(VERSION 3.22)
@@ -13,14 +13,13 @@ message(STATUS "Testing FetchContent for branch ${GIT_BRANCH}")
 include(FetchContent)
 
 # Retrieve KIWAKU from relative git directory
-FetchContent_Declare(kiwaku
-  GIT_REPOSITORY "https://github.com/jfalcou/kiwaku.git"
-  GIT_TAG ${GIT_BRANCH}
-)
+FetchContent_Declare(kiwaku GIT_REPOSITORY "https://github.com/jfalcou/kiwaku.git" GIT_TAG ${GIT_BRANCH})
+
+set(KIWAKU_BUILD_TEST OFF CACHE BOOL "" FORCE)
 
 # make available
 FetchContent_MakeAvailable(kiwaku)
 
 add_executable(test_kiwaku ../main.cpp)
-target_link_libraries(test_kiwaku PUBLIC kiwaku::kiwaku kumi::kumi raberu::raberu)
+target_link_libraries(test_kiwaku PUBLIC kiwaku::kiwaku)
 add_test(NAME test_kiwaku COMMAND test_kiwaku)
