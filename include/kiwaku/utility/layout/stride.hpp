@@ -1,0 +1,310 @@
+//======================================================================================================================
+//! @file
+/*
+  KIWAKU - Shape Up Your Data
+  Copyright : KIWAKU Project Contributors
+  SPDX-License-Identifier: BSL-1.0
+*/
+//======================================================================================================================
+#pragma once
+
+#include <kiwaku/traits/dimension.hpp>
+#include <kiwaku/utility/layout/detail/compare.hpp>
+#include <kiwaku/utility/layout/storage_order.hpp>
+
+#include <kumi/kumi.hpp>
+
+namespace kwk
+{
+  namespace __
+  {
+    // The memory position of flat axis I under Order's generator over [0, N) : the unique p with
+    // generator(p, N) == I ; N when the generator is not a permutation.
+    template<std::size_t I, std::size_t N, typename Order> consteval std::size_t slot_of()
+    {
+      for(std::size_t p = 0; p < N; ++p)
+        if(Order {}(static_cast<int>(p), static_cast<int>(N)) == static_cast<int>(I)) return p;
+      return N;
+    }
+
+    //====================================================================================================================
+    /**
+      @class stride_t
+      @ingroup layout-utility
+      @brief Stride of a multi-dimensional container (Supports Arbitrary Layouts)
+
+      A nested product of per-dimension steps, one per mode of the matching shape.
+
+      ## Example:
+      @include doc/layout.cpp
+    **/
+    //====================================================================================================================
+    template<concepts::deep_extent auto... D>
+    struct KIWAKU_STRUCT_ABI stride_t
+        : __::self_property<stride_t<D...>, __::stride_id>
+        , __::as_sequence_t<D...>
+    {
+      using size_type = kwk::config::size_type;
+
+      //================================================================================================================
+      /**
+        @brief Exposes the stride as its own property.
+
+        The cast runs here (a member of stride_t) so it can reach stride_t through the enclosing
+        collection/layout's *private* bases.
+
+        @tparam Self the stride's own type (value, lvalue or rvalue reference).
+        @param self the stride to expose.
+        @return the stride itself, forwarded with the value category of `self`.
+      **/
+      //================================================================================================================
+      template<typename Self>
+      [[nodiscard]] KIWAKU_ABI constexpr decltype(auto) stride(this Self&& self) noexcept
+      {
+        using self_t = __::copy_cvref_t<Self, stride_t>;
+        return kwk::__::forward_like<Self>(static_cast<self_t&>(self));
+      }
+
+      //================================================================================================================
+      /**
+        @brief Number of dimensions in this stride
+      **/
+      //================================================================================================================
+      static constexpr size_type                                   ndim = sizeof...(D);
+
+      //================================================================================================================
+      /**
+        @brief Size of the flat interval `[0, cosize)` the layout spans : 1 +
+      sum_(i<N)(shape(i)-1)*stride(i) ; >= size() for non-compact layouts.
+        @param t the shape the cosize is computed over.
+        @return the element count spanned by the layout.
+      **/
+      //================================================================================================================
+      template<kumi::concepts::product_type T> constexpr size_type cosize(T&& t) const noexcept
+      {
+        // Folded in the unsigned position domain : the terms cannot signed-overflow, and the narrow
+        // to `size_type` is the documented wrap (true span mod 2^32).
+        return static_cast<size_type>(kumi::inner_product(kumi::flatten_all(KIWAKU_FWD(t)),
+                                                          kumi::flatten_all(*this),
+                                                          kwk::config::position_type {1},
+                                                          kumi::function::plus,
+                                                          [](auto e, auto s)
+                                                          {
+                                                            using P = kwk::config::position_type;
+                                                            return (static_cast<P>(e) - 1) *
+                                                                   static_cast<P>(s);
+                                                          }));
+      }
+
+      using storage_type   = __::as_sequence_t<D...>;
+
+      constexpr stride_t() = default;
+
+      template<concepts::deep_extent... S>
+        requires(sizeof...(S) == ndim && storage_type::template follow_mapping<kumi::tuple<S...>>())
+      constexpr stride_t(S... s)
+          : storage_type {s...}
+      {
+      }
+
+      // Equality over the flat leaves (the embedding's slot function) : a nested and a flat stride
+      // with the same step run are the same embedding.
+      template<auto... StrideDims>
+      friend constexpr bool operator==(stride_t const& a, stride_t<StrideDims...> const& b) noexcept
+      {
+        return kwk::__::flat_products_equal(a, b);
+      }
+
+      constexpr storage_type const& self() const { return static_cast<storage_type const&>(*this); }
+
+      constexpr storage_type&       self() { return static_cast<storage_type&>(*this); }
+
+      template<std::size_t I> KIWAKU_ABI friend constexpr decltype(auto) get(stride_t const& s)
+      {
+        if constexpr(I >= stride_t::ndim) return kwk::fixed<0>;
+        else return get<I>(s.self());
+      }
+
+      template<std::size_t I> KIWAKU_ABI friend constexpr decltype(auto) get(stride_t& s)
+      {
+        if constexpr(I >= stride_t::ndim) return kwk::fixed<0>;
+        else return get<I>(s.self());
+      }
+
+      template<typename CharT, typename Traits>
+      friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
+                                                           stride_t const& s) noexcept
+      {
+        os << "(";
+        kumi::for_each([ & ](auto e) { os << " " << e; }, s);
+        return os << " )";
+      }
+    };
+#if defined(SPY_COMPILER_IS_GCC) || defined(SPY_COMPILER_IS_MINGW32) ||                            \
+    defined(SPY_COMPILER_IS_MINGW64)
+    template<concepts::deep_extent... S>
+    stride_t(S...) -> stride_t<as_dimension_v<std::unwrap_ref_decay_t<S>>...>;
+#else
+    template<concepts::deep_extent S0, concepts::deep_extent... S>
+    stride_t(S0, S...) -> stride_t<as_dimension_v<std::unwrap_ref_decay_t<S0>>,
+                                   as_dimension_v<std::unwrap_ref_decay_t<S>>...>;
+#endif
+  } // namespace __
+
+  //====================================================================================================================
+  /**
+    @ingroup layout-utility
+    @brief Alias for the stride type (natural name of the property)
+  **/
+  //====================================================================================================================
+  template<concepts::deep_extent auto... D> using stride = __::stride_t<D...>;
+
+  //====================================================================================================================
+  /**
+    @ingroup layout-utility
+    @brief Transforms an arbitrary product type into a stride.
+
+    Maps each leaf of the product to a stride dimension, recursing into nested products.
+
+    @param t the product type to transform.
+    @return the `stride` mirroring the structure of `t`.
+  **/
+  //====================================================================================================================
+  template<kumi::concepts::product_type T> constexpr auto as_stride(T&& t)
+  {
+    return kumi::apply(
+        [](auto&&... elt)
+        {
+          [[maybe_unused]] auto v_or_t = []<typename V>(V&& v)
+          {
+            if constexpr(kumi::concepts::product_type<V>) return as_stride(KIWAKU_FWD(v));
+            else return KIWAKU_FWD(v);
+          };
+          return __::stride_t {v_or_t(KIWAKU_FWD(elt))...};
+        },
+        KIWAKU_FWD(t));
+  }
+
+  //====================================================================================================================
+  /**
+    @ingroup layout-utility
+    @brief Computes the canonical stride of a shape for a storage order.
+
+    \f$s_i = \prod_{j \text{ faster than } i} e_j\f$: the exclusive product scan of the flattened
+    extents, permuted by the order and re-nested onto the shape's structure (row-major : the
+    slower axis strides by the product of every faster one).
+
+    @param t the shape to compute the stride of.
+    @return the canonical `stride` of `t` for the given order.
+  **/
+  //====================================================================================================================
+  // The descriptor rides on the template parameters, not a local : the generate-lambdas use
+  // `O.generator(...)` as a template argument (GCC 16 ICEs on a reference-captured descriptor).
+  template<kumi::concepts::product_type T,
+           typename Opt,
+           typename O = std::remove_cv_t<decltype(Opt::desc)>>
+  constexpr auto to_stride(T&& t, Opt const&) noexcept
+  {
+    if constexpr(std::is_same_v<O, __::row_major_mapping>)
+    {
+      auto&& strd = as_stride(
+          kumi::exclusive_scan_right(kumi::function::multiplies, kumi::flatten_all(t), fixed<1>));
+      return kwk::__::layout_cast<T>(KIWAKU_FWD(strd));
+    }
+    else if constexpr(std::is_same_v<O, __::column_major_mapping>)
+    {
+      auto&& strd = as_stride(
+          kumi::exclusive_scan_left(kumi::function::multiplies, kumi::flatten_all(t), fixed<1>));
+      return kwk::__::layout_cast<T>(KIWAKU_FWD(strd));
+    }
+    else
+    {
+      // Scan the flat extents : a top-level-only scan would collapse a nested extent (its inner
+      // strides lost).
+      auto           flat = kumi::flatten_all(KIWAKU_FWD(t));
+      constexpr auto N    = kumi::size_v<decltype(flat)>;
+      constexpr auto perm =
+          kumi::generate<N>([ & ](auto i) { return kumi::index<O {}(static_cast<int>(i), N)>; });
+
+      auto permuted = kumi::apply([ & ]<std::size_t... I>(kumi::index_t<I>...)
+                                  { return kumi::reorder<I...>(KIWAKU_FWD(flat)); },
+                                  perm);
+
+      auto tmp      = kumi::exclusive_scan_right(kumi::function::multiplies, permuted, fixed<1>);
+
+      // The un-permute uses the true inverse (the preimage) : re-applying the descriptor only
+      // inverts self-inverse (involution) orders.
+      constexpr auto inv = kumi::generate<N>(
+          [ & ](auto i) { return kumi::index<__::slot_of<static_cast<int>(i), N, O>()>; });
+
+      auto unpermuted = kumi::apply(
+          [ & ]<std::size_t... P>(kumi::index_t<P>...) { return kumi::reorder<P...>(tmp); }, inv);
+
+      return kwk::__::layout_cast<T>(as_stride(unpermuted));
+    }
+  }
+
+  //====================================================================================================================
+  /**
+    @ingroup layout-utility
+    @brief Restricts a stride to a set of slicers, one per dimension.
+
+    \f$s_i' = s_i \cdot \mathrm{step}_i\f$: each dimension's stride is multiplied by its slicer's
+    step, so the result strides the sliced sub-view over the same underlying storage.
+
+    @param strd the stride to restrict.
+    @param sl the slicers (a tuple of slicers, or one slicer per dimension).
+    @return the stride of the sliced sub-view.
+  **/
+  //====================================================================================================================
+  template<kwk::concepts::stride Stride, concepts::slicer... S>
+  constexpr auto restride(Stride&& strd, kumi::tuple<S...> const& sl) noexcept
+    requires(kumi::size_v<Stride> == sizeof...(S))
+  {
+    return as_stride(kumi::map([ & ](auto&& m, auto&& s) { return slice_stride(KIWAKU_FWD(m), s); },
+                               KIWAKU_FWD(strd),
+                               sl));
+  }
+
+  template<kwk::concepts::stride Stride, concepts::slicer... S>
+  constexpr auto restride(Stride&& strd, S const&... sl) noexcept
+    requires(kumi::size_v<Stride> == sizeof...(S))
+  {
+    return restride(strd, kumi::make_tuple(to_slicer(sl)...));
+  }
+}
+
+//======================================================================================================================
+// Structured Binding Support
+//======================================================================================================================
+#if !defined(KIWAKU_DOXYGEN_INVOKED)
+template<auto... StrideDims>
+struct std::tuple_size<kwk::stride<StrideDims...>>
+    : std::integral_constant<std::size_t, sizeof...(StrideDims)>
+{
+};
+
+template<std::size_t I, auto... StrideDims> struct std::tuple_element<I, kwk::stride<StrideDims...>>
+{
+  using type = std::remove_cvref_t<decltype(get<I>(std::declval<kwk::stride<StrideDims...>>()))>;
+};
+
+template<auto... D> struct kumi::builder<kwk::stride<D...>>
+{
+  using type = kwk::stride<D...>;
+
+  template<typename... Us>
+  using to = kwk::stride<kwk::as_dimension_v<std::unwrap_ref_decay_t<Us>>...>;
+
+  template<typename... Args> [[nodiscard]] KUMI_ABI static constexpr auto make(Args&&... args)
+  {
+    return kwk::__::stride_t {KUMI_FWD(args)...};
+  }
+
+  template<typename... Args> [[nodiscard]] KUMI_ABI static constexpr auto build(Args&&... args)
+  {
+    return kwk::__::stride_t {KUMI_FWD(args)...};
+  }
+};
+
+#endif

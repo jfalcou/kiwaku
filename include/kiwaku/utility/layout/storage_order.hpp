@@ -1,0 +1,280 @@
+//======================================================================================================================
+//! @file
+/*
+  KIWAKU - Shape Up Your Data
+  Copyright : KIWAKU Project Contributors
+  SPDX-License-Identifier: BSL-1.0
+*/
+//======================================================================================================================
+#pragma once
+
+#include <kiwaku/concepts/layout.hpp>
+#include <kiwaku/detail/abi.hpp>
+#include <kiwaku/detail/self_property.hpp>
+#include <kiwaku/detail/type_traits.hpp>
+#include <kiwaku/traits/shape.hpp>
+
+#include <kumi/kumi.hpp>
+
+#include <cstddef>
+#include <type_traits>
+#include <utility>
+
+namespace kwk
+{
+  namespace __
+  {
+    /**
+      @brief The block length `W` an interleaving groups over, read from the shape value
+
+      \f$W = \begin{cases} 1 & \mathrm{walk} = 0 \\ C & \mathrm{walk} = B \\ \ell_1 &
+    \text{otherwise}
+    \end{cases}\f$
+
+      with \f$B\f$ the block-level count, \f$C\f$ the count and \f$\ell_1\f$ the innermost block
+    level.
+    **/
+    template<typename Inter, concepts::shape Shp>
+    constexpr std::size_t block_length(Inter, Shp const& shp) noexcept
+    {
+      constexpr std::size_t B = kumi::size_v<block_levels_t<Shp>>;
+      // `if constexpr` : the walk count and the block-level count are compile-time facts, and
+      // the discarded branches must not instantiate (a 0-D shape has no block levels to read).
+      if constexpr(Inter::template walk<Shp> == 0) return std::size_t {1};
+      else if constexpr(Inter::template walk<Shp> == B) return static_cast<std::size_t>(shp.size());
+      else return static_cast<std::size_t>(kumi::get<0>(block_levels(shp)));
+    }
+
+  } // namespace __
+
+  //================================================================================================================
+  // The INTERLEAVING types : the fiber order of a product arrangement — how the record's leaves
+  // are grouped over the space's extents. Each carries one fact : the block levels its walk paces.
+  //================================================================================================================
+
+  // Array-of-structures : the record groups over no extent (W = 1, the record run). The leaves
+  // are interleaved back-to-back, one record per element.
+  struct aos
+  {
+    static constexpr kwk::str label() noexcept { return kwk::str {"AoS"}; }
+
+    /**
+      @brief The block levels the record run paces
+
+      \f$\mathrm{walk} = 0, \qquad W = 1\f$: the record groups over no extent.
+    **/
+    template<concepts::shape Shp> static constexpr std::size_t walk = std::size_t {0};
+
+    template<concepts::shape Shp> static constexpr std::size_t operator()(Shp const& shp) noexcept
+    {
+      return __::block_length(aos {}, shp);
+    }
+  };
+
+  // Structure-of-arrays : the record groups over the whole domain (W = size()). Each flattened
+  // leaf is a contiguous fiber over the entire space.
+  struct soa
+  {
+    static constexpr kwk::str label() noexcept { return kwk::str {"SoA"}; }
+
+    /**
+      @brief The block levels the flat walk paces
+
+      \f$\mathrm{walk} = B, \qquad W = C\f$: the record groups over the whole domain.
+    **/
+    template<concepts::shape Shp>
+    static constexpr std::size_t walk = kumi::size_v<__::block_levels_t<Shp>>;
+
+    template<concepts::shape Shp> static constexpr std::size_t operator()(Shp const& shp) noexcept
+    {
+      return __::block_length(soa {}, shp);
+    }
+  };
+
+  // Array-of-structures-of-arrays : the record groups over the shape's innermost block level
+  // (W = the first block level). The field run is grouped into blocks over the last spatial axis.
+  struct aosoa
+  {
+    static constexpr kwk::str label() noexcept { return kwk::str {"AoSoA"}; }
+
+    /**
+      @brief The block levels the blocked walk paces
+
+      \f$\mathrm{walk} = \min (1, B), \qquad W = \ell_1\f$: the record groups over the shape's
+      innermost block level (0 for an empty shape).
+    **/
+    template<concepts::shape Shp>
+    static constexpr std::size_t walk =
+        (kumi::size_v<__::block_levels_t<Shp>> >= 1) ? std::size_t {1} : std::size_t {0};
+
+    template<concepts::shape Shp> static constexpr std::size_t operator()(Shp const& shp) noexcept
+    {
+      return __::block_length(aosoa {}, shp);
+    }
+  };
+
+  namespace __
+  {
+    struct row_major_mapping
+    {
+      static constexpr int operator()(int i, int) noexcept { return i; }
+      constexpr bool       operator==(row_major_mapping const&) const noexcept = default;
+    };
+
+    struct column_major_mapping
+    {
+      static constexpr int operator()(int i, int n) noexcept { return n - 1 - i; }
+      constexpr bool       operator==(column_major_mapping const&) const noexcept = default;
+    };
+  }
+
+  //====================================================================================================================
+  /**
+    @class storage_order_option
+    @ingroup layout-utility
+    @brief Compile-time storage order option
+
+    Pairs a DIMENSION descriptor (the index-to-slot mapping of the spatial axes) with an
+    INTERLEAVING (the fiber order).
+
+    @tparam O the dimension mapping, an empty callable type taking `(index, ndim)` and returning the
+              dimension index.
+    @tparam Interleaving the fiber order : `soa` (the default), `aos` or `aosoa`.
+    @include doc/layout.cpp
+  **/
+  //====================================================================================================================
+  template<typename O = __::row_major_mapping, typename Interleaving = soa>
+  struct storage_order_option
+      : __::self_property<storage_order_option<O, Interleaving>, __::storage_order_id>
+  {
+    //================================================================================================================
+    /**
+      @brief The dimension mapping carried by the option
+
+      Not named `order` : that name belongs to the `order()` member below (the `kind()` /
+      `shape()` idiom).
+    **/
+    //================================================================================================================
+    static constexpr O desc {};
+
+    // The interleaving the option paces the record under : the descriptor paces the spatial axes,
+    // the interleaving the record.
+    using interleaving = Interleaving;
+
+    consteval storage_order_option() {}
+
+    consteval storage_order_option(auto) {}
+
+    //================================================================================================================
+    /**
+      @brief Exposes the storage order as its own property
+
+      The self-describing option : a collection reads the order uniformly through `order()`.
+
+      @tparam Self the option's own type (value, lvalue or rvalue reference).
+      @param self the option to expose.
+      @return the option itself, forwarded with the value category of `self`.
+    **/
+    //================================================================================================================
+    template<typename Self>
+    [[nodiscard]] KIWAKU_ABI constexpr decltype(auto) order(this Self&& self) noexcept
+    {
+      using self_t = __::copy_cvref_t<Self, storage_order_option>;
+      return kwk::__::forward_like<Self>(static_cast<self_t&>(self));
+    }
+
+    template<typename P, typename I>
+    constexpr bool operator==(storage_order_option<P, I> const&) const noexcept
+    {
+      return std::is_same_v<O, P> && std::is_same_v<Interleaving, I>;
+    }
+
+    // The base label is a fact of the descriptor (the spatial mapping) : the canonical
+    // permutations name themselves, an arbitrary generator does not.
+    static constexpr kwk::str label() noexcept
+    {
+      if constexpr(std::is_same_v<O, __::row_major_mapping>) return kwk::str {"Row Major"};
+      else if constexpr(std::is_same_v<O, __::column_major_mapping>)
+        return kwk::str {"Column Major"};
+      else return kwk::str {"Custom"};
+    }
+
+    template<typename CharT, typename Traits>
+    friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
+                                                         storage_order_option const&) noexcept
+    {
+      // The interleaving's display : its own label when it names one, its type name otherwise
+      // (the kumi typer fallback) — a display-only vocabulary, no behaviour.
+      if constexpr(requires { Interleaving::label(); })
+        return os << "Storage Order : " << label() << ' ' << Interleaving::label();
+      else return os << "Storage Order : " << label() << ' ' << kumi::_::typer<Interleaving>();
+    }
+  };
+
+  template<typename SO> storage_order_option(SO) -> storage_order_option<SO>;
+
+  //==================================================================================================================
+  // The storage-order PRESETS : the canonical arrangements as `kwk::order` constants.
+  // `row_major` == `soa`, `column_major` == `aos`, `aosoa` the blocked arrangement.
+  //==================================================================================================================
+  namespace order
+  {
+    //================================================================================================================
+    /**
+      @ingroup layout-utility
+      @brief Row-major storage order : the last dimension is the fastest (stride 1)
+
+      The canonical default : the record groups over the whole domain (the SoA interleaving).
+    **/
+    //================================================================================================================
+    inline constexpr storage_order_option<__::row_major_mapping, soa>    row_major {};
+
+    //================================================================================================================
+    /**
+      @ingroup layout-utility
+      @brief Column-major storage order : the first dimension is the fastest (stride 1)
+
+      The record groups over no extent (the AoS interleaving).
+    **/
+    //================================================================================================================
+    inline constexpr storage_order_option<__::column_major_mapping, aos> column_major {};
+
+    //================================================================================================================
+    /**
+      @ingroup layout-utility
+      @brief SoA (structure-of-arrays) storage order : each flattened leaf is a contiguous fiber.
+
+      The canonical default : the record groups over the whole domain (the row-major descriptor).
+    **/
+    //================================================================================================================
+    inline constexpr storage_order_option<__::row_major_mapping, soa>    soa {row_major};
+
+    //================================================================================================================
+    /**
+      @ingroup layout-utility
+      @brief AoS (array-of-structures) storage order : product records are interleaved.
+
+      The record groups over no extent (the column-major descriptor).
+    **/
+    //================================================================================================================
+    inline constexpr storage_order_option<__::column_major_mapping, aos> aos {column_major};
+
+    //================================================================================================================
+    /**
+      @ingroup layout-utility
+      @brief AoSoA (array-of-structures-of-arrays) storage order : the field run is grouped into
+      blocks over the last spatial axis
+    **/
+    //================================================================================================================
+    inline constexpr storage_order_option<__::row_major_mapping, aosoa>  aosoa {};
+  } // namespace order
+
+  namespace __
+  {
+    // The storage-order types behind the public constants (a constexpr namespace-scope variable is
+    // const-qualified, so the cv is stripped).
+    using soa_order_t   = std::remove_cv_t<decltype(kwk::order::soa)>;
+    using aos_order_t   = std::remove_cv_t<decltype(kwk::order::aos)>;
+    using aosoa_order_t = std::remove_cv_t<decltype(kwk::order::aosoa)>;
+  }
+}
