@@ -1,0 +1,71 @@
+//======================================================================================================================
+//! @file
+/*
+  KIWAKU - Shape Up Your Data
+  Copyright : KIWAKU Project Contributors
+  SPDX-License-Identifier: BSL-1.0
+*/
+//======================================================================================================================
+#pragma once
+
+#include <kiwaku/detail/type_traits.hpp>
+#include <kiwaku/concepts/pointer.hpp>
+#include <kiwaku/settings/kind.hpp>
+#include <kiwaku/settings/options.hpp>
+#include <kiwaku/settings/source/source_option.hpp>
+#include <kiwaku/utility/layout/shape.hpp>
+
+namespace kwk::__
+{
+  template<kwk::concepts::pointer P> struct pointer_option : source_option<std::remove_pointer_t<P>>
+  {
+    using type        = P;
+    using source_type = std::remove_cvref_t<P>;
+    using base        = source_option<std::remove_pointer_t<P>>;
+    using value_type  = std::remove_pointer_t<source_type>;
+
+    template<typename Self>
+    constexpr auto&& operator()(this Self&& self, base::identifier_type const&)
+    {
+      using pointer_t = __::copy_cvref_t<Self, pointer_option>;
+      return kwk::__::forward_like<Self>(static_cast<pointer_t&>(self));
+    }
+
+    template<typename CharT, typename Traits>
+    friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
+                                                         pointer_option const&) noexcept
+    {
+      return os << "Source: " << kumi::_::typer<source_type>();
+    }
+  };
+
+  // Pointer option deduction guide
+  template<kwk::concepts::pointer P> pointer_option(P p) -> pointer_option<P>;
+
+  // Helper to retrieve the pointer of a pointer_option
+  template<typename P> constexpr auto source_pointer(pointer_option<P> const& source)
+  {
+    return source.data();
+  }
+
+}
+
+namespace kwk::config
+{
+  template<kwk::concepts::pointer P> struct preprocess_source<P>
+  {
+    // The base bag : the held pointer, the pointee's kind, and the pointer's shape fact — one
+    // unknown dynamic extent (a bare pointer names no extent).
+    static constexpr auto from(P p) noexcept
+    {
+      // `P` may carry a reference (an lvalue pointer binds `T = int*&`) : the held pointer and
+      // its pointee kind are the cv-ref-stripped value, the `pointer_option`'s deduction guide
+      // does the same on the by-value copy.
+      using ptr_t = std::remove_cvref_t<P>;
+      using T     = std::remove_pointer_t<ptr_t>;
+      return kwk::options {kwk::__::pointer_option {p},
+                           kwk::kind     = kwk::as<T>(),
+                           kwk::of_shape = kwk::__::shape_t {kwk::_}};
+    }
+  };
+}
