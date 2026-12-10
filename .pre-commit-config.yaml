@@ -1,7 +1,8 @@
 exclude: |
     (?x)^(
         cmake/CPM\.cmake|
-        doc/.*
+        doc/.*|
+        talks/.*
     )$
 
 repos:
