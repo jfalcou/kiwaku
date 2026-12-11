@@ -8,7 +8,7 @@
 //======================================================================================================================
 #pragma once
 
-#include <kiwaku/detail/fwd.hpp>
+#include <kiwaku/detail/identifiers.hpp>
 #include <kiwaku/traits/dimension.hpp>
 #include <kiwaku/utility/layout/detail/compare.hpp>
 #include <kiwaku/utility/layout/storage_order.hpp>

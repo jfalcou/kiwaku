@@ -10,7 +10,7 @@
 
 #include <kiwaku/concepts/layout.hpp>
 #include <kiwaku/detail/abi.hpp>
-#include <kiwaku/detail/fwd.hpp>
+#include <kiwaku/detail/identifiers.hpp>
 #include <kiwaku/detail/self_property.hpp>
 #include <kiwaku/detail/type_traits.hpp>
 #include <kiwaku/traits/shape.hpp>

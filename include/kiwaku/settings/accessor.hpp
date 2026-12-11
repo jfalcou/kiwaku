@@ -58,17 +58,6 @@ namespace kwk
       friend constexpr auto to_str(continuous_id) { return kwk::str {"Continuous"}; }
     };
 
-    // Pass-through : an assembled accessor is not re-foldable, so the option bag carries it
-    // verbatim.
-    struct accessor_id : kumi::identifier<accessor_id>
-    {
-      template<typename Accessor> constexpr auto operator=(Accessor&& a) const noexcept
-      {
-        return KIWAKU_FWD(a);
-      }
-
-      friend constexpr auto to_str(accessor_id) { return kwk::str {"Accessor"}; }
-    };
     // Named `pipeline` (in `__`), not `kwk::pipeline` : the bare `pipeline` name is the
     // accessor's pipeline class type, and a namespace-scope constant would collide with it.
     inline constexpr accessor_id pipeline {};

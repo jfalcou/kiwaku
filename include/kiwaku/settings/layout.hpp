@@ -22,16 +22,6 @@ namespace kwk
   //====================================================================================================================
   namespace __
   {
-    struct layout_id : kumi::identifier<layout_id>
-    {
-      template<typename Layout> constexpr auto operator=(Layout&& l) const noexcept
-      {
-        return KIWAKU_FWD(l);
-      }
-
-      friend constexpr auto to_str(layout_id) { return kwk::str {"Layout"}; }
-    };
-
     // A `position_type` with `element_type` so it can sit in the option bag (as a field payload).
     struct offset_option
     {

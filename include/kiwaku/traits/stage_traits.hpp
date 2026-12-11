@@ -9,6 +9,7 @@
 #pragma once
 
 #include <kiwaku/detail/detail.hpp>
+#include <kiwaku/detail/identifiers.hpp>
 
 namespace kwk
 {
@@ -17,10 +18,6 @@ namespace kwk
     // Forward-declared so the restriction / extension opt-ins can name it ; defined by
     // settings/accessor.hpp.
     struct boundary_id;
-
-    // Forward-declared so the pipeline's self-property base can name it ; defined by
-    // settings/accessor.hpp.
-    struct accessor_id;
 
     // Option wrappers, forward-declared so the stage opt-in specializations can be written against
     // a known template ; defined by their own headers.

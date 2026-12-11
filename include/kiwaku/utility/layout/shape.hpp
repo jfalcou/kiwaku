@@ -9,7 +9,7 @@
 #pragma once
 
 #include <kiwaku/concepts/slicer.hpp>
-#include <kiwaku/detail/fwd.hpp>
+#include <kiwaku/detail/identifiers.hpp>
 #include <kiwaku/detail/type_traits.hpp>
 #include <kiwaku/traits/dimension.hpp>
 #include <kiwaku/traits/shape.hpp>
