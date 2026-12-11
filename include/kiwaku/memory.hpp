@@ -13,7 +13,7 @@ namespace kwk
   //! @defgroup memory Memory Utilities
   //! @brief Memory management utilities
   //!
-  //! Allocators, `kwk::blob`, and the cell algorithms `kwk::copy`, `kwk::fill`, `kwk::destroy`.
+  //! Allocators, `kwk::blob`, and the cell algorithms `kwk::copy` and `kwk::fill`.
   //!
   //! ## Example:
   //! @include doc/memory.cpp
@@ -21,7 +21,6 @@ namespace kwk
 }
 
 #include <kiwaku/detail/detail.hpp>
-#include <kiwaku/memory/utils.hpp>
 #include <kiwaku/memory/allocators.hpp>
 #include <kiwaku/utility/topology.hpp>
 #include <kiwaku/memory/algorithms.hpp>

@@ -1,5 +1,4 @@
 //======================================================================================================================
-//! @file
 /*
   KIWAKU - Shape Up Your Data
   Copyright : KIWAKU Project Contributors
@@ -8,49 +7,28 @@
 //======================================================================================================================
 #pragma once
 
-#include <cstring>
-#include <new>
-#include <type_traits>
+#include <kiwaku/detail/dependencies.hpp>
+#include <kiwaku/concepts/collection.hpp>
+#include <kiwaku/concepts/fully.hpp>
 
-#include <kiwaku/detail/abi.hpp>
+#include <type_traits>
 
 namespace kwk::__
 {
-  template<typename T>
-  concept has_trivial_ctor =
-      std::is_trivially_default_constructible_v<T> || std::is_trivially_copy_constructible_v<T> ||
-      std::is_trivially_move_constructible_v<T>;
+  template<typename T> inline constexpr bool mutable_leaves_v = !std::is_const_v<T>;
 
-  template<typename T>
-  concept implicit_lifetime_type =
-      std::is_scalar_v<T> || std::is_array_v<T> ||
-      (std::is_class_v<T> ? (std::is_aggregate_v<T> ||
-                             (std::is_trivially_destructible_v<T> && has_trivial_ctor<T>))
-                          : false);
+  template<typename... Ts>
+  using mutable_leaves_trait = std::bool_constant<(mutable_leaves_v<Ts> && ...)>;
 
-  template<typename T>
-    requires(implicit_lifetime_type<T>)
-  KIWAKU_ABI T* start_lifetime_as(void* p) noexcept
-  {
-    auto q = reinterpret_cast<T*>(p);
-    std::memmove(q, p, sizeof(T));
-    return q;
-  }
+  template<kumi::concepts::product_type T>
+  inline constexpr bool mutable_leaves_v<T> =
+      !std::is_const_v<T> && kumi::apply_traits_t<mutable_leaves_trait, T>::value;
 
-  template<typename T>
-    requires(implicit_lifetime_type<T>)
-  KIWAKU_ABI const T* start_lifetime_as(void const* p) noexcept
-  {
-    auto q = reinterpret_cast<T const*>(p);
-    auto r = reinterpret_cast<T*>(const_cast<void*>(p));
-    std::memmove(r, p, sizeof(T));
-    return q;
-  }
+  template<typename C>
+  inline constexpr bool static_shape_v =
+      kwk::concepts::fully_static<std::remove_cvref_t<decltype(std::declval<C&>()->shape())>>;
 
-  template<typename T, typename... Args> constexpr T* construct_at(T* location, Args&&... args)
-  {
-    return ::new(location) T(KIWAKU_FWD(args)...);
-  }
-
-  template<typename T> constexpr void destroy_at(T* p) { p->~T(); }
+  template<typename C>
+  concept writable_cells = kwk::concepts::writable_storage<C> &&
+                           mutable_leaves_v<typename std::remove_cvref_t<C>::value_type>;
 }

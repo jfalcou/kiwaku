@@ -11,7 +11,6 @@
 #include <kiwaku/configuration.hpp>
 #include <kiwaku/container/cells.hpp>
 #include <kiwaku/memory/algorithms/copy.hpp>
-#include <kiwaku/memory/algorithms/initialize.hpp>
 #include <kiwaku/memory/blob.hpp>
 #include <kiwaku/utility/layout.hpp>
 #include <kiwaku/utility/layout/axes.hpp>

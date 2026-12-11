@@ -7,50 +7,8 @@
 //==================================================================================================
 #include "test.hpp"
 #include <kiwaku/kiwaku.hpp>
-#include <algorithm>
 
-// A non-implicit-lifetime type with a user-provided ctor/dtor so initialize/destroy are observable.
-struct tracks
-{
-  static inline int alive = 0;
-  int               payload;
-  tracks()
-      : payload {0}
-  {
-    ++alive;
-  }
-  tracks(tracks const& o)
-      : payload {o.payload}
-  {
-    ++alive;
-  }
-  tracks(tracks&& o)
-      : payload {o.payload}
-  {
-    ++alive;
-  }
-  tracks& operator=(tracks const& o)
-  {
-    payload = o.payload;
-    return *this;
-  }
-  ~tracks() { --alive; }
-};
-
-static void run_lifetime_test()
-{
-  tracks arr[ 4 ];
-  TTS_EQUAL(tracks::alive, 4); // the array constructed 4 live objects
-
-  auto v = kwk::view(kwk::source = arr, kwk::shape {4});
-  TTS_TYPE_IS((typename decltype(v)::value_type), (tracks));
-
-  kwk::destroy(v); // destroys the 4 live objects
-  TTS_EQUAL(tracks::alive, 0);
-
-  kwk::initialize(v); // re-constructs them into the (now dead) storage
-  TTS_EQUAL(tracks::alive, 4);
-}
+using namespace kwk::literals;
 
 TTS_CASE("memory.copy : element-wise copy across backed views")
 {
@@ -88,25 +46,40 @@ TTS_CASE("memory.fill : every cell holds the value")
   for(std::ptrdiff_t i = 0; i < 12; ++i) TTS_EQUAL(buf[ i ], 2.5f);
 };
 
-TTS_CASE("memory.destroy / initialize : lifetime is balanced over raw storage")
+TTS_CASE("memory.fill : a based collection fills its region alone")
 {
-  // Deduction from a non-implicit-lifetime element type (tracks) resolves through a consteval
-  // path in the builder; keep that logic in a helper so the TTS lambda stays a plain callable.
-  run_lifetime_test();
+  float buf[ 7 ] = {-1, -1, -1, -1, -1, -1, -1};
+  auto  v        = kwk::view(kwk::source = buf + 1, kwk::shape {5_c}, kwk::fortran_index);
+
+  kwk::fill(v, 2.5f);
+
+  TTS_EQUAL(buf[ 0 ], -1.f);
+  for(std::ptrdiff_t i = 1; i < 6; ++i) TTS_EQUAL(buf[ i ], 2.5f);
+  TTS_EQUAL(buf[ 6 ], -1.f);
 };
 
-TTS_CASE("memory.destroy / initialize : product kind, lifetime balanced per leaf")
+TTS_CASE("memory.copy : an input of another dynamic shape is refused")
 {
-  using K      = kumi::tuple<tracks, float>;
+  float src[ 6 ] = {};
+  float dst[ 6 ] = {};
+  auto  vs       = kwk::view(kwk::source = src, kwk::shape {2, 3});
+  auto  vd       = kwk::view(kwk::source = dst, kwk::shape {3, 2});
 
-  // An owning SoA table holds no live objects until initialized (relative counts: the scalar test
-  // above shares the `tracks::alive` counter).
-  auto       t = kwk::table(kwk::shape {4}, kwk::as<K>());
-  auto const n = tracks::alive;
+  TTS_THROW(kwk::copy(vd, vs), char const*);
+};
 
-  kwk::initialize(t);
-  TTS_EQUAL(tracks::alive, n + 4); // one `tracks` per cell; the `float` leaf is implicit lifetime
+TTS_CASE("memory.fill / copy : an output with read-only cells does not compile")
+{
+  float const cref[ 4 ] = {1, 2, 3, 4};
+  float       ref[ 4 ]  = {};
+  auto        in        = kwk::view(kwk::source = cref, kwk::shape {4_c});
+  auto        out       = kwk::view(kwk::source = ref, kwk::shape {4_c});
+  auto        owned     = kwk::table(kwk::source = cref, kwk::shape {4_c});
 
-  kwk::destroy(t);
-  TTS_EQUAL(tracks::alive, n);
+  TTS_EXPECT_COMPILES(out, in, { kwk::copy(out, in); });
+  TTS_EXPECT_COMPILES(out, { kwk::fill(out, 1.f); });
+  TTS_EXPECT_NOT_COMPILES(in, out, { kwk::copy(in, out); });
+  TTS_EXPECT_NOT_COMPILES(in, { kwk::fill(in, 1.f); });
+  TTS_EXPECT_NOT_COMPILES(owned, out, { kwk::copy(owned, out); });
+  TTS_EXPECT_NOT_COMPILES(owned, { kwk::fill(owned, 1.f); });
 };

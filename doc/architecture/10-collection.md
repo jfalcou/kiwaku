@@ -15,7 +15,7 @@ The **user-facing objects** and their factories:
 - **`kwk::collection<Opts...>`** — main container-view class: inherits its `options` via EBO
   as an aggregate; every collection *is* a bag of `(blob, shape, stride, kind, accessor…)`.
 - **`kwk::table(...)`** — factory returning an **owning** container: deduces allocator, builds
-  a view, `initialize`s and `copy`s into it.
+  a view, constructs its cells and copies the source into them.
 - **`kwk::view(source, ...)`** — factory returning a **non-owning** view: forbids allocator,
   wraps external memory via a `source` option.
 - Traits: `table_t`, `view_t` alias generation; malformed option lists are deleted.
@@ -62,7 +62,7 @@ collection/view/table expose it; slices/tiles/`get<I>` are restriction and proje
 ## What it does
 
 - **`view`**: `builder<collection>(options{source, opts...})` — non-owning.
-- **`table`**: deduces allocator, builds, `initialize`, `copy` — owning, initialized.
+- **`table`**: deduces allocator, builds, constructs the cells, and copies the source into them, for an owning collection.
 - **`collection`**: holds options (EBO), exposes `layout()`, `accessor()`, `blob()`,
   resolves `(coords) → point`, rebuilds sub-regions.
 

@@ -5,18 +5,16 @@
 
 **KIWAKU has no universal-function layer and no reductions.** There is no element-wise
 operator algebra, no `sum`/`mean`/`product`, and no "apply a functor to every element"
-mechanism beyond four explicit whole-collection algorithms.
+mechanism beyond two explicit whole-collection algorithms.
 
 @section kwk_universal_elementwise Element-wise application
 
-Four whole-collection algorithms iterate the n-dimensional shape:
+Two whole-collection algorithms iterate the n-dimensional shape:
 
 | Name | Invocation | Effect |
 |------|-----------|--------|
 | `kwk::copy`   | `kwk::copy(out, in)`        | `out[i..] = in[i..]` for every position |
 | `kwk::fill`   | `kwk::fill(c, value)`       | `c[i..] = value` for every position |
-| `kwk::initialize` | `kwk::initialize(c)`    | start object lifetime of every element |
-| `kwk::destroy` | `kwk::destroy(c)`          | end object lifetime of every element |
 
 ```cpp
 #include <kiwaku/kiwaku.hpp>
@@ -89,6 +87,6 @@ my::for_each(kwk::get<0>(rec), [](float& x){ x *= 2; });
 ```
 
 Takeaway: **element-wise maths and reductions use explicit loops and accumulators**;
-`kwk::copy`/`kwk::fill`/`kwk::initialize`/`kwk::destroy` are the only built-in algorithms.
+`kwk::copy` and `kwk::fill` are the only built-in algorithms.
 
 **/

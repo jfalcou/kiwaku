@@ -8,7 +8,5 @@
 //======================================================================================================================
 #pragma once
 
-#include <kiwaku/memory/algorithms/initialize.hpp>
 #include <kiwaku/memory/algorithms/copy.hpp>
 #include <kiwaku/memory/algorithms/fill.hpp>
-#include <kiwaku/memory/algorithms/destroy.hpp>

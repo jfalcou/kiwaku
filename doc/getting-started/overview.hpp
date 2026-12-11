@@ -42,14 +42,14 @@ KIWAKU provides, out of the box and backed by its unit tests:
 - **Creating** collections over existing memory (`kwk::view`, borrowing) or as fresh owners
   (`kwk::table`), for plain scalar kinds and for **product (struct-of-arrays) kinds** via
   `kwk::as<kumi::tuple<...>>()`.
-- **Shape** — runtime and compile-time (`_c` suffix) extents, and nested (tiled) shapes.
-- **Addressing** — scalar positional reads/writes (`a[i]`, `a[i,j]`), partial indexing that
+- **Shape**: runtime and compile-time (`_c` suffix) extents, and nested (tiled) shapes.
+- **Addressing**: scalar positional reads/writes (`a[i]`, `a[i,j]`), partial indexing that
   yields tiled sub-collections, and slicing (`kwk::slicer`, `kwk::end`) that yields borrowed,
   aliasing sub-views.
 - **Boundary conditions** (`kwk::clamp`, `kwk::wrap`, `kwk::mirror`) and **real coordinates**
   (`kwk::continuous = kwk::floor` / `kwk::round` / `kwk::nearest`) for reading at or beyond the
   domain, and at fractional positions.
-- **Algorithms** — `kwk::copy`, `kwk::fill`, `kwk::initialize`, `kwk::destroy`.
+- **Algorithms**: `kwk::copy`, `kwk::fill`.
 - **Whole-array, storage-less spaces** via `kwk::generator(f, ...)` that evaluate on demand
   from the flat index and never allocate.
 
