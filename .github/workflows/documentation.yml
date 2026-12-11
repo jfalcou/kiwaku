@@ -17,7 +17,7 @@ jobs:
   documentation:
     permissions:
       contents: write
-    uses: jfalcou/copacabana/.github/workflows/documentation.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    uses: jfalcou/copacabana/.github/workflows/documentation.yml@abd0b36a3c809d11f992a5fa2636d9f77b677a11
     with:
       project: kiwaku
       coverage: true

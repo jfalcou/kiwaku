@@ -19,17 +19,17 @@ concurrency:
 jobs:
   precommit:
     name: Meta Checks
-    uses: jfalcou/copacabana/.github/workflows/precommit.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    uses: jfalcou/copacabana/.github/workflows/precommit.yml@abd0b36a3c809d11f992a5fa2636d9f77b677a11
 
   sanitizer-tests:
     name: Sanitizers
-    uses: jfalcou/copacabana/.github/workflows/sanitizers.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    uses: jfalcou/copacabana/.github/workflows/sanitizers.yml@abd0b36a3c809d11f992a5fa2636d9f77b677a11
     with:
       image: ghcr.io/jfalcou/compilers:v11
 
   coverage-report:
     name: Coverage
-    uses: jfalcou/copacabana/.github/workflows/coverage.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    uses: jfalcou/copacabana/.github/workflows/coverage.yml@abd0b36a3c809d11f992a5fa2636d9f77b677a11
     with:
       project: kiwaku
       image: ghcr.io/jfalcou/compilers:v11
@@ -37,20 +37,20 @@ jobs:
   linux-tests:
     name: Linux
     needs: [precommit, sanitizer-tests]
-    uses: jfalcou/copacabana/.github/workflows/matrix.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    uses: jfalcou/copacabana/.github/workflows/matrix.yml@abd0b36a3c809d11f992a5fa2636d9f77b677a11
     with:
       file: .github/matrices/linux.yml
 
   macos-tests:
     name: MacOS
     needs: [precommit, sanitizer-tests]
-    uses: jfalcou/copacabana/.github/workflows/matrix.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    uses: jfalcou/copacabana/.github/workflows/matrix.yml@abd0b36a3c809d11f992a5fa2636d9f77b677a11
     with:
       file: .github/matrices/macos.yml
 
   windows-tests:
     name: Windows
     needs: [precommit, sanitizer-tests]
-    uses: jfalcou/copacabana/.github/workflows/matrix.yml@3e627ca0ccb800cf0012f8772e21056bbbe160a0
+    uses: jfalcou/copacabana/.github/workflows/matrix.yml@abd0b36a3c809d11f992a5fa2636d9f77b677a11
     with:
       file: .github/matrices/windows.yml

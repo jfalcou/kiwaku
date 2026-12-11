@@ -32,7 +32,7 @@ CPMAddPackage(
   NAME COPACABANA
   GITHUB_REPOSITORY jfalcou/copacabana
   VERSION 9
-  GIT_TAG 3e627ca0ccb800cf0012f8772e21056bbbe160a0)
+  GIT_TAG abd0b36a3c809d11f992a5fa2636d9f77b677a11)
 
 CPMDeclarePackage(
   TTS
