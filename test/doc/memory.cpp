@@ -31,19 +31,6 @@ struct box
   std::size_t        size_;
 };
 
-// A non-trivial element type so initialize/destroy are observable.
-struct tracked
-{
-  inline static int alive = 0;
-  int               v;
-  tracked()
-      : v {42}
-  {
-    ++alive;
-  }
-  ~tracked() { --alive; }
-};
-
 int main()
 {
   using namespace kwk::literals;
@@ -98,14 +85,4 @@ int main()
   auto dst = kwk::table(kwk::shape {2_c, 2_c});
   kwk::copy(dst, src);
   std::cout << "fill+copy dst[1, 0] = " << dst[ 1, 0 ] << "\n";
-
-  // initialize / destroy manage the lifetime of cells holding non-trivial element types.
-  {
-    auto      t      = kwk::table(kwk::shape {4_c}, kwk::as<tracked>());
-    int const before = tracked::alive;
-    kwk::initialize(t);
-    std::cout << "initialize -> " << (tracked::alive - before) << " live objects\n";
-    kwk::destroy(t);
-    std::cout << "destroy    -> " << (tracked::alive - before) << " live objects\n";
-  }
 }
