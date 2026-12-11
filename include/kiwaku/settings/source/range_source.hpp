@@ -61,7 +61,7 @@ namespace kwk::__
     friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                          range_option const&) noexcept
     {
-      return os << "Source: " << kumi::_::typer<source_type>();
+      return os << "Source: " << kumi::typer<source_type>();
     }
 
     constexpr auto size() const { return size_; }

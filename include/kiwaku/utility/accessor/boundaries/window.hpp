@@ -22,7 +22,7 @@ namespace kwk
       using element_type    = T;
       using type            = boundary_option<T>;
       using identifier_type = boundary_id;
-      using label_type      = kwk::str;
+      using label_type      = __::label_constant<kwk::str {"Boundary Conditions"}>;
       using T::operator();
 
       template<typename Self> constexpr auto&& operator()(this Self&& self, identifier_type const&)
@@ -31,13 +31,13 @@ namespace kwk
         return kwk::__::forward_like<Self>(static_cast<boundary_t&>(self));
       }
 
-      static constexpr label_type label() { return kwk::str {"Boundary Conditions"}; }
+      static constexpr auto label() { return label_type::value; }
 
       template<typename CharT, typename Traits>
       friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                            boundary_option const&) noexcept
       {
-        return os << label << kumi::_::typer<T>();
+        return os << label << kumi::typer<T>();
       }
     };
 

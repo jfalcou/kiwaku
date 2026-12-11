@@ -8,6 +8,7 @@
 //======================================================================================================================
 #pragma once
 
+#include <kiwaku/detail/fwd.hpp>
 #include <kiwaku/traits/dimension.hpp>
 #include <kiwaku/utility/layout/detail/compare.hpp>
 #include <kiwaku/utility/layout/storage_order.hpp>
@@ -296,7 +297,9 @@ template<auto... D> struct kumi::builder<kwk::stride<D...>>
   template<typename... Us>
   using to = kwk::stride<kwk::as_dimension_v<std::unwrap_ref_decay_t<Us>>...>;
 
-  template<typename... Args> [[nodiscard]] KUMI_ABI static constexpr auto make(Args&&... args)
+  template<typename... Args>
+    requires requires { kwk::__::stride_t {std::declval<Args>()...}; }
+  [[nodiscard]] KUMI_ABI static constexpr auto make(Args&&... args)
   {
     return kwk::__::stride_t {KUMI_FWD(args)...};
   }

@@ -26,26 +26,25 @@ namespace kwk::__
   //================================================================================================================
   // Field-fiber labeling : positional for a plain tuple, `kumi::label_of` for a labeled record.
   //================================================================================================================
-  constexpr kumi::str positional_label(std::size_t i) noexcept
+  template<std::size_t I> consteval auto positional_label() noexcept
   {
-    char        buf[ 32 ] = {};
-    std::size_t n = 0, x = i;
-    do
+    constexpr std::size_t n = []
     {
-      buf[ n++ ]  = static_cast<char>('0' + (x % 10));
-      x          /= 10;
-    } while(x);
-    kumi::str out;
-    for(std::size_t k = 0; k < n; ++k) out.data_[ k ] = buf[ n - 1 - k ];
-    out.size_ = static_cast<kumi::str::size_type>(n);
+      std::size_t d = 1;
+      for(std::size_t x = I; x >= 10; x /= 10) ++d;
+      return d;
+    }();
+    kumi::str<n> out;
+    std::size_t  x = I;
+    for(std::size_t k = n; k-- > 0; x /= 10) out.data_[ k ] = static_cast<char>('0' + (x % 10));
     return out;
   }
 
-  template<typename Kind, std::size_t I> consteval kumi::str field_label()
+  template<typename Kind, std::size_t I> consteval auto field_label()
   {
     if constexpr(kumi::concepts::record_type<Kind>)
       return kumi::label_of<kumi::element_t<I, Kind>>();
-    else return positional_label(I);
+    else return positional_label<I>();
   }
 
   // Value type of element `I` of a kind : a record's `field<Id,T>` unwrapped to its stored `T`.

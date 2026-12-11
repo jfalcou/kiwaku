@@ -29,5 +29,11 @@ namespace kwk
 
   // The compile-time string type (kumi's `str`) : the display vocabulary of the options' labels
   // and the axes' names.
-  using str      = kumi::str;
+  using kumi::str;
+}
+
+namespace kwk::__
+{
+  template<kumi::str Label>
+  using label_constant = std::integral_constant<std::remove_cv_t<decltype(Label)>, Label>;
 }

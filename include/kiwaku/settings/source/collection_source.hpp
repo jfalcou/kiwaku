@@ -72,9 +72,9 @@ namespace kwk
       using element_type    = C;
       using type            = collection_source_option<C>;
       using identifier_type = source_id;
-      using label_type      = kwk::str;
+      using label_type      = __::label_constant<kwk::str {"Source"}>;
 
-      static constexpr label_type              label() { return kwk::str {"Source"}; }
+      static constexpr auto                    label() { return label_type::value; }
 
       template<typename Self> constexpr auto&& operator()(this Self&& self, identifier_type const&)
       {

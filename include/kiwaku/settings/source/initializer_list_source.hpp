@@ -124,7 +124,7 @@ namespace kwk::__
     friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                          il_option const&) noexcept
     {
-      return os << "Source: " << kumi::_::typer<source_type>();
+      return os << "Source: " << kumi::typer<source_type>();
     }
 
     // Exposed via the shared ADL `shape_of` (below) ; `drop_field_axis` recovers the record shape

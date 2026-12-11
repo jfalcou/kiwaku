@@ -39,7 +39,7 @@ namespace kwk
       using element_type    = T;
       using type            = kind_option<T>;
       using identifier_type = kind_id;
-      using label_type      = kwk::str;
+      using label_type      = __::label_constant<kwk::str {"Kind"}>;
 
       template<typename Self> constexpr auto&& operator()(this Self&& self, identifier_type const&)
       {
@@ -55,7 +55,7 @@ namespace kwk
         return static_cast<fwd_t>(self);
       }
 
-      static constexpr label_type label() { return kwk::str {"Kind"}; }
+      static constexpr auto label() { return label_type::value; }
 
       using kind_t                   = T;
       static constexpr auto itemsize = sizeof(T);
@@ -64,7 +64,7 @@ namespace kwk
       friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                            kind_option const&) noexcept
       {
-        return os << "Kind : " << kumi::_::typer<T>();
+        return os << "Kind : " << kumi::typer<T>();
       }
     };
 

@@ -59,16 +59,16 @@ namespace kwk
       using element_type    = T;
       using type            = source_option<T>;
       using identifier_type = source_id;
-      using label_type      = kwk::str;
+      using label_type      = __::label_constant<kwk::str {"Source"}>;
       using pointer         = std::add_pointer_t<T>;
 
-      static constexpr label_type label() { return kwk::str {"Source"}; }
+      static constexpr auto label() { return label_type::value; }
 
-      constexpr auto              data() const { return data_; }
+      constexpr auto        data() const { return data_; }
 
-      constexpr auto              data() { return data_; }
+      constexpr auto        data() { return data_; }
 
-      pointer                     data_;
+      pointer               data_;
     };
   }
 

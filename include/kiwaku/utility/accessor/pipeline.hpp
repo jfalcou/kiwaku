@@ -428,9 +428,9 @@ namespace kwk
     {
       if constexpr(has_base)
       {
-        auto const b = base_origin();
-        auto const wb =
-            __::map_position(w.base, [ b ](auto&& x) { return static_cast<std::int64_t>(x) + b; });
+        auto const b  = base_origin();
+        auto const wb = __::map_position(
+            kumi::to_tuple(w.base), [ b ](auto&& x) { return static_cast<std::int64_t>(x) + b; });
         return kwk::window {wb, w.box};
       }
       else return w;

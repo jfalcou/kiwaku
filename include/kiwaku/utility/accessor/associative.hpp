@@ -43,7 +43,7 @@ namespace kwk
       using element_type    = T;
       using type            = associative_option<T>;
       using identifier_type = finder_id;
-      using label_type      = kwk::str;
+      using label_type      = __::label_constant<kwk::str {"associative"}>;
 
       //==================================================================================================================
       // type alias exposed to the user
@@ -54,9 +54,9 @@ namespace kwk
       //==================================================================================================================
       // metadata
       //==================================================================================================================
-      static constexpr auto label() noexcept { return label_type {"associative"}; }
+      static constexpr auto                    label() noexcept { return label_type::value; }
 
-      static constexpr auto name() noexcept { return T::name(); }
+      static constexpr auto                    name() noexcept { return T::name(); }
 
       //==================================================================================================================
       // The option is its own value (the `layout` pattern) : `finder()` yields itself.
