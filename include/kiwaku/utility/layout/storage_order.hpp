@@ -162,9 +162,9 @@ namespace kwk
     // the interleaving the record.
     using interleaving = Interleaving;
 
-    consteval storage_order_option() {}
+    constexpr storage_order_option() {}
 
-    consteval storage_order_option(auto) {}
+    constexpr storage_order_option(auto) {}
 
     //================================================================================================================
     /**
