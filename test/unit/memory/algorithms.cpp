@@ -57,3 +57,13 @@ TTS_CASE("memory.fill : a based collection fills its region alone")
   for(std::ptrdiff_t i = 1; i < 6; ++i) TTS_EQUAL(buf[ i ], 2.5f);
   TTS_EQUAL(buf[ 6 ], -1.f);
 };
+
+TTS_CASE("memory.copy : an input of another dynamic shape is refused")
+{
+  float src[ 6 ] = {};
+  float dst[ 6 ] = {};
+  auto  vs       = kwk::view(kwk::source = src, kwk::shape {2, 3});
+  auto  vd       = kwk::view(kwk::source = dst, kwk::shape {3, 2});
+
+  TTS_THROW(kwk::copy(vd, vs), char const*);
+};

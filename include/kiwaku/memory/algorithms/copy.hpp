@@ -17,9 +17,11 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup memory
-    @brief Copy every cell of `in` into the corresponding cell of `out`.
+    @brief Copies every cell of `in` into the cell of `out` at the same position.
 
-    Each space is addressed at its own domain : a based origin shifts the walk by its base origin.
+    Each collection is addressed from its own base index. `out` and `in` have the same shape: a
+    mismatch of static shapes does not compile, and a mismatch of dynamic shapes is undefined
+    behavior.
 
     ## Example:
     @include doc/memory.cpp
@@ -30,8 +32,15 @@ namespace kwk
     template<kwk::concepts::collection Out, kwk::concepts::collection In>
     constexpr void operator()(Out& o, In const& in) const noexcept
     {
-      // Each side walks its own domain : a based origin shifts the k-th cell to base + k of the
-      // 0-based walk, never addressing below the physical origin.
+      using out_shape = std::remove_cvref_t<decltype(o->shape())>;
+      using in_shape  = std::remove_cvref_t<decltype(in->shape())>;
+      if constexpr(kwk::concepts::fully_static<out_shape> && kwk::concepts::fully_static<in_shape>)
+        static_assert(out_shape {} == in_shape {},
+                      "[KIWAKU] - kwk::copy needs an output and an input of the same shape");
+      else
+        KIWAKU_ASSUME(o->shape() == in->shape(),
+                      "[KIWAKU] - kwk::copy needs an output and an input of the same shape");
+
       auto const d0 = static_cast<kwk::config::position_type>(kwk::__::base_origin_of(o));
       auto const s0 = static_cast<kwk::config::position_type>(kwk::__::base_origin_of(in));
       kwk::__::for_each(
