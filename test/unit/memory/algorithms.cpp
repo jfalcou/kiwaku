@@ -67,3 +67,19 @@ TTS_CASE("memory.copy : an input of another dynamic shape is refused")
 
   TTS_THROW(kwk::copy(vd, vs), char const*);
 };
+
+TTS_CASE("memory.fill / copy : an output with read-only cells does not compile")
+{
+  float const cref[ 4 ] = {1, 2, 3, 4};
+  float       ref[ 4 ]  = {};
+  auto        in        = kwk::view(kwk::source = cref, kwk::shape {4_c});
+  auto        out       = kwk::view(kwk::source = ref, kwk::shape {4_c});
+  auto        owned     = kwk::table(kwk::source = cref, kwk::shape {4_c});
+
+  TTS_EXPECT_COMPILES(out, in, { kwk::copy(out, in); });
+  TTS_EXPECT_COMPILES(out, { kwk::fill(out, 1.f); });
+  TTS_EXPECT_NOT_COMPILES(in, out, { kwk::copy(in, out); });
+  TTS_EXPECT_NOT_COMPILES(in, { kwk::fill(in, 1.f); });
+  TTS_EXPECT_NOT_COMPILES(owned, out, { kwk::copy(owned, out); });
+  TTS_EXPECT_NOT_COMPILES(owned, { kwk::fill(owned, 1.f); });
+};

@@ -9,7 +9,6 @@
 #pragma once
 
 #include <kiwaku/detail/detail.hpp>
-#include <kiwaku/memory/utils.hpp>
 #include <kiwaku/memory/allocators.hpp>
 #include <kiwaku/memory/blob/heap_blob.hpp>
 #include <kiwaku/memory/blob/stack_blob.hpp>

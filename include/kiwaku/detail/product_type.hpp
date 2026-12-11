@@ -181,14 +181,6 @@ namespace kwk::__
     }(std::make_index_sequence<kumi::size_v<Parent>> {});
   }
 
-  // Write through a possibly-const cell reference : constness is a read-side notion (the blob is
-  // always writable), so the address is const-cast — the one sanctioned exception.
-  template<typename R, typename V> constexpr void write_through(R& r, V const& v)
-  {
-    using r_t = std::remove_const_t<std::decay_t<decltype(r)>>;
-    *static_cast<r_t*>(const_cast<void*>(static_cast<void const*>(std::addressof(r)))) = v;
-  }
-
   // The base origin a cell-wise iteration shifts by : the k-th cell sits at base + k of the 0-based
   // walk, never below the physical origin. 0 for a space without a pipeline.
   template<typename C> constexpr std::int64_t base_origin_of(C const& c)
