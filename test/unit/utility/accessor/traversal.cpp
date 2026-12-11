@@ -30,9 +30,7 @@ constexpr bool is_bijection(M const& m, Shape const& sh)
   std::size_t           stratum[ N ] = {};
   stratum[ 0 ]                       = 1;
   [ & ]<std::size_t... I>(std::index_sequence<I...>)
-  {
-    ((width[ I ] = static_cast<std::size_t>(kumi::get<I>(dims))), ...);
-  }(std::make_index_sequence<N> {});
+  { ((width[ I ] = static_cast<std::size_t>(get<I>(dims))), ...); }(std::make_index_sequence<N> {});
   for(std::size_t d = 1; d != N; ++d) stratum[ d ] = stratum[ d - 1 ] * width[ d - 1 ];
 
   std::size_t codes[ Prod ] = {};

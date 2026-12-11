@@ -22,54 +22,6 @@ namespace kwk
   //====================================================================================================================
   namespace __
   {
-    struct shape_id : kumi::identifier<shape_id>
-    {
-      template<kumi::concepts::product_type T> constexpr auto operator=(T&& t) const noexcept
-      {
-        return as_shape(KIWAKU_FWD(t));
-      }
-
-      friend constexpr auto to_str(shape_id) { return kwk::str {"Shape"}; }
-    };
-
-    struct stride_id : kumi::identifier<stride_id>
-    {
-      template<kumi::concepts::product_type T> constexpr auto operator=(T&& t) const noexcept
-      {
-        return as_stride(KIWAKU_FWD(t));
-      }
-
-      friend constexpr auto to_str(stride_id) { return kwk::str {"Stride"}; }
-    };
-
-    struct storage_order_id : kumi::identifier<storage_order_id>
-    {
-      template<typename O, typename R>
-      constexpr auto operator=(storage_order_option<O, R>) const noexcept
-      {
-        return storage_order_option<O, R> {};
-      }
-
-      template<typename Func>
-        requires(std::is_empty_v<Func>)
-      constexpr auto operator=(Func) const noexcept
-      {
-        return storage_order_option<Func> {};
-      }
-
-      friend constexpr auto to_str(storage_order_id) { return kwk::str {"Storage Order"}; }
-    };
-
-    struct layout_id : kumi::identifier<layout_id>
-    {
-      template<typename Layout> constexpr auto operator=(Layout&& l) const noexcept
-      {
-        return KIWAKU_FWD(l);
-      }
-
-      friend constexpr auto to_str(layout_id) { return kwk::str {"Layout"}; }
-    };
-
     // A `position_type` with `element_type` so it can sit in the option bag (as a field payload).
     struct offset_option
     {

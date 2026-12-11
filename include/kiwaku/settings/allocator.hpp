@@ -45,19 +45,19 @@ namespace kwk
       using element_type    = T;
       using type            = allocator_option<T>;
       using identifier_type = allocator_id;
-      using label_type      = kwk::str;
+      using label_type      = __::label_constant<kwk::str {"Allocator"}>;
 
-      T                           value;
+      T                     value;
 
-      constexpr auto              operator()(identifier_type) const { return *this; }
+      constexpr auto        operator()(identifier_type) const { return *this; }
 
-      static constexpr label_type label() { return kwk::str {"Allocator"}; }
+      static constexpr auto label() { return label_type::value; }
 
       template<typename CharT, typename Traits>
       friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                            allocator_option const&) noexcept
       {
-        return os << "Allocator: " << kumi::_::typer<T>();
+        return os << "Allocator: " << kumi::typer<T>();
       }
     };
   }

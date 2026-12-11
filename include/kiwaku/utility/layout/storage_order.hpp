@@ -10,6 +10,7 @@
 
 #include <kiwaku/concepts/layout.hpp>
 #include <kiwaku/detail/abi.hpp>
+#include <kiwaku/detail/identifiers.hpp>
 #include <kiwaku/detail/self_property.hpp>
 #include <kiwaku/detail/type_traits.hpp>
 #include <kiwaku/traits/shape.hpp>
@@ -56,7 +57,7 @@ namespace kwk
   // are interleaved back-to-back, one record per element.
   struct aos
   {
-    static constexpr kwk::str label() noexcept { return kwk::str {"AoS"}; }
+    static constexpr auto label() noexcept { return kwk::str {"AoS"}; }
 
     /**
       @brief The block levels the record run paces
@@ -75,7 +76,7 @@ namespace kwk
   // leaf is a contiguous fiber over the entire space.
   struct soa
   {
-    static constexpr kwk::str label() noexcept { return kwk::str {"SoA"}; }
+    static constexpr auto label() noexcept { return kwk::str {"SoA"}; }
 
     /**
       @brief The block levels the flat walk paces
@@ -95,7 +96,7 @@ namespace kwk
   // (W = the first block level). The field run is grouped into blocks over the last spatial axis.
   struct aosoa
   {
-    static constexpr kwk::str label() noexcept { return kwk::str {"AoSoA"}; }
+    static constexpr auto label() noexcept { return kwk::str {"AoSoA"}; }
 
     /**
       @brief The block levels the blocked walk paces
@@ -143,7 +144,7 @@ namespace kwk
     @include doc/layout.cpp
   **/
   //====================================================================================================================
-  template<typename O = __::row_major_mapping, typename Interleaving = soa>
+  template<typename O, typename Interleaving>
   struct storage_order_option
       : __::self_property<storage_order_option<O, Interleaving>, __::storage_order_id>
   {
@@ -191,7 +192,7 @@ namespace kwk
 
     // The base label is a fact of the descriptor (the spatial mapping) : the canonical
     // permutations name themselves, an arbitrary generator does not.
-    static constexpr kwk::str label() noexcept
+    static constexpr auto label() noexcept
     {
       if constexpr(std::is_same_v<O, __::row_major_mapping>) return kwk::str {"Row Major"};
       else if constexpr(std::is_same_v<O, __::column_major_mapping>)
@@ -207,7 +208,7 @@ namespace kwk
       // (the kumi typer fallback) — a display-only vocabulary, no behaviour.
       if constexpr(requires { Interleaving::label(); })
         return os << "Storage Order : " << label() << ' ' << Interleaving::label();
-      else return os << "Storage Order : " << label() << ' ' << kumi::_::typer<Interleaving>();
+      else return os << "Storage Order : " << label() << ' ' << kumi::typer<Interleaving>();
     }
   };
 

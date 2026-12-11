@@ -9,6 +9,7 @@
 #pragma once
 
 #include <kiwaku/concepts/slicer.hpp>
+#include <kiwaku/detail/identifiers.hpp>
 #include <kiwaku/detail/type_traits.hpp>
 #include <kiwaku/traits/dimension.hpp>
 #include <kiwaku/traits/shape.hpp>
@@ -413,7 +414,9 @@ template<auto... D> struct kumi::builder<kwk::shape<D...>>
   template<typename... Us>
   using to = kwk::shape<kwk::as_dimension_v<std::unwrap_ref_decay_t<Us>>...>;
 
-  template<typename... Args> [[nodiscard]] KUMI_ABI static constexpr auto make(Args&&... args)
+  template<typename... Args>
+    requires requires { kwk::__::shape_t {std::declval<Args>()...}; }
+  [[nodiscard]] KUMI_ABI static constexpr auto make(Args&&... args)
   {
     return kwk::__::shape_t {KUMI_FWD(args)...};
   }

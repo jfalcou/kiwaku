@@ -1131,7 +1131,7 @@ namespace kwk
                     {
                       auto const flat_shp = kumi::flatten_all(shp);
                       auto const e1       = static_cast<std::size_t>(
-                          kumi::get<kumi::size_v<decltype(flat_shp)> - 1>(flat_shp));
+                          get<kumi::size_v<decltype(flat_shp)> - 1>(flat_shp));
                       auto const reader = [ list, canon, e1 ](auto const& pos)
                       {
                         auto const r = __::positioned_dot(pos, canon);

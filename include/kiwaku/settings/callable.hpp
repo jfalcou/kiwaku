@@ -66,7 +66,7 @@ namespace kwk
       using element_type    = C;
       using type            = callable_option<C>;
       using identifier_type = callable_id;
-      using label_type      = kwk::str;
+      using label_type      = __::label_constant<kwk::str {"Callable"}>;
 
       // The single source of truth for the value type : no parallel generator_value_t chain exists.
       using value_type = std::remove_cvref_t<std::invoke_result_t<C&, kwk::config::position_type>>;
@@ -79,18 +79,18 @@ namespace kwk
       }
 
       // ── settings-option protocol ──
-      constexpr auto              operator()(identifier_type) const { return *this; }
+      constexpr auto        operator()(identifier_type) const { return *this; }
 
-      static constexpr label_type label() { return kwk::str {"Callable"}; }
+      static constexpr auto label() { return label_type::value; }
 
       // By-value : `t->generator()` stays a value-yielding accessor (historical contract).
-      constexpr auto              generator() const -> C { return static_cast<C const&>(*this); }
+      constexpr auto        generator() const -> C { return static_cast<C const&>(*this); }
 
       template<typename CharT, typename Traits>
       friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                            callable_option const&) noexcept
       {
-        return os << "Callable: " << kumi::_::typer<C>();
+        return os << "Callable: " << kumi::typer<C>();
       }
     };
   }

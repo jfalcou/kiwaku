@@ -19,11 +19,11 @@ namespace kwk::__
     using element_type    = void;
     using type            = default_allocator;
     using identifier_type = default_allocator;
-    using label_type      = kwk::str;
+    using label_type      = __::label_constant<kwk::str {"Deduced Allocator"}>;
 
-    constexpr auto              operator()(identifier_type const&) const { return *this; }
+    constexpr auto        operator()(identifier_type const&) const { return *this; }
 
-    static constexpr label_type label() { return kwk::str {"Deduced Allocator"}; }
+    static constexpr auto label() { return label_type::value; }
 
     template<typename CharT, typename Traits>
     friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,

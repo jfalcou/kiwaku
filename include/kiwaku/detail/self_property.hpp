@@ -24,9 +24,10 @@ namespace kwk::__
     using element_type    = Element;
     using type            = Derived;
     using identifier_type = Id;
-    using label_type      = kwk::str;
 
-    static constexpr label_type              label() { return to_str(Id {}); }
+    static constexpr auto label() { return to_str(Id {}); }
+
+    using label_type = std::integral_constant<kumi::str<label().size()>, label()>;
 
     template<typename Self> constexpr auto&& operator()(this Self&& self, Id const&) noexcept
     {

@@ -8,6 +8,7 @@
 //======================================================================================================================
 #pragma once
 
+#include <kiwaku/detail/identifiers.hpp>
 #include <kiwaku/traits/dimension.hpp>
 #include <kiwaku/traits/product_type.hpp>
 #include <kiwaku/traits/shape.hpp>
@@ -33,8 +34,6 @@ namespace kwk
 
   namespace __
   {
-    struct layout_id;
-
     // Drop K leaves from the front, preserving the nested structure of the remainder : the
     // inner group's nesting survives when outer extents remain.
     template<std::size_t K, kumi::concepts::product_type T>
@@ -116,8 +115,6 @@ namespace kwk
       if constexpr(is_group_remainder<K, Stride>) return r;
       else return kwk::as_stride(r);
     }
-
-    struct layout_id;
 
     // Recursively multiply every *leaf* stride by a factor, preserving the nesting structure.
     struct scale_stride_

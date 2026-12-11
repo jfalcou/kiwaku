@@ -33,10 +33,10 @@ namespace kwk::__
     using source_type     = kumi::tuple<P...>;
     using element_type    = kumi::tuple<std::remove_pointer_t<P>...>;
     using identifier_type = source_id;
-    using label_type      = kwk::str;
+    using label_type      = __::label_constant<kwk::str {"Source"}>;
     using pointer         = kumi::tuple<P...>;
 
-    static constexpr label_type              label() { return kwk::str {"Source"}; }
+    static constexpr auto                    label() { return label_type::value; }
 
     template<typename Self> constexpr auto&& operator()(this Self&& self, identifier_type const&)
     {
@@ -48,7 +48,7 @@ namespace kwk::__
     friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                          tuple_option const&) noexcept
     {
-      return os << "Source: " << kumi::_::typer<source_type>();
+      return os << "Source: " << kumi::typer<source_type>();
     }
 
     constexpr auto    data() const { return pointers_; }

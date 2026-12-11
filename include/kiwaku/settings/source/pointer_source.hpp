@@ -35,7 +35,7 @@ namespace kwk::__
     friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                          pointer_option const&) noexcept
     {
-      return os << "Source: " << kumi::_::typer<source_type>();
+      return os << "Source: " << kumi::typer<source_type>();
     }
   };
 
