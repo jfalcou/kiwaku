@@ -9,6 +9,7 @@
 
 #include <kiwaku/detail/dependencies.hpp>
 #include <kiwaku/concepts/collection.hpp>
+#include <kiwaku/concepts/fully.hpp>
 
 #include <type_traits>
 
@@ -22,6 +23,10 @@ namespace kwk::__
   template<kumi::concepts::product_type T>
   inline constexpr bool mutable_leaves_v<T> =
       !std::is_const_v<T> && kumi::apply_traits_t<mutable_leaves_trait, T>::value;
+
+  template<typename C>
+  inline constexpr bool static_shape_v =
+      kwk::concepts::fully_static<std::remove_cvref_t<decltype(std::declval<C&>()->shape())>>;
 
   template<typename C>
   concept writable_cells = kwk::concepts::writable_storage<C> &&

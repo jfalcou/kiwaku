@@ -33,11 +33,12 @@ namespace kwk
   {
     template<kwk::concepts::collection Out, kwk::concepts::collection In>
       requires(kwk::__::writable_cells<Out>)
-    constexpr void operator()(Out& o, In const& in) const noexcept
+    constexpr void operator()(Out& o, In const& in) const
+        noexcept(kwk::__::static_shape_v<Out> && kwk::__::static_shape_v<In>)
     {
       using out_shape = std::remove_cvref_t<decltype(o->shape())>;
       using in_shape  = std::remove_cvref_t<decltype(in->shape())>;
-      if constexpr(kwk::concepts::fully_static<out_shape> && kwk::concepts::fully_static<in_shape>)
+      if constexpr(kwk::__::static_shape_v<Out> && kwk::__::static_shape_v<In>)
         static_assert(out_shape {} == in_shape {},
                       "[KIWAKU] - kwk::copy needs an output and an input of the same shape");
       else
