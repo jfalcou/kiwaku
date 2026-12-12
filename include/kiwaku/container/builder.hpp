@@ -553,7 +553,7 @@ namespace kwk
     // The canonical-embedding populate : flat slot k holds the k-th element of the source's
     // canonical walk, written through the space's topology, never the position operator.
     template<typename Coll, typename Face, typename Canon>
-    constexpr void flat_fill(Coll& coll, Face const& face, Canon const& canon)
+    constexpr void flat_fill(Coll& coll, Face const& face, Canon const& canon) noexcept
     {
       auto const& topo = coll->topology();
       auto const& ax   = coll->axes();
@@ -797,8 +797,8 @@ namespace kwk
                   seen, "[KIWAKU] - the embedding's occupancy check could not allocate its buffer");
               std::memset(seen, 0, bytes);
               bool collision = false;
-              // The walk is noexcept (`for_each`) : the lambda flags a collision, the check runs
-              // outside it. Every slot lands in [0, cosize) by the gates above.
+              // The lambda flags a collision, and the check runs after the walk. Every slot lands
+              // in [0, cosize) by the gates above.
               for_each(
                   [ & ](auto... idxs)
                   {

@@ -69,7 +69,7 @@ namespace kwk::__
   }
 
   template<typename Coll, typename Stride, typename F>
-  constexpr void for_each_cell(Coll& c, Stride const& stride, F f)
+  constexpr void for_each_cell(Coll& c, Stride const& stride, F f) noexcept
   {
     __::for_each(
         [ & ](auto... idxs)
