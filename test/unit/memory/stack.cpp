@@ -95,6 +95,15 @@ TTS_CASE("Stack blob : swap exchanges the whole region between two backends")
   TTS_EQUAL(std::to_integer<int>(b.get()[ 0 ]), 0);
 };
 
+TTS_CASE("Stack blob : an empty region is a one-byte array")
+{
+  using namespace kwk::literals;
+  auto empty = kwk::table(kwk::shape {0_c}, kwk::as<float>());
+
+  TTS_CONSTEXPR_EQUAL(sizeof(kwk::stack_blob<0, 1>), std::size_t {1});
+  TTS_EQUAL(empty->size(), 0);
+};
+
 TTS_CASE("Stack blob : a static table stores its elements inline up to kwk::config::stack_limit()")
 {
   using namespace kwk::literals;
