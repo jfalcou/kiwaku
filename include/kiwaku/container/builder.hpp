@@ -478,14 +478,15 @@ namespace kwk
                       "[KIWAKU] - a table over a collection source requires the source laid out in "
                       "its canonical stride");
 
-      // (g) A raw re-base over a non-canonical scalar source : the offset's element walk and the
-      // re-shape's canonical re-interpretation both cross the source's gaps into the sibling
-      // fields' bytes — a strided source's flat domain is not element-contiguous (a field view's
-      // cosize spans the other fields' blocks). A stride-carrying bag is exempt : the slicer
+      // (g) A re-shape, or a raw offset over a scalar, of a non-canonical source : the offset's
+      // element walk and the re-shape's canonical re-interpretation both cross the source's gaps,
+      // its padding or the sibling fields' bytes. A strided source's flat domain is not
+      // element-contiguous (a field view's cosize spans the other fields' blocks). A product keeps
+      // its stride under an offset alone. A stride-carrying bag is exempt : the slicer
       // dots its offset against the source's own stride and names the sub-stride, so its walk
       // stays inside the window. A no-op re-base (offset 0, same shape) borrows the layout
       // verbatim.
-      if constexpr(rebase && !owns_region && !is_product &&
+      if constexpr(!owns_region &&
                    !decltype(get<kwk::of_stride>(std::declval<User const&>()))::has_value)
       {
         // Re-shape : the merged of_shape is a different type from the source's (the merged bag
@@ -494,11 +495,9 @@ namespace kwk
             std::remove_cvref_t<decltype(get<kwk::of_shape>(std::declval<Bag const&>()).value)>;
         constexpr bool reshaped = !std::is_same_v<merged_shp_t, shape_t>;
         KIWAKU_ASSUME(
-            !((reshaped || off != 0) && non_canonical),
-            "[KIWAKU] - a re-base over a strided (non-canonical) scalar source is refused : "
-            "the offset's element walk (and the re-shape's canonical re-interpretation) "
-            "would cross the source's gaps into the sibling fields' bytes ; slice the "
-            "source instead");
+            !((reshaped || (!is_product && off != 0)) && non_canonical),
+            "[KIWAKU] - a re-shape or an offset over a strided (non-canonical) source is refused : "
+            "the canonical walk would cross the source's gaps, slice the source instead");
       }
 
       // The region of the source : its flat span. A gapped base spans the cosize of its stride, not

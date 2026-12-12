@@ -1172,6 +1172,22 @@ TTS_CASE("Managed view : a view over a sliced sub-view re-reads the sub-region")
   TTS_EQUAL((v[ 1, 1 ]), 6);
 };
 
+TTS_CASE("Managed view : a re-shape over a padded source is rejected")
+{
+  using namespace kwk::literals;
+
+  // The slots 4 to 6 are the padding of the first row.
+  auto const check = [](auto kind)
+  {
+    auto const t = kwk::table(
+        kwk::of_shape = kwk::shape {2_c, 4_c}, kwk::of_stride = kwk::stride {7_c, 1_c}, kind);
+    TTS_THROW((kwk::view(kwk::source = t, kwk::of_shape = kwk::shape {8_c})), char const*);
+    TTS_EQUAL((kwk::view(kwk::source = t)->size()), 8);
+  };
+  check(kwk::as<int>());
+  check(kwk::as<kumi::tuple<int, double>>());
+};
+
 TTS_CASE("Managed view : an empty source has no element to read")
 {
   auto const t = kwk::table(
