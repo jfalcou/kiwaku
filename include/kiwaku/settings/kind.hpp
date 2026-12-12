@@ -10,6 +10,9 @@
 
 #include <kiwaku/detail/type_traits.hpp>
 
+#include <cstddef>
+#include <type_traits>
+
 namespace kwk
 {
   //====================================================================================================================
@@ -74,6 +77,14 @@ namespace kwk
     {
       return false;
     }
+
+    template<typename... Ts>
+    using as_alignment = std::integral_constant<std::size_t, kumi::_::max(alignof(Ts)...)>;
+
+    template<typename T> inline constexpr std::size_t kind_alignment_v = alignof(T);
+
+    template<kumi::concepts::product_type T>
+    inline constexpr std::size_t kind_alignment_v<T> = kumi::apply_traits_t<as_alignment, T>::value;
   }
 
   //====================================================================================================================

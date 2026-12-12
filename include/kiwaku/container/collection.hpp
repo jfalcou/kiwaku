@@ -198,7 +198,8 @@ namespace kwk
         using order_t     = std::remove_cvref_t<decltype(o->order())>;
         auto const cosize = static_cast<kwk::config::position_type>(o->stride().cosize(o->shape()));
         return Opt {static_cast<Opt const&>(o.properties).get_allocator(),
-                    kwk::region_bytes<value_type, order_t, shape_t>(o->shape(), cosize)};
+                    kwk::region_bytes<value_type, order_t, shape_t>(o->shape(), cosize),
+                    __::kind_alignment_v<value_type>};
       }
       else return static_cast<Opt const&>(o.properties);
     }

@@ -11,7 +11,7 @@
 // A minimal, allocator-concept-modeling storage intent.
 struct custom_alloc
 {
-  friend void allocate(custom_alloc&, std::size_t) {}
+  friend void allocate(custom_alloc&, std::size_t, std::size_t) {}
   friend void deallocate(custom_alloc&, void*) {}
 };
 
@@ -169,7 +169,7 @@ TTS_CASE("as_storage : selects the concrete backend from a storage intent")
   TTS_TYPE_IS((as_storage_t<custom_alloc>), (kwk::heap_blob));
 
   // Runtime smoke check: constructing a heap blob allocates a non-null region.
-  kwk::blob<kwk::heap_allocator>      b {kwk::heap_allocator {}, 16u};
+  kwk::blob<kwk::heap_allocator>      b {kwk::heap_allocator {}, 16u, 16u};
   alignas(std::max_align_t) std::byte storage[ 16 ];
   kwk::blob<kwk::shallow_blob<true>>  c {storage};
   TTS_NOT_EQUAL(b.data(), nullptr);

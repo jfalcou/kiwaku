@@ -8,6 +8,7 @@
 #include "test.hpp"
 #include <kiwaku/kiwaku.hpp>
 #include <algorithm>
+#include <cstdint>
 
 struct box
 {
@@ -21,7 +22,7 @@ struct box
   template<kwk::concepts::allocator A>
   box(std::size_t n, A a)
       : alloc(std::move(a))
-      , data_(reinterpret_cast<float*>(allocate(alloc, n * sizeof(float))))
+      , data_(reinterpret_cast<float*>(allocate(alloc, n * sizeof(float), alignof(float))))
       , size_(n)
   {
   }
@@ -132,4 +133,20 @@ TTS_CASE("Any allocator : a value-semantic container copies, moves and swaps its
   TTS_EQUAL(b2.get(2), 1.f / 3);
   TTS_EQUAL(b2.get(3), 1.f / 4);
   TTS_EQUAL(b2.get(4), 1.f / 5);
+};
+
+struct alignas(4096) page
+{
+  float v[ 4 ];
+};
+
+TTS_CASE("Heap table : the region and the one of its copy follow the alignment of the element type")
+{
+  auto t = kwk::table(kwk::shape {3}, kwk::as<page>());
+  auto c = t;
+
+  TTS_EQUAL(reinterpret_cast<std::uintptr_t>(t->storage().data()) % alignof(page),
+            std::uintptr_t {0});
+  TTS_EQUAL(reinterpret_cast<std::uintptr_t>(c->storage().data()) % alignof(page),
+            std::uintptr_t {0});
 };

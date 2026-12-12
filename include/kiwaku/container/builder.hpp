@@ -38,22 +38,6 @@
 
 namespace kwk
 {
-  template<typename... Ts>
-  using as_alignment = std::integral_constant<std::size_t, kumi::_::max(alignof(Ts)...)>;
-
-  // The kind's alignment readout (lazy specializations, so `apply_traits_t` is never formed for a
-  // scalar kind). The product branch mirrors the historical readout verbatim : kumi's
-  // `apply_traits` extracts the trait's `::type`, which for the alias trait `as_alignment` is
-  // `size_t` itself — so a product kind reads 0. The intended max-leaf alignment is a follow-up.
-  template<typename T> struct alignment_t : std::integral_constant<std::size_t, alignof(T)>
-  {
-  };
-  template<kumi::concepts::product_type T>
-  struct alignment_t<T>
-      : std::integral_constant<std::size_t, kumi::apply_traits_t<as_alignment, T> {}>
-  {
-  };
-
   namespace __
   {
     // Product (SoA) as-written shape : the leading axis is the field count — drop it to recover
@@ -101,7 +85,7 @@ namespace kwk
         if constexpr(has_allocator)
         {
           using A = std::remove_cvref_t<decltype(get<kwk::allocator>(bag).value)>::element_type;
-          return kwk::blob<A> {A {}, byte_size};
+          return kwk::blob<A> {A {}, byte_size, __::kind_alignment_v<E>};
         }
         else
         {
@@ -113,10 +97,12 @@ namespace kwk
             using A = kwk::stack_allocator<
                 kwk::region_bytes<E, Order, Shp>(
                     Shp {}, static_cast<kwk::config::position_type>(Stride {}.cosize(Shp {}))),
-                alignment_t<E>::value>;
+                __::kind_alignment_v<E>>;
             return kwk::blob<A> {};
           }
-          else return kwk::blob<kwk::heap_allocator> {kwk::heap_allocator {}, byte_size};
+          else
+            return kwk::blob<kwk::heap_allocator> {
+                kwk::heap_allocator {}, byte_size, __::kind_alignment_v<E>};
         }
       }
       else
@@ -140,7 +126,9 @@ namespace kwk
             return borrowed(kumi::get<0>(pointers)); // a product anchors at its first field
           else return borrowed(pointers);
         }
-        else return kwk::blob<kwk::heap_allocator> {kwk::heap_allocator {}, byte_size};
+        else
+          return kwk::blob<kwk::heap_allocator> {
+              kwk::heap_allocator {}, byte_size, __::kind_alignment_v<E>};
       }
     }
 

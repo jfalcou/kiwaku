@@ -20,9 +20,9 @@ namespace kwk
     constexpr heap_blob() = default;
 
     template<kwk::concepts::allocator A>
-    constexpr heap_blob(A a, std::size_t size)
+    constexpr heap_blob(A a, std::size_t size, std::size_t alignment)
         : allocator(std::move(a))
-        , base_ {static_cast<std::byte*>(allocate(allocator, size))}
+        , base_ {static_cast<std::byte*>(allocate(allocator, size, alignment))}
     {
     }
 

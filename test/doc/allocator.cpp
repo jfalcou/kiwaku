@@ -10,21 +10,21 @@
 
 using namespace kwk::literals;
 
-// Any type with free allocate(alloc, size) / deallocate(alloc, ptr) functions is a kwk allocator.
-// The static counter: the builder may work through a copy of the stored allocator.
+// Any type with free allocate(alloc, size, alignment) / deallocate(alloc, ptr) functions is a kwk
+// allocator. The static counter: the builder may work through a copy of the stored allocator.
 struct counting_allocator
 {
   static inline std::size_t live = 0;
 
-  friend void*              allocate(counting_allocator&, std::size_t size)
+  friend void*              allocate(counting_allocator&, std::size_t size, std::size_t alignment)
   {
     ++live;
-    return std::malloc(size);
+    return allocate(kwk::heap, size, alignment);
   }
   friend void deallocate(counting_allocator&, void* ptr)
   {
     --live;
-    std::free(ptr);
+    deallocate(kwk::heap, ptr);
   }
 };
 
