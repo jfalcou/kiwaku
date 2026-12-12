@@ -122,26 +122,18 @@ namespace kwk
       {
         // Borrowed region : a `shallow_blob` at the source's pointer — a product anchors at its
         // first field, the pointee's constness selects the writability.
-        constexpr bool has_source =
-            decltype(get<kwk::source>(std::declval<Bag const&>()))::has_value;
-        if constexpr(has_source)
+        auto const pointers = source_pointer(get<kwk::source>(bag).value);
+        // The pointee's constness selects the writability (one mapping for the product's first
+        // field and the bare pointer alike).
+        auto const borrowed = [ & ]<typename P>(P* p)
         {
-          auto const pointers = source_pointer(get<kwk::source>(bag).value);
-          // The pointee's constness selects the writability (one mapping for the product's first
-          // field and the bare pointer alike).
-          auto const borrowed = [ & ]<typename P>(P* p)
-          {
-            if constexpr(std::is_const_v<std::remove_pointer_t<P>>)
-              return kwk::blob<kwk::shallow_blob<false>> {reinterpret_cast<std::byte const*>(p)};
-            else return kwk::blob<kwk::shallow_blob<true>> {reinterpret_cast<std::byte*>(p)};
-          };
-          if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(pointers)>>)
-            return borrowed(kumi::get<0>(pointers)); // a product anchors at its first field
-          else return borrowed(pointers);
-        }
-        else
-          return kwk::blob<kwk::heap_allocator> {
-              kwk::heap_allocator {}, byte_size, __::kind_alignment_v<E>};
+          if constexpr(std::is_const_v<std::remove_pointer_t<P>>)
+            return kwk::blob<kwk::shallow_blob<false>> {reinterpret_cast<std::byte const*>(p)};
+          else return kwk::blob<kwk::shallow_blob<true>> {reinterpret_cast<std::byte*>(p)};
+        };
+        if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(pointers)>>)
+          return borrowed(kumi::get<0>(pointers)); // a product anchors at its first field
+        else return borrowed(pointers);
       }
     }
 
@@ -604,6 +596,19 @@ namespace kwk
     template<typename Bag>
     inline constexpr bool expiring_borrow_v = expiring_source_v<Bag> && !owns_region_of<Bag>;
 
+    template<typename Bag>
+    inline constexpr bool sourced_bag_v =
+        decltype(get<kwk::source>(std::declval<Bag const&>()))::has_value ||
+        decltype(get<kwk::callable>(std::declval<Bag const&>()))::has_value;
+
+    template<typename Bag>
+    inline constexpr bool backed_bag_v = owns_region_of<Bag> || sourced_bag_v<Bag>;
+
+    template<typename Source, typename... Options>
+    inline constexpr bool viewable_v =
+        !expiring_source_v<std::remove_cvref_t<Source>> &&
+        sourced_bag_v<decltype(kwk::options {std::declval<Source>(), std::declval<Options>()...})>;
+
     struct builder_t
     {
       // One option bag -> one collection, in steps :
@@ -616,7 +621,7 @@ namespace kwk
       //   + derive   : the kind / shape / order / stride folds, once ;
       //   + assemble : `make_collection`.
       template<typename Bag>
-        requires(!expiring_borrow_v<Bag>)
+        requires(!expiring_borrow_v<Bag> && backed_bag_v<Bag>)
       static constexpr auto operator()(Bag const& bag)
       {
         constexpr bool has_source =

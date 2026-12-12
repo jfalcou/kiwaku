@@ -162,3 +162,15 @@ TTS_CASE("Scalar view : a temporary owning range does not compile as a source")
   TTS_EXPECT_NOT_COMPILES(v, { kwk::view(kwk::source = std::move(v), kwk::shape {6}); });
   TTS_EXPECT_NOT_COMPILES(a, { kwk::view(kwk::source = std::move(a)); });
 };
+
+TTS_CASE("Scalar view : a view without a source or a callable does not compile")
+{
+  using namespace kwk::literals;
+  auto shp = kwk::shape {4_c};
+  auto f   = [](auto i) { return static_cast<float>(i); };
+
+  TTS_EXPECT_COMPILES(shp, f, { kwk::view(kwk::of_shape = shp, kwk::callable = f); });
+  TTS_EXPECT_NOT_COMPILES(shp, { kwk::view(kwk::of_shape = shp, kwk::as<float>()); });
+  TTS_EXPECT_NOT_COMPILES(shp, { kwk::view(kwk::of_shape = shp); });
+  TTS_EXPECT_NOT_COMPILES(shp, { kwk::view(kwk::of_shape = shp, kwk::allocator = kwk::heap); });
+};
