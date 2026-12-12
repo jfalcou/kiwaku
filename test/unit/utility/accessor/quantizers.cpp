@@ -398,6 +398,52 @@ TTS_CASE("quantizer : a floating index compiles with a continuous stage only")
   TTS_EQUAL((tr[ kumi::tuple {2.6, 1.0} ]), 11.f);
 };
 
+TTS_CASE("quantizer : a partial index selects the row that the full index reads")
+{
+  std::array<float, 12> ref {};
+  for(std::size_t k = 0; k != 12; ++k) ref[ k ] = static_cast<float>(k + 1);
+
+  auto tr = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::continuous = kwk::round);
+  TTS_EQUAL(tr[ 2.6 ][ 1 ], (tr[ 2.6, 1 ]));
+  TTS_EQUAL(tr[ 2.6 ][ 0.7 ], (tr[ 2.6, 0.7 ]));
+  TTS_EQUAL(tr[ 0.4 ][ 2 ], (tr[ 0.4, 2 ]));
+
+  auto const same = [ & ](auto boundary, auto gate, double row)
+  {
+    auto t = kwk::table(
+        kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::boundary = boundary, kwk::continuous = gate);
+    TTS_EQUAL(t[ row ][ 1 ], (t[ row, 1 ]));
+  };
+  same(kwk::clamp, kwk::round, 3.6);
+  same(kwk::clamp, kwk::floor, -0.5);
+  same(kwk::wrap, kwk::ceil, 3.2);
+  same(kwk::mirror, kwk::nearest, -1.4);
+
+  auto tb = kwk::table(kwk::source = ref,
+                       kwk::shape {4_c, 3_c},
+                       kwk::base_index = kumi::index<1>,
+                       kwk::boundary   = kwk::clamp,
+                       kwk::continuous = kwk::round);
+  TTS_EQUAL(tb[ 4.6 ][ 2 ], (tb[ 4.6, 2 ]));
+  TTS_EQUAL(tb[ 1.2 ][ 1 ], 1.f);
+};
+
+TTS_CASE("boundary : a partial index past the extent selects the row that the full index reads")
+{
+  std::array<float, 12> ref {};
+  for(std::size_t k = 0; k != 12; ++k) ref[ k ] = static_cast<float>(k + 1);
+
+  auto tc = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::boundary = kwk::clamp);
+  TTS_EQUAL(tc[ 4 ][ 1 ], 11.f);
+  TTS_EQUAL(tc[ -1 ][ 1 ], 2.f);
+
+  auto tw = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::boundary = kwk::wrap);
+  TTS_EQUAL(tw[ 5 ][ 1 ], 5.f);
+
+  auto vh = kwk::view(kwk::source = ref.data(), kwk::shape {4_c, 3_c}, kwk::extend<1, 2>);
+  TTS_EXPECT_COMPILES(vh, { vh[ 1 ]; });
+};
+
 TTS_CASE("continuous : a throwing gate drops the nothrow guarantee of both indexes")
 {
   std::array<float, 12> ref {};
@@ -413,6 +459,7 @@ TTS_CASE("continuous : a throwing gate drops the nothrow guarantee of both index
   auto t = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::continuous = gate);
   TTS_EXPECT_NOT(noexcept(t[ 1.0, 1 ]));
   TTS_EXPECT_NOT(noexcept(t[ 1.0 ]));
+  TTS_THROW((static_cast<void>(t[ 3.0 ])), std::runtime_error);
 
   auto tr = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::continuous = kwk::round);
   TTS_EXPECT(noexcept(tr[ 1.0, 1 ]));

@@ -471,17 +471,17 @@ namespace kwk
     template<typename Self, typename... Is> constexpr auto inner_view(this Self&& self, Is... is)
     {
       constexpr auto K  = sizeof...(Is);
-      // The consumed indices are logical : the sub-view inherits the parent pipeline, so each is
-      // translated by the parent's base origin before the dot with the leading strides.
-      auto const     b0 = [ & ]()
+      constexpr auto N  = kumi::size_v<kumi::result::flatten_all_t<shape_t<Self>>>;
+      // The consumed indices go through the stages of the parent as the leading ones of a full
+      // index, whose last ones are the origin.
+      auto const     at = [ & ]<std::size_t... I>(std::index_sequence<I...>)
       {
-        if constexpr(accessor_t<Self>::has_base)
-          return static_cast<kwk::config::position_type>(get<0>(self->accessor().base().self()));
-        else return kwk::config::position_type {0};
-      }();
-      // REAL leaves truncate toward zero BEFORE the fold (no continuous front gate on a sub-view).
+        auto const origin = self->accessor().base_origin();
+        return self->accessor().locate(kumi::tuple {is..., ((void)I, origin)...},
+                                       kwk::as_shape(kumi::flatten_all(self->shape())));
+      }(std::make_index_sequence<N - K> {});
       auto offset_elements = kwk::__::positioned_dot(
-          kumi::tuple {static_cast<kwk::config::position_type>(is) - b0...},
+          kumi::extract(at, kumi::index<0>, kumi::index<K>),
           kumi::extract(kumi::flatten_all(self->stride()), kumi::index<0>, kumi::index<K>));
 
       auto const inner_shp  = kwk::__::inner_shape<K>(self->shape());
