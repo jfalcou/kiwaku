@@ -49,6 +49,13 @@ namespace kwk
 
   namespace __
   {
+    // The storage form of an origin : a run-time one is a number of bytes, which `size_type`, the
+    // type of the numbers of elements, may be too small for.
+    template<concepts::extent auto Offset>
+    using as_origin_t = __::conditional_t<kwk::is_wildcard_v<decltype(Offset)>,
+                                          std::size_t,
+                                          as_normalized_dimension_t<Offset>>;
+
     //====================================================================================================================
     /**
       @ingroup topology
@@ -70,14 +77,14 @@ namespace kwk
     template<typename Element, concepts::extent auto Offset = kwk::_>
     struct KIWAKU_STRUCT_ABI fiber_t
         : __::self_property<fiber_t<Element, Offset>, __::topology_id, Element>
-        , __::compressed_tuple<as_normalized_dimension_t<Offset>>
+        , __::compressed_tuple<as_origin_t<Offset>>
     {
       //================================================================================================================
       /**
         @brief The offset storage : a `compressed_tuple` of the normalized form.
       **/
       //================================================================================================================
-      using storage_type = __::compressed_tuple<as_normalized_dimension_t<Offset>>;
+      using storage_type = __::compressed_tuple<as_origin_t<Offset>>;
 
       // The record this fiber paces : its own single-leaf record. A bare fiber is a scalar space
       // (a uniform collection, or a field view over one leaf) — the readout is the flat walk,

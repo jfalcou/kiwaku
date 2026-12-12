@@ -84,7 +84,7 @@ namespace kwk
       template<kumi::concepts::product_type T> constexpr size_type cosize(T&& t) const noexcept
       {
         // Folded in the unsigned position domain : the terms cannot signed-overflow, and the narrow
-        // to `size_type` is the documented wrap (true span mod 2^32).
+        // to `size_type` is the documented wrap (true span modulo its range).
         return static_cast<size_type>(kumi::inner_product(kumi::flatten_all(KIWAKU_FWD(t)),
                                                           kumi::flatten_all(*this),
                                                           kwk::config::position_type {1},

@@ -192,7 +192,7 @@ namespace kwk
     }
 
     // The embedding's cosize in the SIGNED 64-bit domain : 1 + sum_i (extent_i - 1) * step_i,
-    // leaves widened to signed 64-bit so a wide span cannot wrap the 32-bit layout geometry.
+    // leaves widened to signed 64-bit and clamped, so a wide span cannot wrap `size_type`.
     template<typename Shp, typename Stride>
     constexpr std::int64_t embedding_cosize(Shp const& shp, Stride const& stride)
     {
@@ -227,11 +227,11 @@ namespace kwk
                                  prod);
     }
 
-    // Cosize in the layout's 32-bit `size_type` domain : [0, size_type max].
+    // Cosize in the layout's `size_type` domain : a clamped cosize is out of it.
     constexpr bool embedding_cosize_in_domain(std::int64_t cosize)
     {
-      return cosize >= 0 && cosize <= static_cast<std::int64_t>(
-                                          std::numeric_limits<kwk::config::size_type>::max());
+      return cosize >= 0 && cosize < std::numeric_limits<std::int64_t>::max() &&
+             std::in_range<kwk::config::size_type>(cosize);
     }
 
     // The flat depth-first leaf REFERENCE tuple of a (possibly nested) product lvalue : the
@@ -799,7 +799,7 @@ namespace kwk
           {
             if(stride != canon && wide > 0)
             {
-              // `wide` is in [0, INT_MAX] by the gate above : the byte-count cast can't truncate.
+              // `wide` is positive by the gate above : the byte-count cast can't truncate.
               std::size_t const bytes = static_cast<std::size_t>(wide);
               char* const       seen  = static_cast<char*>(std::malloc(bytes));
               KIWAKU_ASSERT(

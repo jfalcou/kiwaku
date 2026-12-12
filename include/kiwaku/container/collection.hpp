@@ -407,7 +407,7 @@ namespace kwk
     {
       auto const [ position, subl ] = self->layout()[ KIWAKU_FWD(s)... ];
       // Start coords widen to the flat domain before the fold : a per-term `start * stride`
-      // must not run in the (32-bit) size domain.
+      // must not run in the size domain.
       auto offset_elements          = kwk::__::positioned_dot(position, self->stride());
       // Rebase : the parent rides as a COLLECTION SOURCE (`kwk::source = self`), the shape /
       // stride explicit, the sliced offset anchoring the flat element domain.

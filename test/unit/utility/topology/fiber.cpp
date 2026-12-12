@@ -146,6 +146,20 @@ TTS_CASE("Bundle : one fiber per flattened leaf of a plain tuple kind")
   TTS_EQUAL(kwk::get<1>(s).offset(), s.offset<1>());
 };
 
+TTS_CASE("Bundle : the origins past 2^31 are exact")
+{
+  using kind_t   = kumi::tuple<float, float>;
+  auto const shp = kwk::shape {600'000'000};
+  auto const b   = kwk::make_topology<kind_t, kwk::__::soa_order_t>(shp, 600'000'000);
+  TTS_EQUAL(b.template offset<1>(), std::size_t {2'400'000'000});
+};
+
+TTS_CASE("Fiber : a run-time origin is a number of bytes, whatever the size type")
+{
+  TTS_TYPE_IS((typename kwk::fiber<float, kwk::_>::storage_type),
+              (kwk::__::compressed_tuple<std::size_t>));
+};
+
 TTS_CASE("Bundle : a record kind yields a record bundle (the record-vs-tuple nature falls out of "
          "the kind's labeling)")
 {

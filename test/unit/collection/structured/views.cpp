@@ -181,7 +181,7 @@ TTS_CASE("Product view : borrowed AoS (column-major) range, no owning storage")
   };
   auto w =
       kwk::view(kwk::source = recs, kwk::shape {2u}, kwk::storage_order = kwk::order::column_major);
-  TTS_EQUAL(sizeof(w), 2 * sizeof(void*));
+  TTS_EQUAL(sizeof(w), 2 * sizeof(void*) + sizeof(kwk::config::size_type));
   TTS_EQUAL((kwk::get<0>(w)[ 1 ]), 8);
 };
 
