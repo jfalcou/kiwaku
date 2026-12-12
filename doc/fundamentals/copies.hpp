@@ -63,7 +63,10 @@ auto   t         = kwk::table(kwk::source = buffer, kwk::shape{4_c});
 t[0] = 99;        // buffer[0] is untouched (still 1)
 ```
 
-Static shape → inline storage. Runtime shape → heap region. Both are fresh, independent copies.
+A table built without an allocator stores its elements inline when its shape and its strides are
+static and its region spans at most `kwk::config::stack_limit()` bytes, and on the heap otherwise.
+A table built with `kwk::allocator = kwk::heap` stores its elements on the heap and keeps its
+static shape. Each storage is a fresh, independent copy.
 
 **After construction** — `kwk::copy` copies every cell element-wise:
 

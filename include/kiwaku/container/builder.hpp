@@ -64,8 +64,22 @@ namespace kwk
           "bundle offset (separated allocations need an owning table)");
     }
 
+    template<typename E, typename Shp, typename Stride, typename Order>
+    inline constexpr std::size_t static_region_bytes_v = kwk::region_bytes<E, Order, Shp>(
+        Shp {},
+        static_cast<kwk::config::position_type>(Stride {}.cosize(Shp {})));
+
+    template<typename E, typename Shp, typename Stride, typename Order>
+    inline constexpr bool inline_region_v = []
+    {
+      if constexpr(kwk::concepts::fully_static<Stride> && kwk::concepts::fully_static<Shp>)
+        return static_region_bytes_v<E, Shp, Stride, Order> <= kwk::config::stack_limit();
+      else return false;
+    }();
+
     // Storage backend: an explicit allocator gives a new owning region, a memory-backed source a
-    // borrowed blob, and neither a new owning region (stack when fully static, heap otherwise). A
+    // borrowed blob, and an owning bag without an allocator a new owning region (inline when
+    // fully static and at most `kwk::config::stack_limit()` bytes, heap otherwise). A
     // function-backed space never reaches here. The branches are `if constexpr` :
     // only the taken side instantiates, so a borrowed view never materializes a heap allocation
     // (the laziness the old `or_else`-over-`value_or` chains guaranteed).
@@ -89,15 +103,14 @@ namespace kwk
         }
         else
         {
-          // Owning region without an allocator : stack when the geometry is fully static (sized
+          // Owning region without an allocator : inline when the geometry is fully static (sized
           // by the stride's cosize over the shape - a free embedding spans the cosize flat
-          // elements, not the shape's count), heap otherwise.
-          if constexpr(kwk::concepts::fully_static<Stride> && kwk::concepts::fully_static<Shp>)
+          // elements, not the shape's count) and the region fits `kwk::config::stack_limit()`,
+          // heap otherwise.
+          if constexpr(inline_region_v<E, Shp, Stride, Order>)
           {
-            using A = kwk::stack_allocator<
-                kwk::region_bytes<E, Order, Shp>(
-                    Shp {}, static_cast<kwk::config::position_type>(Stride {}.cosize(Shp {}))),
-                __::kind_alignment_v<E>>;
+            using A = kwk::stack_allocator<static_region_bytes_v<E, Shp, Stride, Order>,
+                                           __::kind_alignment_v<E>>;
             return kwk::blob<A> {};
           }
           else

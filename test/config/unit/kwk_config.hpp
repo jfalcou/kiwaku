@@ -7,6 +7,7 @@
 //======================================================================================================================
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <source_location>
 
@@ -24,6 +25,8 @@ namespace kwk::config
     using size_type     = std::int64_t;
     using index_type    = std::int16_t;
     using position_type = std::uint32_t;
+
+    static constexpr std::size_t stack_limit() noexcept { return 64; }
 
     template<typename... Extra>
     static void
