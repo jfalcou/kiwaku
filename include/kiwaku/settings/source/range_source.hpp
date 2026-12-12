@@ -16,6 +16,8 @@
 #include <kiwaku/utility/layout/shape.hpp>
 #include <kiwaku/utility/range.hpp>
 
+#include <ranges>
+
 namespace kwk::__
 {
   template<kwk::concepts::contiguous_range R>
@@ -71,6 +73,9 @@ namespace kwk::__
 
   // Range option deduction guide
   template<kwk::concepts::contiguous_range R> range_option(R&& r) -> range_option<R>;
+
+  template<kwk::concepts::contiguous_range R>
+  inline constexpr bool expiring_source_v<range_option<R>> = !std::ranges::borrowed_range<R>;
 
   // Helper to retrieve a pointer to the beginning of a range_option
   template<typename T> constexpr auto source_pointer(range_option<T> const& source)

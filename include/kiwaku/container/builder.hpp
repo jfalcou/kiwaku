@@ -609,6 +609,9 @@ namespace kwk
     }
     template<typename Src> using raw_pointer_t = decltype(raw_pointer_of<Src>())::type;
 
+    template<typename Bag>
+    inline constexpr bool expiring_borrow_v = expiring_source_v<Bag> && !owns_region_of<Bag>;
+
     struct builder_t
     {
       // One option bag -> one collection, in steps :
@@ -620,7 +623,9 @@ namespace kwk
       //                fit, a construction error (not a type error) ;
       //   + derive   : the kind / shape / order / stride folds, once ;
       //   + assemble : `make_collection`.
-      template<typename Bag> static constexpr auto operator()(Bag const& bag)
+      template<typename Bag>
+        requires(!expiring_borrow_v<Bag>)
+      static constexpr auto operator()(Bag const& bag)
       {
         constexpr bool has_source =
             decltype(get<kwk::source>(std::declval<Bag const&>()))::has_value;
@@ -1271,6 +1276,9 @@ namespace kwk
   /**
     @ingroup container
     @brief The single construction authority for every KIWAKU collection
+
+    A bag without an allocator whose source is a temporary owning range or collection does not
+    compile.
 
     ## Example:
     @include doc/container.cpp

@@ -39,6 +39,17 @@ namespace kwk
     template<typename T>
     inline constexpr bool collection_function_backed_v =
         requires(T const& t) { t.operator->()->generator(); };
+
+    template<typename T> inline constexpr bool owning_collection_v = false;
+
+    template<typename T>
+      requires(requires(T const& t) { t->storage(); })
+    inline constexpr bool owning_collection_v<T> =
+        std::remove_cvref_t<decltype(std::declval<T const&>()->storage())>::owning;
+
+    template<typename T>
+    concept borrowable =
+        std::is_lvalue_reference_v<T> || !owning_collection_v<std::remove_cvref_t<T>>;
   }
 
   namespace concepts

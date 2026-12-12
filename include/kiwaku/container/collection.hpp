@@ -312,13 +312,14 @@ namespace kwk
       // spelling would just re-derive the same option through `preprocess_source`) + the layout
       // facts (the stored order among them) + the whole accessor pipeline (the unit of
       // addressing the view / table rides).
-      auto const     base_fields     = kumi::tuple {
-          __::collection_source_option<held_t> {static_cast<held_t*>(std::addressof(self))},
-          kwk::kind          = self->kind(),
-          kwk::of_shape      = self->shape(),
-          kwk::of_stride     = self->stride(),
-          kwk::storage_order = self->order(),
-          __::pipeline       = self->accessor()};
+      auto const     base_fields =
+          kumi::tuple {__::collection_source_option<held_t, !__::borrowable<Self>> {
+                           static_cast<held_t*>(std::addressof(self))},
+                       kwk::kind          = self->kind(),
+                       kwk::of_shape      = self->shape(),
+                       kwk::of_stride     = self->stride(),
+                       kwk::storage_order = self->order(),
+                       __::pipeline       = self->accessor()};
       auto const finder_part = [ & ]()
       {
         if constexpr(associative) return kumi::tuple {kwk::finder = self->finder()};
@@ -338,6 +339,8 @@ namespace kwk
       @brief Read the value at a position given as a tuple of indices
 
       Spreads a `kumi::tuple` over the scalar `operator[]` ; slicers route to the slicing overload.
+      A tuple with fewer indices than the rank on an owning rvalue, such as a temporary table,
+      returns an expiring view, whose one use is the source of a table.
 
       @tparam T the position (product of indices) type.
 
@@ -345,12 +348,12 @@ namespace kwk
       @include doc/matrix.cpp
     **/
     //==================================================================================================================
-    template<kwk::concepts::position T>
+    template<typename Self, kwk::concepts::position T>
       requires(!kwk::concepts::slicer<std::remove_cvref_t<T>>)
-    constexpr decltype(auto) operator[](T&& t) noexcept(path_nothrow)
+    constexpr decltype(auto) operator[](this Self&& self, T&& t) noexcept(path_nothrow)
     {
       return kumi::apply([ & ](auto&&... i) -> decltype(auto)
-                         { return (*this)[ KIWAKU_FWD(i)... ]; },
+                         { return KIWAKU_FWD(self)[ KIWAKU_FWD(i)... ]; },
                          KIWAKU_FWD(t));
     }
 
@@ -361,6 +364,10 @@ namespace kwk
       Resolves the indices into a flat offset — the finder first on an associative space — then
       reads the storage or the generator terminal.
 
+      A call with fewer indices than the rank returns the inner block as a view. On an owning
+      rvalue, such as a temporary table, it returns an expiring view, whose one use is the source of
+      a table.
+
       @include doc/matrix.cpp
     **/
     //==================================================================================================================
@@ -370,8 +377,9 @@ namespace kwk
       requires(sizeof...(Is) >= 1 && !(accessor_t<Self>::parametric_sink && sizeof...(Is) < ndim))
     constexpr decltype(auto) operator[](this Self&& self, Is... is) noexcept(path_nothrow)
     {
-      if constexpr(sizeof...(Is) < ndim) return self.inner_view(is...);
-      else return self.resolve((kumi::tuple {is...}));
+      if constexpr(sizeof...(Is) >= ndim) return self.resolve((kumi::tuple {is...}));
+      else if constexpr(__::borrowable<Self>) return self.inner_view(is...);
+      else return __::expiring_view {self.inner_view(is...)};
     }
 
     //==================================================================================================================
@@ -398,7 +406,9 @@ namespace kwk
     /**
       @brief Slice the collection with one or more slicers
 
-      A slicer yields a sub-collection re-pointed to the sliced offset, reduced shape and stride.
+      A slicer yields a sub-collection re-pointed to the sliced offset, reduced shape and stride. A
+      slice of an owning rvalue, such as a temporary table, is an expiring view, whose one use is
+      the source of a table.
 
       @tparam S the slicer types, one per selected dimension.
 
@@ -417,10 +427,12 @@ namespace kwk
       auto offset_elements          = kwk::__::positioned_dot(position, self->stride());
       // Rebase : the parent rides as a COLLECTION SOURCE (`kwk::source = self`), the shape /
       // stride explicit, the sliced offset anchoring the flat element domain.
-      return kwk::builder(kwk::options {kwk::source    = KIWAKU_FWD(self),
-                                        kwk::of_shape  = subl.shape(),
-                                        kwk::of_stride = subl.stride(),
-                                        kwk::offset    = offset_elements});
+      auto sliced                   = kwk::builder(kwk::options {kwk::source    = self,
+                                                                 kwk::of_shape  = subl.shape(),
+                                                                 kwk::of_stride = subl.stride(),
+                                                                 kwk::offset    = offset_elements});
+      if constexpr(__::borrowable<Self>) return sliced;
+      else return __::expiring_view {std::move(sliced)};
     }
 
   private:
@@ -508,7 +520,9 @@ namespace kwk
   /**
     @brief Borrowed scalar view over field I of a product (SoA) collection
 
-    Field I exposed as a scalar collection over its own fiber, aliasing the record view's bytes.
+    Field I exposed as a scalar collection over its own fiber, aliasing the record view's bytes. A
+    call on an owning rvalue, such as a temporary table, returns an expiring view, whose one use is
+    the source of a table.
 
     @tparam I the field index within the record kind.
     @param collec the collection.
@@ -522,7 +536,7 @@ namespace kwk
   // (the flat walk reproduces the parent's per-leaf readout ; over an empty domain the walk is
   // unconstrained and the canonical stride is carried), the parent's order carried whole.
   template<std::size_t I, typename C>
-    requires concepts::collection<std::remove_cvref_t<C>>
+    requires(concepts::collection<std::remove_cvref_t<C>>)
   [[nodiscard]] constexpr auto get(C&& collec)
   {
     // A field view over a parametric (space-filling curve) parent is refused : the curve emits
@@ -545,7 +559,8 @@ namespace kwk
                       topology           = kwk::__::fiber_t<field_t, 0> {},
                       __::pipeline       = collec->accessor()};
     // A function-backed pack has no `storage()` : `get<I>` cannot form a field view over one.
-    return kwk::builder(opts);
+    if constexpr(__::borrowable<C>) return kwk::builder(opts);
+    else return __::expiring_view {kwk::builder(opts)};
   }
 }
 

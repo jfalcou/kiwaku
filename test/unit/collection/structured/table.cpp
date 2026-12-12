@@ -337,7 +337,8 @@ TTS_CASE("Const-storage soundness : a const product source is non-writable")
   TTS_EQUAL(cf[ 1 ], 9.f);
 };
 
-TTS_CASE("get<I> : supports rvalue field views (all four value categories)")
+TTS_CASE("get<I> : a field view borrows from an lvalue or a view, an owning rvalue gives an "
+         "expiring view")
 {
   using namespace kwk::literals;
   using K                  = kumi::tuple<float, double>;
@@ -347,19 +348,24 @@ TTS_CASE("get<I> : supports rvalue field views (all four value categories)")
 
   auto                  v =
       kwk::table(kwk::source = kumi::tuple {xs.data(), ys.data()}, kwk::shape {4_c}, kwk::as<K>());
-
-  // lvalue and const-lvalue overloads.
   auto fl  = kwk::get<0>(v);
   auto fcl = kwk::get<0>(std::as_const(v));
   TTS_EQUAL(fl[ 0 ], 1.f);
   TTS_EQUAL(fcl[ 0 ], 1.f);
 
-  // rvalue overload: build a throwaway table and take its field view straight away.
-  auto v2 =
-      kwk::table(kwk::source = kumi::tuple {xs.data(), ys.data()}, kwk::shape {4_c}, kwk::as<K>());
-  auto fr = kwk::get<0>(std::move(v2));
-  TTS_EQUAL(fr[ 0 ], 1.f);
-  TTS_EQUAL(fr[ 3 ], 4.f);
+  auto w =
+      kwk::view(kwk::source = kumi::tuple {xs.data(), ys.data()}, kwk::shape {4_c}, kwk::as<K>());
+  auto fw = kwk::get<0>(std::move(w));
+  TTS_EQUAL(fw[ 3 ], 4.f);
+
+  auto fx = kwk::table(
+      kwk::source = kwk::get<0>(kwk::table(
+          kwk::source = kumi::tuple {xs.data(), ys.data()}, kwk::shape {4_c}, kwk::as<K>())));
+  TTS_EQUAL(fx[ 3 ], 4.f);
+
+  TTS_EXPECT_NOT_COMPILES(v, { kwk::get<0>(std::move(v))[ 0 ]; });
+  TTS_EXPECT_NOT_COMPILES(v, { kwk::get<0>(std::move(std::as_const(v)))[ 0 ]; });
+  TTS_EXPECT_NOT_COMPILES(v, { kwk::view(kwk::source = kwk::get<0>(std::move(v))); });
 };
 
 TTS_CASE("Product kind : the balanced nested kind over a doubly-nested shape (the AoSoAoSoA bytes)")

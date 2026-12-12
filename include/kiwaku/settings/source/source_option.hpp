@@ -82,4 +82,9 @@ namespace kwk
   **/
   //====================================================================================================================
   inline constexpr __::source_id source {};
+
+  namespace __
+  {
+    template<typename T> inline constexpr bool expiring_source_v = false;
+  }
 }

@@ -181,6 +181,48 @@ TTS_CASE("Scalar table : slicer keeps a borrowed, write-through sub-view")
   TTS_EQUAL(s[ 1 ], 333);
 };
 
+TTS_CASE("Scalar table : a borrow from an owning rvalue is an expiring view")
+{
+  using namespace kwk::literals;
+
+  float ref[ 6 ] = {1, 2, 3, 4, 5, 6};
+  auto  t        = kwk::table(kwk::source = ref, kwk::shape {2_c, 3_c});
+  auto  v        = kwk::view(kwk::source = ref, kwk::shape {2_c, 3_c});
+  auto  t1       = kwk::table(kwk::source = ref, kwk::shape {6_c});
+  auto  v1       = kwk::view(kwk::source = ref, kwk::shape {6_c});
+  auto  h        = kwk::table(kwk::shape {2, 3}, kwk::as<float>());
+  auto  s        = kwk::slicer {1, 4, 1};
+
+  auto  row   = kwk::table(kwk::source = kwk::table(kwk::source = ref, kwk::shape {2_c, 3_c})[ 1 ]);
+  auto  slice = kwk::table(kwk::source = kwk::table(kwk::source = ref, kwk::shape {6_c})[ s ]);
+  TTS_EQUAL(row[ 0 ], 4.f);
+  TTS_EQUAL(row[ 2 ], 6.f);
+  TTS_EQUAL(slice[ 0 ], 2.f);
+  TTS_EQUAL(slice[ 2 ], 4.f);
+
+  TTS_EXPECT_COMPILES(t, { t[ 1 ][ 0 ]; });
+  TTS_EXPECT_COMPILES(t, { t[ kumi::tuple {1} ][ 0 ]; });
+  TTS_EXPECT_COMPILES(t, { std::move(t)[ (kumi::tuple {1, 2}) ]; });
+  TTS_EXPECT_COMPILES(t1, s, { t1[ s ][ 0 ]; });
+  TTS_EXPECT_COMPILES(t, { kwk::view(kwk::source = t); });
+  TTS_EXPECT_COMPILES(t1, { std::move(t1)[ 2 ]; });
+  TTS_EXPECT_COMPILES(t, { kwk::table(kwk::source = std::move(t)[ 1 ]); });
+  TTS_EXPECT_COMPILES(h, { kwk::table(kwk::source = std::move(h)[ 1 ]); });
+  TTS_EXPECT_NOT_COMPILES(t, { std::move(t)[ 1 ][ 0 ]; });
+  TTS_EXPECT_NOT_COMPILES(t, { std::move(t)[ kumi::tuple {1} ][ 0 ]; });
+  TTS_EXPECT_NOT_COMPILES(h, { std::move(h)[ 1 ][ 0 ]; });
+  TTS_EXPECT_NOT_COMPILES(t1, s, { std::move(t1)[ s ][ 0 ]; });
+  TTS_EXPECT_NOT_COMPILES(t, { kwk::view(kwk::source = std::move(t)[ 1 ]); });
+  TTS_EXPECT_NOT_COMPILES(t, { kwk::view(kwk::source = std::move(t)); });
+  TTS_EXPECT_NOT_COMPILES(t, { kwk::builder(std::move(t).options()); });
+  TTS_EXPECT_COMPILES(t, { kwk::table(kwk::source = std::move(t)); });
+  TTS_EXPECT_COMPILES(t, { kwk::builder(t.options()); });
+
+  TTS_EXPECT_COMPILES(v, { std::move(v)[ 1 ][ 0 ]; });
+  TTS_EXPECT_COMPILES(v1, s, { std::move(v1)[ s ][ 0 ]; });
+  TTS_EXPECT_COMPILES(v, { kwk::view(kwk::source = std::move(v)); });
+};
+
 TTS_CASE("Scalar table : empty (0-sized) region keeps its kind and shape")
 {
   using namespace kwk::literals;
