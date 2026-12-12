@@ -186,6 +186,14 @@ namespace kwk
     {
     }
 
+    template<typename Populate, typename... Args>
+      requires(sizeof...(Args) == sizeof...(Opts))
+    constexpr collection(__::populate_t, Populate&& populate, Args&&... args)
+        : properties(KIWAKU_FWD(args)...)
+    {
+      KIWAKU_FWD(populate)(*this);
+    }
+
   private:
     using lifetime = __::cell_lifetime<value_type, Opts...>;
 
@@ -202,11 +210,6 @@ namespace kwk
                     __::kind_alignment_v<value_type>};
       }
       else return static_cast<Opt const&>(o.properties);
-    }
-
-    constexpr collection(__::uninitialized_t, collection const& o)
-        : properties(uninitialized_option<Opts>(o)...)
-    {
     }
 
   public:
@@ -226,7 +229,7 @@ namespace kwk
 
     constexpr collection(collection const& o)
       requires(!lifetime::default_copy)
-        : collection(__::uninitialized_t {}, o)
+        : properties(uninitialized_option<Opts>(o)...)
     {
       __::construct_cells(*this, o);
     }
@@ -237,7 +240,7 @@ namespace kwk
 
     constexpr collection(collection&& o)
       requires(!lifetime::default_move)
-        : collection(__::uninitialized_t {}, o)
+        : properties(uninitialized_option<Opts>(o)...)
     {
       __::construct_cells(*this, std::move(o));
     }

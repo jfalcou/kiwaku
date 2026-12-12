@@ -37,8 +37,65 @@ struct counted
   ~counted() { --alive; }
 };
 
+struct fragile
+{
+  static inline int alive  = 0;
+  static inline int budget = -1;
+  static inline int strays = 0;
+  int               value  = 0;
+  fragile const*    self   = this;
+
+  static void       spend()
+  {
+    if(budget == 0) throw "fragile";
+    if(budget > 0) --budget;
+  }
+
+  fragile()
+  {
+    spend();
+    ++alive;
+  }
+  fragile(int v)
+      : value(v)
+  {
+    ++alive;
+  }
+  fragile(fragile const& o)
+      : value(o.value)
+  {
+    spend();
+    ++alive;
+  }
+  fragile(fragile&& o) noexcept
+      : value(o.value)
+  {
+    ++alive;
+  }
+  fragile& operator=(fragile const& o)
+  {
+    spend();
+    value = o.value;
+    return *this;
+  }
+  ~fragile()
+  {
+    if(self != this) ++strays;
+    self = nullptr;
+    --alive;
+  }
+};
+
 namespace
 {
+  std::vector<fragile> make_fragile_source()
+  {
+    std::vector<fragile> src;
+    src.reserve(6);
+    for(int i = 0; i < 6; ++i) src.emplace_back(i);
+    return src;
+  }
+
   std::vector<counted> make_source()
   {
     return {counted {1}, counted {2}, counted {3}, counted {4}};
@@ -180,4 +237,109 @@ TTS_CASE("Table : a table of strings owns its strings")
   TTS_EQUAL(t[ 0 ], src[ 0 ]);
   TTS_EQUAL(u[ 0 ], src[ 0 ]);
   TTS_EQUAL(t[ 1 ], std::string {"b"});
+};
+
+TTS_CASE("Table : a build that throws destroys the elements it built and no other")
+{
+  using namespace kwk::literals;
+
+  auto src = make_fragile_source();
+  TTS_EQUAL(fragile::alive, 6);
+
+  fragile::budget = 3;
+  TTS_THROW(kwk::table(kwk::source = src, kwk::shape {6}), char const*);
+  TTS_EQUAL(fragile::alive, 6);
+
+  fragile::budget = 3;
+  TTS_THROW(kwk::table(kwk::source = src, kwk::shape {6_c}), char const*);
+  TTS_EQUAL(fragile::alive, 6);
+
+  fragile::budget = 2;
+  TTS_THROW(kwk::table(kwk::shape {4}, kwk::as<fragile>()), char const*);
+  TTS_EQUAL(fragile::alive, 6);
+  fragile::budget = -1;
+  TTS_EQUAL(fragile::strays, 0);
+};
+
+TTS_CASE("Table : a product build that throws in a cell destroys the leaves built before")
+{
+  using K         = kumi::tuple<fragile, fragile>;
+
+  fragile::budget = 3;
+  TTS_THROW(kwk::table(kwk::shape {4}, kwk::as<K>()), char const*);
+  TTS_EQUAL(fragile::alive, 0);
+  fragile::budget = -1;
+  TTS_EQUAL(fragile::strays, 0);
+};
+
+TTS_CASE("Table : a copy that throws destroys the copied elements and keeps the original")
+{
+  using namespace kwk::literals;
+
+  auto src = make_fragile_source();
+  {
+    auto h = kwk::table(kwk::source = src, kwk::shape {6});
+    auto s = kwk::table(kwk::source = src, kwk::shape {6_c});
+    TTS_EQUAL(fragile::alive, 18);
+
+    fragile::budget = 4;
+    TTS_THROW([ & ] { auto c = h; }(), char const*);
+    TTS_EQUAL(fragile::alive, 18);
+
+    fragile::budget = 4;
+    TTS_THROW([ & ] { auto c = s; }(), char const*);
+    TTS_EQUAL(fragile::alive, 18);
+    fragile::budget = -1;
+    TTS_EQUAL(h[ 5 ].value, 5);
+  }
+  TTS_EQUAL(fragile::alive, 6);
+  TTS_EQUAL(fragile::strays, 0);
+};
+
+TTS_CASE("Table : an assignment that throws reaches the caller with every element alive")
+{
+  using namespace kwk::literals;
+
+  auto src = make_fragile_source();
+  {
+    auto s = kwk::table(kwk::source = src, kwk::shape {6_c});
+    auto r = kwk::table(kwk::shape {6_c}, kwk::as<fragile>());
+    TTS_EQUAL(fragile::alive, 18);
+
+    fragile::budget = 2;
+    TTS_THROW(r = s, char const*);
+    fragile::budget = -1;
+    TTS_EQUAL(fragile::alive, 18);
+    TTS_EQUAL(r[ 1 ].value, 1);
+    TTS_EQUAL(r[ 2 ].value, 0);
+
+    auto h = kwk::table(kwk::source = src, kwk::shape {6});
+    auto g = kwk::table(kwk::shape {6}, kwk::as<fragile>());
+    TTS_EQUAL(fragile::alive, 30);
+
+    fragile::budget = 2;
+    TTS_THROW(g = h, char const*);
+    fragile::budget = -1;
+    TTS_EQUAL(fragile::alive, 30);
+    TTS_EQUAL(g[ 1 ].value, 0);
+  }
+  TTS_EQUAL(fragile::alive, 6);
+  TTS_EQUAL(fragile::strays, 0);
+};
+
+TTS_CASE("Table : a product build from a source that throws destroys the leaves built before")
+{
+  using K = kumi::tuple<fragile, fragile>;
+  {
+    std::vector<K> src;
+    for(int i = 0; i < 4; ++i) src.push_back(K {fragile {i}, fragile {i}});
+    TTS_EQUAL(fragile::alive, 8);
+
+    fragile::budget = 7;
+    TTS_THROW(kwk::table(kwk::source = src, kwk::shape {4}), char const*);
+    fragile::budget = -1;
+    TTS_EQUAL(fragile::alive, 8);
+  }
+  TTS_EQUAL(fragile::alive, 0);
+  TTS_EQUAL(fragile::strays, 0);
 };

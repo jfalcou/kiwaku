@@ -20,7 +20,7 @@
 
 namespace kwk::__
 {
-  struct uninitialized_t
+  struct populate_t
   {
   };
 
@@ -69,7 +69,7 @@ namespace kwk::__
   }
 
   template<typename Coll, typename Stride, typename F>
-  constexpr void for_each_cell(Coll& c, Stride const& stride, F f) noexcept
+  constexpr void for_each_cell(Coll& c, Stride const& stride, F f)
   {
     __::for_each(
         [ & ](auto... idxs)
@@ -81,14 +81,63 @@ namespace kwk::__
         c->shape());
   }
 
+  template<typename Coll, typename Stride>
+  constexpr void destroy_leading_leaves(Coll& c, Stride const& stride, std::size_t count) noexcept
+  {
+    for_each_cell(c,
+                  stride,
+                  [ & ](auto slot, auto...)
+                  {
+                    kumi::for_each(
+                        [ & ](auto& r)
+                        {
+                          if(count == 0) return;
+                          destroy_cell(r);
+                          --count;
+                        },
+                        cell_refs(c, slot));
+                  });
+  }
+
+  template<typename Coll, typename Stride, typename Build>
+  constexpr void build_cells(Coll& c, Stride const& stride, Build build)
+  {
+    using value_t     = typename std::remove_cvref_t<Coll>::value_type;
+    std::size_t built = 0;
+    auto const  make  = [ & ](auto& cell, auto&&... args)
+    {
+      construct_cell(cell, KIWAKU_FWD(args)...);
+      ++built;
+    };
+    auto const build_all = [ & ]
+    { for_each_cell(c, stride, [ & ](auto slot, auto... idxs) { build(make, slot, idxs...); }); };
+#if (defined(__cpp_exceptions) || defined(_CPPUNWIND)) && !defined(KIWAKU_DEVICE_PASS)
+    if constexpr(!all_leaves_v<value_t, leaf_trivially_destructible>)
+    {
+      try
+      {
+        build_all();
+      }
+      catch(...)
+      {
+        destroy_leading_leaves(c, stride, built);
+        throw;
+      }
+    }
+    else build_all();
+#else
+    build_all();
+#endif
+  }
+
   template<typename Coll> constexpr void default_construct_cells(Coll& c)
   {
     using value_t = typename std::remove_cvref_t<Coll>::value_type;
     if constexpr(!all_leaves_v<value_t, leaf_trivially_default_constructible>)
-      for_each_cell(c,
-                    c->stride(),
-                    [ & ](auto slot, auto...)
-                    { kumi::for_each([](auto& r) { construct_cell(r); }, cell_refs(c, slot)); });
+      build_cells(c,
+                  c->stride(),
+                  [ & ](auto const& make, auto slot, auto...)
+                  { kumi::for_each(make, cell_refs(c, slot)); });
   }
 
   template<typename Coll> constexpr void destroy_cells(Coll& c) noexcept
@@ -104,15 +153,14 @@ namespace kwk::__
 
   template<typename Out, typename In> constexpr void construct_cells(Out& out, In&& in)
   {
-    for_each_cell(out,
-                  out->stride(),
-                  [ & ](auto slot, auto...)
-                  {
-                    kumi::for_each([](auto& o, auto& i)
-                                   { construct_cell(o, __::forward_like<In>(i)); },
-                                   cell_refs(out, slot),
-                                   cell_refs(in, slot));
-                  });
+    build_cells(out,
+                out->stride(),
+                [ & ](auto const& make, auto slot, auto...)
+                {
+                  kumi::for_each([ & ](auto& o, auto& i) { make(o, __::forward_like<In>(i)); },
+                                 cell_refs(out, slot),
+                                 cell_refs(in, slot));
+                });
   }
 
   template<typename Out, typename In> constexpr void assign_cells(Out& out, In&& in)

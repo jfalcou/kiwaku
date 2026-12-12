@@ -553,30 +553,21 @@ namespace kwk
     // The canonical-embedding populate : flat slot k holds the k-th element of the source's
     // canonical walk, written through the space's topology, never the position operator.
     template<typename Coll, typename Face, typename Canon>
-    constexpr void flat_fill(Coll& coll, Face const& face, Canon const& canon) noexcept
+    constexpr void flat_fill(Coll& coll, Face const& face, Canon const& canon)
     {
-      auto const& topo = coll->topology();
-      auto const& ax   = coll->axes();
-      auto const& shp  = coll->shape();
-      __::for_each(
-          [ & ](auto... idxs)
-          {
-            auto const pos       = kumi::tuple {idxs...};
-            auto const slot      = __::positioned_dot(pos, canon);
-            auto const in_p      = face[ idxs... ];
-            auto const fill_cell = [](auto& d, auto const& s) { __::construct_cell(d, s); };
-            if constexpr(kumi::concepts::product_type<typename Coll::value_type>)
-            {
-              auto const out_refs = topo.leaf_refs(coll->storage().data(), slot, ax, shp);
-              auto const in_refs  = kwk::__::leaf_refs_of<typename Coll::value_type>(in_p);
-              kumi::for_each(fill_cell, out_refs, in_refs);
-            }
-            else
-            {
-              fill_cell(topo(coll->storage().data(), slot, ax, shp), in_p);
-            }
-          },
-          shp);
+      __::build_cells(coll,
+                      canon,
+                      [ & ](auto const& make, auto slot, auto... idxs)
+                      {
+                        auto const in_p = face[ idxs... ];
+                        if constexpr(kumi::concepts::product_type<typename Coll::value_type>)
+                          kumi::for_each([ & ](auto& d, auto const& s) { make(d, s); },
+                                         __::cell_refs(coll, slot),
+                                         kwk::__::leaf_refs_of<typename Coll::value_type>(in_p));
+                        else
+                          kumi::for_each([ & ](auto& d) { make(d, in_p); },
+                                         __::cell_refs(coll, slot));
+                      });
     }
 
     // The source's raw pointer type (void when the family has no `source_pointer` overload — an
@@ -1002,25 +993,35 @@ namespace kwk
         auto layout      = layout_part<element_e, shapetype, order_t>(bag, shp, stride, order);
         auto storage     = storage_part<element_e, shapetype, stridetype, order_t>(
             bag, shp, stride, kumi::get<1>(layout));
-        auto const finder = get<kwk::finder>(bag).as_tuple();
-        auto const gen    = generator_part(bag);
+        auto const finder   = get<kwk::finder>(bag).as_tuple();
+        auto const gen      = generator_part(bag);
         // One assembly for every space : the parts are forwarded so the owning region moves into
         // the pack's bases (a heap blob is move-only ; the const finder / callable parts carry
         // copyable components).
-        auto       pack   = kumi::cat(KIWAKU_FWD(storage),
-                                      KIWAKU_FWD(layout),
-                                      KIWAKU_FWD(finder),
-                                      KIWAKU_FWD(gen),
-                                      kumi::tuple {kind},
-                                      kumi::tuple {order});
-        auto coll = kumi::apply([](auto&&... c) { return kwk::collection {KIWAKU_FWD(c)...}; },
-                                KIWAKU_FWD(pack));
+        auto       pack     = kumi::cat(KIWAKU_FWD(storage),
+                                        KIWAKU_FWD(layout),
+                                        KIWAKU_FWD(finder),
+                                        KIWAKU_FWD(gen),
+                                        kumi::tuple {kind},
+                                        kumi::tuple {order});
+        auto const assemble = [](auto&&... c) { return kwk::collection {KIWAKU_FWD(c)...}; };
 
-        // The populate of the new region runs after the assembly : the placement honors the space's
-        // embedding the same way every read does.
+        // The populate of the new region runs in the constructor of the collection : the placement
+        // honors the space's embedding the same way every read does, and a populate that throws
+        // leaves no collection whose destructor would run on the cells it did not build.
         if constexpr(owns_region_of<Bag>)
-          populate_region<element_e, shapetype, stridetype, order_t>(bag, shp, stride, order, coll);
-        return coll;
+        {
+          using coll_t        = decltype(kumi::apply(assemble, KIWAKU_FWD(pack)));
+          auto const populate = [ & ](coll_t& coll)
+          {
+            populate_region<element_e, shapetype, stridetype, order_t>(
+                bag, shp, stride, order, coll);
+          };
+          return kumi::apply([ & ](auto&&... c)
+                             { return coll_t {__::populate_t {}, populate, KIWAKU_FWD(c)...}; },
+                             KIWAKU_FWD(pack));
+        }
+        else return kumi::apply(assemble, KIWAKU_FWD(pack));
       }
       template<typename Element,
                typename Shapetype,
