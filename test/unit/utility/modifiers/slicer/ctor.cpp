@@ -261,3 +261,11 @@ TTS_EQUAL(all.stop(), 10L);
 }
 }
 ;
+
+TTS_CASE("Slicer : the stride of a slice past 2^32 is exact")
+{
+  using namespace kwk::literals;
+
+  TTS_EQUAL(kwk::slice_stride(110000_c, kwk::slicer {0, kwk::end, 40000}), 4400000000LL);
+  TTS_EQUAL(kwk::slice_stride(65536_c, kwk::slicer {2, -1, -1}), -65536LL);
+};

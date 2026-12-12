@@ -550,7 +550,8 @@ namespace kwk
     // A nested (product) stride belongs to a whole axis : passed through unmultiplied.
     if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(strd)>>) return strd;
     else if constexpr(is_wildcard_v<std::remove_cvref_t<S>>) return strd;
-    else return slc.step() * strd;
+    else if constexpr(concepts::static_constant<S>) return slc.step() * strd;
+    else return static_cast<kwk::config::size_type>(slc.step()) * strd;
   }
 
   //====================================================================================================================

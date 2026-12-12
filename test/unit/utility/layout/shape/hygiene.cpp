@@ -76,3 +76,12 @@ TTS_CASE("Shape : the sizes past 2^31 are exact")
   TTS_EQUAL(dynamic.size(), 8589934592LL);
   TTS_EQUAL(kwk::to_stride(dynamic, kwk::order::row_major).cosize(dynamic), 8589934592LL);
 };
+
+TTS_CASE("Shape : the static strides past 2^32 are exact")
+{
+  constexpr kwk::shape wide {2_c, 65536_c, 65536_c};
+  constexpr auto       strides = kwk::to_stride(wide, kwk::order::row_major);
+  TTS_CONSTEXPR_EQUAL(get<0>(strides), 4294967296LL);
+  TTS_CONSTEXPR_EQUAL(get<1>(strides), 65536LL);
+  TTS_CONSTEXPR_EQUAL(strides.cosize(wide), 8589934592LL);
+};
