@@ -519,9 +519,10 @@ namespace kwk
     using record_t       = value_type<std::remove_cvref_t<C>>;
     using field_t        = kumi::element_t<I, kwk::leaves_t<record_t>>;
     using parent_inter_t = interleaving_t<std::remove_cvref_t<decltype(collec->topology())>>;
-    auto       off       = static_cast<std::size_t>(kwk::get<I>(collec->topology()).offset());
-    auto const opts =
-        kwk::options {kwk::source    = collec->storage().data() + off,
+    auto        off      = static_cast<std::size_t>(kwk::get<I>(collec->topology()).offset());
+    auto* const base     = collec->storage().data();
+    auto const  opts =
+        kwk::options {kwk::source    = base ? base + off : base,
                       kwk::of_shape  = collec->shape(),
                       kwk::of_stride = kwk::__::projected_stride<record_t, I, parent_inter_t>(
                           collec->shape(), collec->stride(), collec->order()),
