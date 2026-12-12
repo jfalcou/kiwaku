@@ -11,8 +11,14 @@
 // A minimal, allocator-concept-modeling storage intent.
 struct custom_alloc
 {
-  friend void allocate(custom_alloc&, std::size_t) {}
+  friend void allocate(custom_alloc&, std::size_t, std::size_t) {}
   friend void deallocate(custom_alloc&, void*) {}
+};
+
+struct failing_alloc
+{
+  friend void* allocate(failing_alloc&, std::size_t, std::size_t) { return nullptr; }
+  friend void  deallocate(failing_alloc&, void*) {}
 };
 
 TTS_CASE("fiber : a flat strictly-positive array (a uniform space is a bare fiber)")
@@ -169,9 +175,15 @@ TTS_CASE("as_storage : selects the concrete backend from a storage intent")
   TTS_TYPE_IS((as_storage_t<custom_alloc>), (kwk::heap_blob));
 
   // Runtime smoke check: constructing a heap blob allocates a non-null region.
-  kwk::blob<kwk::heap_allocator>      b {kwk::heap_allocator {}, 16u};
+  kwk::blob<kwk::heap_allocator>      b {kwk::heap_allocator {}, 16u, 16u};
   alignas(std::max_align_t) std::byte storage[ 16 ];
   kwk::blob<kwk::shallow_blob<true>>  c {storage};
   TTS_NOT_EQUAL(b.data(), nullptr);
   TTS_EQUAL(c.data(), storage);
+};
+
+TTS_CASE("blob : an allocator that returns no region is refused")
+{
+  TTS_THROW((kwk::blob<failing_alloc> {failing_alloc {}, 16u, 16u}), char const*);
+  TTS_NO_THROW((kwk::blob<failing_alloc> {failing_alloc {}, 0u, 16u}));
 };

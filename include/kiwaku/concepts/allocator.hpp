@@ -15,15 +15,16 @@ namespace kwk::concepts
     @ingroup concepts
     @brief Concept specifying a type can be used as a KIWAKU allocator.
 
-    A type whose instances can be passed to `allocate(Allocator&, std::size_t)` and
-  `deallocate(Allocator&, void*)`.
+    A type whose instances can be passed to `deallocate(Allocator&, void*)` and to
+    `allocate(Allocator&, std::size_t size, std::size_t alignment)`, which returns a region of
+    `size` bytes aligned on `alignment`.
 
     @see @ref memory
   **/
   //====================================================================================================================
   template<typename Allocator>
   concept allocator = requires(Allocator& alloc, void* ptr, std::size_t size) {
-    { allocate(alloc, size) };
+    { allocate(alloc, size, size) };
     { deallocate(alloc, ptr) };
   };
 }

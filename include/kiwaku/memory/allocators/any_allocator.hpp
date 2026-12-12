@@ -30,9 +30,9 @@ namespace kwk
     {
       virtual ~api_t() {}
 
-      virtual void*  do_allocate(std::size_t) = 0;
-      virtual void   do_deallocate(void*)     = 0;
-      virtual api_t* clone() const            = 0;
+      virtual void*  do_allocate(std::size_t, std::size_t) = 0;
+      virtual void   do_deallocate(void*)                  = 0;
+      virtual api_t* clone() const                         = 0;
     };
 
     template<concepts::allocator T> struct model_t final : api_t
@@ -49,7 +49,7 @@ namespace kwk
       {
       }
 
-      void*  do_allocate(std::size_t n) override { return allocate(object, n); }
+      void*  do_allocate(std::size_t n, std::size_t a) override { return allocate(object, n, a); }
 
       void   do_deallocate(void* b) override { deallocate(object, b); }
 
@@ -96,12 +96,13 @@ namespace kwk
 
     @param a the allocator to use for the allocation.
     @param n the number of bytes to allocate.
+    @param alignment the alignment of the region.
     @return a pointer to the newly allocated memory.
   **/
   //====================================================================================================================
-  [[nodiscard]] inline auto allocate(any_allocator& a, std::size_t n)
+  [[nodiscard]] inline auto allocate(any_allocator& a, std::size_t n, std::size_t alignment)
   {
-    return a.get()->do_allocate(n);
+    return a.get()->do_allocate(n, alignment);
   }
 
   //====================================================================================================================

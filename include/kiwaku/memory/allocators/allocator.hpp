@@ -36,7 +36,7 @@ namespace kwk::__
   inline constexpr default_allocator deduce_allocator {};
 
   // These free functions are what makes `default_allocator` pass the allocator concept.
-  void*                              allocate(default_allocator const&, std::size_t) noexcept;
+  void* allocate(default_allocator const&, std::size_t, std::size_t) noexcept;
 
-  void                               deallocate(default_allocator const&, void*) noexcept;
+  void  deallocate(default_allocator const&, void*) noexcept;
 }

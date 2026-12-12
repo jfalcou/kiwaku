@@ -9,6 +9,7 @@
 #include <kiwaku/kiwaku.hpp>
 #include <kumi/tuple.hpp>
 #include <array>
+#include <tuple>
 #include <vector>
 #include <utility>
 
@@ -337,7 +338,8 @@ TTS_CASE("Const-storage soundness : a const product source is non-writable")
   TTS_EQUAL(cf[ 1 ], 9.f);
 };
 
-TTS_CASE("get<I> : supports rvalue field views (all four value categories)")
+TTS_CASE("get<I> : a field view borrows from an lvalue or a view, an owning rvalue gives an "
+         "expiring view")
 {
   using namespace kwk::literals;
   using K                  = kumi::tuple<float, double>;
@@ -347,19 +349,47 @@ TTS_CASE("get<I> : supports rvalue field views (all four value categories)")
 
   auto                  v =
       kwk::table(kwk::source = kumi::tuple {xs.data(), ys.data()}, kwk::shape {4_c}, kwk::as<K>());
-
-  // lvalue and const-lvalue overloads.
   auto fl  = kwk::get<0>(v);
   auto fcl = kwk::get<0>(std::as_const(v));
   TTS_EQUAL(fl[ 0 ], 1.f);
   TTS_EQUAL(fcl[ 0 ], 1.f);
 
-  // rvalue overload: build a throwaway table and take its field view straight away.
-  auto v2 =
+  auto w  = kwk::view(kwk::source = v);
+  auto fw = kwk::get<0>(std::move(w));
+  TTS_EQUAL(fw[ 3 ], 4.f);
+
+  auto fx = kwk::table(
+      kwk::source = kwk::get<0>(kwk::table(
+          kwk::source = kumi::tuple {xs.data(), ys.data()}, kwk::shape {4_c}, kwk::as<K>())));
+  TTS_EQUAL(fx[ 3 ], 4.f);
+
+  TTS_EXPECT_NOT_COMPILES(v, { kwk::get<0>(std::move(v))[ 0 ]; });
+  TTS_EXPECT_NOT_COMPILES(v, { kwk::get<0>(std::move(std::as_const(v)))[ 0 ]; });
+  TTS_EXPECT_NOT_COMPILES(v, { kwk::view(kwk::source = kwk::get<0>(std::move(v))); });
+};
+
+TTS_CASE("Structured binding : each name of a product table is the view of its field")
+{
+  using namespace kwk::literals;
+  using K                  = kumi::tuple<float, double>;
+
+  std::array<float, 4>  xs = {1.f, 2.f, 3.f, 4.f};
+  std::array<double, 4> ys = {10., 20., 30., 40.};
+
+  std::vector<K>        src(4, K {5.f, 50.});
+
+  auto                  s =
       kwk::table(kwk::source = kumi::tuple {xs.data(), ys.data()}, kwk::shape {4_c}, kwk::as<K>());
-  auto fr = kwk::get<0>(std::move(v2));
-  TTS_EQUAL(fr[ 0 ], 1.f);
-  TTS_EQUAL(fr[ 3 ], 4.f);
+  auto a = kwk::table(kwk::source = src, kwk::shape {4_c}, kwk::storage_order = kwk::order::aos);
+
+  auto& [ s0, s1 ]       = s;
+  auto const& [ a0, a1 ] = a;
+
+  TTS_EQUAL(s0[ 3 ], 4.f);
+  TTS_EQUAL(s1[ 1 ], 20.);
+  TTS_EQUAL(a0[ 0 ], 5.f);
+  TTS_EQUAL(a1[ 0 ], 50.);
+  TTS_TYPE_IS((std::tuple_element_t<0, decltype(s)>), (decltype(kwk::get<0>(s))));
 };
 
 TTS_CASE("Product kind : the balanced nested kind over a doubly-nested shape (the AoSoAoSoA bytes)")

@@ -15,6 +15,8 @@
 #include <kiwaku/settings/source/source_option.hpp>
 #include <kiwaku/utility/range.hpp>
 
+#include <ranges>
+
 namespace kwk::__
 {
   template<kwk::concepts::contiguous_static_range R>
@@ -64,6 +66,9 @@ namespace kwk::__
 
   // Array option deduction guide
   template<kwk::concepts::contiguous_static_range R> array_option(R&& r) -> array_option<R>;
+
+  template<kwk::concepts::contiguous_static_range R>
+  inline constexpr bool expiring_source_v<array_option<R>> = !std::ranges::borrowed_range<R>;
 
   // Helper to retrieve the pointer to the beginning of an array_option
   template<typename T> constexpr auto source_pointer(array_option<T> const& source)

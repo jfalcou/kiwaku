@@ -13,7 +13,7 @@ struct box
   template<kwk::concepts::allocator A>
   box(std::size_t n, A a)
       : alloc(std::move(a))
-      , data_(reinterpret_cast<float*>(allocate(alloc, n * sizeof(float))))
+      , data_(reinterpret_cast<float*>(allocate(alloc, n * sizeof(float), alignof(float))))
       , size_(n)
   {
   }
@@ -38,7 +38,7 @@ int main()
   // kwk::heap allocates with malloc/free through the allocator concept.
   {
     kwk::heap_allocator alloc;
-    auto                m = allocate(alloc, 64); // non-null
+    auto                m = allocate(alloc, 64, 16); // non-null
     std::cout << "heap allocate -> " << (m != nullptr) << "\n";
     deallocate(alloc, m);
   }
@@ -57,7 +57,7 @@ int main()
 
   // An OWNING blob : raw bytes allocated through an allocator, freed when the blob is destroyed.
   {
-    kwk::blob<kwk::heap_allocator> own(kwk::heap, 4 * sizeof(float));
+    kwk::blob<kwk::heap_allocator> own(kwk::heap, 4 * sizeof(float), alignof(float));
     auto*                          f = reinterpret_cast<float*>(own.data());
     f[ 0 ]                           = 1.5f;
     std::cout << "owning blob first float " << f[ 0 ] << "\n";

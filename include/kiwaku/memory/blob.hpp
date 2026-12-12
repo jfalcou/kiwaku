@@ -96,14 +96,17 @@ namespace kwk
       /**
         @brief Allocate a (owning) region of `size` bytes through an allocator.
 
+        A non-empty request for which the allocator returns no region fails a `KIWAKU_ASSERT`.
+
         @tparam Allocator the allocator type.
         @param a the allocator.
         @param size the region size, in bytes.
+        @param alignment the region alignment, a power of two.
       **/
       //================================================================================================================
       template<kwk::concepts::allocator Allocator>
-      explicit constexpr blob_t(Allocator a, std::size_t size)
-          : total_space {std::move(a), size}
+      explicit constexpr blob_t(Allocator a, std::size_t size, std::size_t alignment)
+          : total_space {std::move(a), size, alignment}
       {
       }
 
@@ -216,7 +219,7 @@ namespace kwk
     **/
     //====================================================================================================================
     template<typename Allocator>
-    explicit blob_t(Allocator&&, std::size_t) -> blob_t<std::decay_t<Allocator>>;
+    explicit blob_t(Allocator&&, std::size_t, std::size_t) -> blob_t<std::decay_t<Allocator>>;
 
     template<typename T> inline constexpr bool owning_blob_v            = false;
     template<typename S> inline constexpr bool owning_blob_v<blob_t<S>> = blob_t<S>::owning;

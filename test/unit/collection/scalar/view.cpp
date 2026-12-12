@@ -9,6 +9,7 @@
 #include <kiwaku/kiwaku.hpp>
 #include <algorithm>
 #include <array>
+#include <span>
 #include <vector>
 
 //==================================================================================================
@@ -146,4 +147,18 @@ TTS_CASE("Scalar view : const-storage soundness — a read-only source stays non
 
   // Reading a read-only source is still fine.
   TTS_EQUAL(w[ 0 ], 1.f);
+};
+
+TTS_CASE("Scalar view : a temporary owning range does not compile as a source")
+{
+  std::vector<float>   v(6);
+  std::array<float, 6> a {};
+  std::span<float>     s(v);
+
+  TTS_EXPECT_COMPILES(v, { kwk::view(kwk::source = v, kwk::shape {6}); });
+  TTS_EXPECT_COMPILES(a, { kwk::view(kwk::source = a); });
+  TTS_EXPECT_COMPILES(s, { kwk::view(kwk::source = std::move(s), kwk::shape {6}); });
+  TTS_EXPECT_COMPILES(v, { kwk::table(kwk::source = std::move(v), kwk::shape {6}); });
+  TTS_EXPECT_NOT_COMPILES(v, { kwk::view(kwk::source = std::move(v), kwk::shape {6}); });
+  TTS_EXPECT_NOT_COMPILES(a, { kwk::view(kwk::source = std::move(a)); });
 };

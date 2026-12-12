@@ -8,6 +8,8 @@
 //======================================================================================================================
 #pragma once
 
+#include <utility>
+
 namespace kwk::__
 {
   template<typename T>
@@ -47,8 +49,8 @@ namespace kwk::__
 
     clone_ptr& operator=(clone_ptr&& other) noexcept
     {
-      delete ptr;
-      ptr = std::exchange(other.ptr, nullptr);
+      clone_ptr tmp(std::move(other));
+      std::swap(ptr, tmp.ptr);
       return *this;
     }
 

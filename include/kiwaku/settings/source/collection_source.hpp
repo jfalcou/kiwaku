@@ -26,7 +26,32 @@ namespace kwk
   namespace __
   {
     // Forward-declared : `config::preprocess_source` names it in a qualified template-id.
-    template<kwk::__::collection_like C> struct collection_source_option;
+    template<kwk::__::collection_like C, bool Expiring = false> struct collection_source_option;
+
+    //====================================================================================================================
+    /**
+      @brief A view taken out of a temporary owning collection
+
+      Its one use is the source of a table, as an rvalue : it has no element access, and an
+      expiring view as the source of a view does not compile.
+    **/
+    //====================================================================================================================
+    template<kwk::__::collection_like V> class expiring_view
+    {
+    public:
+      constexpr explicit expiring_view(V v) noexcept(std::is_nothrow_move_constructible_v<V>)
+          : view_(std::move(v))
+      {
+      }
+
+      expiring_view(expiring_view const&)            = delete;
+      expiring_view& operator=(expiring_view const&) = delete;
+
+    private:
+      template<typename> friend struct kwk::config::preprocess_source;
+
+      V view_;
+    };
   }
 
   namespace config
@@ -46,12 +71,24 @@ namespace kwk
     {
       template<typename Col> static constexpr auto from(Col&& col)
       {
-        return __::collection_source_option<std::remove_reference_t<Col>> {&col};
+        return __::collection_source_option<std::remove_reference_t<Col>,
+                                            !kwk::__::borrowable<Col>> {&col};
+      }
+    };
+
+    // An expiring view is a source as an rvalue alone, so a named one cannot reach a table after
+    // the collection it views has died.
+    template<kwk::__::collection_like V> struct preprocess_source<__::expiring_view<V>>
+    {
+      static constexpr auto from(__::expiring_view<V>&& e) noexcept
+      {
+        return __::collection_source_option<V, true> {&e.view_};
       }
     };
 
     // Pass-through : an already-formed collection option is carried as-is.
-    template<kwk::__::collection_like C> struct preprocess_source<__::collection_source_option<C>>
+    template<kwk::__::collection_like C, bool Expiring>
+    struct preprocess_source<__::collection_source_option<C, Expiring>>
     {
       template<typename Opt> static constexpr auto from(Opt&& opt) { return KIWAKU_FWD(opt); }
     };
@@ -67,10 +104,10 @@ namespace kwk
       constness — a const option still borrows a writable region if `C` is mutable.
     **/
     //====================================================================================================================
-    template<kwk::__::collection_like C> struct collection_source_option
+    template<kwk::__::collection_like C, bool Expiring> struct collection_source_option
     {
       using element_type    = C;
-      using type            = collection_source_option<C>;
+      using type            = collection_source_option<C, Expiring>;
       using identifier_type = source_id;
       using label_type      = __::label_constant<kwk::str {"Source"}>;
 
@@ -104,6 +141,9 @@ namespace kwk
     template<typename T>
     concept is_collection_source_option = is_collection_source_option_of<T>();
 
+    template<kwk::__::collection_like C>
+    inline constexpr bool expiring_source_v<collection_source_option<C, true>> = true;
+
     // ── the one-step slot reads
     // ────────────────────────────────────────────────────────────────────────
     //
@@ -134,6 +174,14 @@ namespace kwk
     template<typename Bag>
     concept bag_holds_collection = is_collection_source_option<
         source_slot_t<decltype(get<kwk::source>(std::declval<Bag const&>()))>>;
+
+    template<typename P>
+    inline constexpr bool expiring_source_v<kumi::field<source_id, P>> = expiring_source_v<P>;
+
+    template<int Flags, typename Values>
+    inline constexpr bool expiring_source_v<kwk::options<Flags, Values>> =
+        expiring_source_v<source_slot_t<decltype(get<kwk::source>(
+            std::declval<kwk::options<Flags, Values> const&>()))>>;
 
     // ── the carried order
     // ────────────────────────────────────────────────────────────────────────
@@ -174,9 +222,9 @@ namespace kwk
     Not formed for a function-backed collection (no storage).
   **/
   //====================================================================================================================
-  template<kwk::__::collection_like C>
+  template<kwk::__::collection_like C, bool Expiring>
     requires(requires(C& c) { c->storage().data(); })
-  constexpr auto source_pointer(__::collection_source_option<C> const& src) noexcept
+  constexpr auto source_pointer(__::collection_source_option<C, Expiring> const& src) noexcept
   {
     return src.collection()->storage().data();
   }
