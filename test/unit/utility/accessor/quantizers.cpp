@@ -465,6 +465,21 @@ TTS_CASE("continuous : a throwing gate drops the nothrow guarantee of both index
   TTS_EXPECT(noexcept(tr[ 1.0, 1 ]));
 };
 
+TTS_CASE("quantizer : the position keeps its nesting through the stages")
+{
+  constexpr auto shp = kwk::shape<kwk::shape<2, 3> {}> {};
+  constexpr auto str = kwk::stride<kwk::stride<3, 1> {}> {};
+  using nested_t     = kumi::tuple<kumi::tuple<double, double>>;
+  auto const chain   = kwk::floor | kwk::clamp | kwk::affine;
+  TTS_EQUAL(chain.resolve(
+                nested_t {
+                    kumi::tuple {1.2, 7.9}
+  },
+                shp,
+                str),
+            std::size_t {5});
+};
+
 TTS_CASE("quantizer : a floating key of a finder needs no continuous stage")
 {
   std::array<float, 4>  ref  = {1.f, 2.f, 3.f, 4.f};

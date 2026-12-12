@@ -354,6 +354,15 @@ TTS_CASE("traversal : the affine sink folds flat offsets past the 32-bit size do
   TTS_EXPECT_NOT_COMPILES(sink, { sink(kumi::tuple {1.5, 2}, kwk::stride {3_c, 1_c}); });
 };
 
+TTS_CASE("traversal : the affine sink takes a negative run-time stride")
+{
+  TTS_EQUAL(kwk::affine(kumi::tuple {1, 2}, kwk::stride {8, -1}), std::size_t {6});
+
+  auto const based = kwk::pipeline {kwk::affine, kwk::__::base_t<1> {}};
+  TTS_EQUAL(based.resolve(kumi::tuple {2, 3}, kwk::shape {4, 3}, kwk::stride {8, -1}),
+            std::size_t {6});
+};
+
 TTS_CASE("traversal : a morton table reads along the Z-order")
 {
   std::array<float, 4> ref = {1.f, 2.f, 3.f, 4.f};

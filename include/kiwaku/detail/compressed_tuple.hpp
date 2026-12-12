@@ -8,8 +8,12 @@
 //======================================================================================================================
 #pragma once
 
+#include <kiwaku/configuration.hpp>
 #include <kiwaku/detail/type_traits.hpp>
 #include <kiwaku/utility/numeric/wildcard.hpp>
+
+#include <concepts>
+#include <utility>
 
 namespace kwk::__
 {
@@ -96,7 +100,16 @@ namespace kwk::__
       auto convert = [ & ]<std::size_t I>(kumi::index_t<I>, auto m)
       {
         if constexpr(mapping[ I ] == -1) return m;
-        else return static_cast<kumi::element_t<mapping[ I ], parent>>(m);
+        else
+        {
+          using stored_t = kumi::element_t<mapping[ I ], parent>;
+          if constexpr(std::integral<stored_t> && !std::same_as<stored_t, decltype(m)>)
+          {
+            KIWAKU_ASSUME(std::in_range<stored_t>(m + 0),
+                          "[KIWAKU] - a value is out of the range of the type that stores it");
+          }
+          return static_cast<stored_t>(m);
+        }
       };
 
       return kumi::map_index(convert, base);

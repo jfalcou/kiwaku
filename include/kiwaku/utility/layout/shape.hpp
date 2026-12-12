@@ -35,6 +35,15 @@ namespace kwk
       }(std::make_index_sequence<sizeof...(Dims)> {});
       return d;
     }
+
+    // Whether a static extent is non-negative and fits the size type, a dynamic or a nested one
+    // being checked apart.
+    template<auto Dim> consteval bool valid_extent()
+    {
+      if constexpr(requires { std::in_range<kwk::config::size_type>(Dim + 0); })
+        return Dim + 0 >= 0 && std::in_range<kwk::config::size_type>(Dim + 0);
+      else return true;
+    }
   }
 
   namespace __
@@ -56,8 +65,11 @@ namespace kwk
         : __::self_property<shape_t<Dims...>, __::shape_id>
         , __::as_sequence_t<Dims...>
     {
-      using size_type    = kwk::config::size_type;
-      using shape_type   = shape_t;
+      using size_type  = kwk::config::size_type;
+      using shape_type = shape_t;
+
+      static_assert((... && __::valid_extent<Dims>()),
+                    "[KIWAKU] - an extent is negative or out of the range of the size type");
 
       //================================================================================================================
       /**
@@ -123,6 +135,9 @@ namespace kwk
         Does not participate in overload resolution if the sizes do not match the expected
         structure of the shape (static dimensions must match their compile-time values).
 
+        The behavior is undefined if a dynamic dimension size is negative or out of the range of
+        `kwk::config::size_type`.
+
         @param s Dimension sizes, which quantity must match ndim.
       **/
       //================================================================================================================
@@ -133,13 +148,16 @@ namespace kwk
       constexpr shape_t(S... s)
           : storage_type {s...}
       {
+        check_extents();
       }
 
       //================================================================================================================
       /**
         @brief Constructor from partial dimension sizes
 
-        With fewer sizes than `ndim`, the missing trailing dimensions are filled with zeros.
+        With fewer sizes than `ndim`, the missing trailing dimensions are filled with zeros. The
+        behavior is undefined if a dynamic dimension size is negative or out of the range of
+        `kwk::config::size_type`.
 
         @param s Dimension sizes, which quantity must be less than ndim.
       **/
@@ -152,6 +170,7 @@ namespace kwk
                             return storage_type {s..., kumi::index<I * 0>...};
                           }(std::make_index_sequence<ndim - sizeof...(S)> {})}
       {
+        check_extents();
       }
 
       //================================================================================================================
@@ -204,6 +223,19 @@ namespace kwk
         os << "(";
         kumi::for_each([ & ](auto e) { os << " " << e; }, s);
         return os << " )";
+      }
+
+    private:
+      constexpr void check_extents() const
+      {
+        kumi::for_each(
+            []([[maybe_unused]] auto const& e)
+            {
+              if constexpr(std::same_as<std::remove_cvref_t<decltype(e)>, size_type> &&
+                           std::is_signed_v<size_type>)
+                KIWAKU_ASSUME(e >= 0, "[KIWAKU] - an extent is negative");
+            },
+            self());
       }
     };
 

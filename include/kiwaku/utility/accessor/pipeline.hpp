@@ -68,7 +68,7 @@ namespace kwk
     {
       auto const stride_sum =
           kumi::sum(kumi::map([](auto e) { return static_cast<kwk::config::position_type>(e); },
-                              kumi::flatten_all(stride)),
+                              kumi::to_tuple(kumi::flatten_all(stride))),
                     kwk::config::position_type {0});
       return static_cast<kwk::config::position_type>(get<0>(b.self())) * stride_sum;
     }
