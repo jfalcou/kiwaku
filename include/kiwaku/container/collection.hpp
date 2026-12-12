@@ -388,26 +388,6 @@ namespace kwk
 
     //==================================================================================================================
     /**
-      @brief Write a value at a scalar integral position
-
-      Enabled only for writable storage + accessor (a generator-backed accessor has nothing to write
-    to).
-
-      @param is the indices the value is written at.
-      @param value the value to write.
-    **/
-    //==================================================================================================================
-    template<typename Self, std::integral... Is, typename Value>
-      requires(sizeof...(Is) >= 1 && concepts::writable_storage<Self> &&
-               !std::is_same_v<std::remove_cvref_t<Value>, Self> &&
-               !std::is_same_v<std::remove_cvref_t<Value>, std::remove_cvref_t<Self>>)
-    constexpr void operator[](this Self&& self, Is... is, Value const& value) noexcept(path_nothrow)
-    {
-      self.set((kumi::tuple {is...}), value);
-    }
-
-    //==================================================================================================================
-    /**
       @brief Slice the collection with one or more slicers
 
       A slicer yields a sub-collection re-pointed to the sliced offset, reduced shape and stride. A
@@ -440,19 +420,6 @@ namespace kwk
     }
 
   private:
-    // Write helper : resolve the position (view+traversal, or finder), then assign through the
-    // topology ; only reachable under `writable_storage`.
-    template<typename Self, typename Position, typename Value>
-      requires(concepts::writable_storage<Self>)
-    constexpr void set(this Self&& self, Position&& p, Value const& value) noexcept(path_nothrow)
-    {
-      // Typed write-through : uniform gives a `value_type&`, product the record-of-references
-      // proxy forwarding into every per-leaf fiber — no const_cast needed.
-      self->topology()(
-          self->storage().data(), self.resolve_index(KIWAKU_FWD(p)), self->axes(), self->shape()) =
-          value;
-    }
-
     // Resolve a position to a flat element offset : view's transform + traversal, or the finder
     // (key -> storage index) for an associative space.
     template<typename Self, typename Position>
