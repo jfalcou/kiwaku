@@ -95,3 +95,21 @@ TTS_CASE("Scalar fill : kwk::fill over a flat owning table")
   for(int i = 0; i < 2; ++i)
     for(int j = 0; j < 3; ++j) TTS_EQUAL((t[ i, j ]), 7);
 };
+
+TTS_CASE("Scalar iteration : for_each is noexcept when the callable is")
+{
+  using namespace kwk::literals;
+
+  int            n     = 0;
+  auto           shp   = kwk::shape {2_c, 3_c};
+
+  constexpr bool quiet = noexcept(kwk::__::for_each([ & ](auto...) noexcept { ++n; }, shp));
+  constexpr bool empty = noexcept(kwk::__::for_each([](auto...) noexcept {}, shp));
+  constexpr bool loud  = noexcept(kwk::__::for_each([ & ](auto...) { ++n; }, shp));
+
+  kwk::__::for_each([](auto...) noexcept {}, shp);
+
+  TTS_EXPECT(quiet);
+  TTS_EXPECT(empty);
+  TTS_EXPECT_NOT(loud);
+};

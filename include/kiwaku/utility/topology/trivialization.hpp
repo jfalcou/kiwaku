@@ -626,7 +626,8 @@ namespace kwk
         std::size_t const W     = Inter {}(shp);
         if(W == 0) return std::size_t {0};
         std::size_t const W_eff = flat_span(W, count, span);
-        return (span / W_eff) * aligned_prefix<Record, leaf_count_v<Record>>(W_eff);
+        return (span / W_eff) * aligned_prefix<Record, leaf_count_v<Record>>(
+                                    static_cast<kwk::config::position_type>(W_eff));
       }
     }
 
