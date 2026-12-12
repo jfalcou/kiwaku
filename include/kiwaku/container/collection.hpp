@@ -566,7 +566,7 @@ namespace kwk
 }
 
 //======================================================================================================================
-/* Tuple protocol : collection reflects the kind when it is a product type. */
+/* Tuple protocol : element I of a product collection is the view of its field I, as kwk::get. */
 //======================================================================================================================
 namespace std
 {
@@ -574,8 +574,16 @@ namespace std
     requires(kumi::concepts::product_type<typename kwk::collection<Opts...>::value_type> &&
              I < kumi::size_v<typename kwk::collection<Opts...>::value_type>)
   struct tuple_element<I, kwk::collection<Opts...>>
-      : std::tuple_element<I, typename kwk::collection<Opts...>::value_type>
   {
+    using type = decltype(kwk::get<I>(std::declval<kwk::collection<Opts...>&>()));
+  };
+
+  template<std::size_t I, typename... Opts>
+    requires(kumi::concepts::product_type<typename kwk::collection<Opts...>::value_type> &&
+             I < kumi::size_v<typename kwk::collection<Opts...>::value_type>)
+  struct tuple_element<I, kwk::collection<Opts...> const>
+  {
+    using type = decltype(kwk::get<I>(std::declval<kwk::collection<Opts...> const&>()));
   };
 
   template<typename... Opts>

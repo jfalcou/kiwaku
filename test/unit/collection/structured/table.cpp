@@ -9,6 +9,7 @@
 #include <kiwaku/kiwaku.hpp>
 #include <kumi/tuple.hpp>
 #include <array>
+#include <tuple>
 #include <vector>
 #include <utility>
 
@@ -366,6 +367,30 @@ TTS_CASE("get<I> : a field view borrows from an lvalue or a view, an owning rval
   TTS_EXPECT_NOT_COMPILES(v, { kwk::get<0>(std::move(v))[ 0 ]; });
   TTS_EXPECT_NOT_COMPILES(v, { kwk::get<0>(std::move(std::as_const(v)))[ 0 ]; });
   TTS_EXPECT_NOT_COMPILES(v, { kwk::view(kwk::source = kwk::get<0>(std::move(v))); });
+};
+
+TTS_CASE("Structured binding : each name of a product table is the view of its field")
+{
+  using namespace kwk::literals;
+  using K                  = kumi::tuple<float, double>;
+
+  std::array<float, 4>  xs = {1.f, 2.f, 3.f, 4.f};
+  std::array<double, 4> ys = {10., 20., 30., 40.};
+
+  std::vector<K>        src(4, K {5.f, 50.});
+
+  auto                  s =
+      kwk::table(kwk::source = kumi::tuple {xs.data(), ys.data()}, kwk::shape {4_c}, kwk::as<K>());
+  auto a = kwk::table(kwk::source = src, kwk::shape {4_c}, kwk::storage_order = kwk::order::aos);
+
+  auto& [ s0, s1 ]       = s;
+  auto const& [ a0, a1 ] = a;
+
+  TTS_EQUAL(s0[ 3 ], 4.f);
+  TTS_EQUAL(s1[ 1 ], 20.);
+  TTS_EQUAL(a0[ 0 ], 5.f);
+  TTS_EQUAL(a1[ 0 ], 50.);
+  TTS_TYPE_IS((std::tuple_element_t<0, decltype(s)>), (decltype(kwk::get<0>(s))));
 };
 
 TTS_CASE("Product kind : the balanced nested kind over a doubly-nested shape (the AoSoAoSoA bytes)")
