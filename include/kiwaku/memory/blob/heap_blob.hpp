@@ -24,6 +24,8 @@ namespace kwk
         : allocator(std::move(a))
         , base_ {static_cast<std::byte*>(allocate(allocator, size, alignment))}
     {
+      KIWAKU_ASSERT(size == 0 || base_ != nullptr,
+                    "[KIWAKU] - the allocator returned no region for a non-empty request");
     }
 
     // Copy is the collection's role : the blob does not know its size.

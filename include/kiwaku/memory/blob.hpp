@@ -96,6 +96,8 @@ namespace kwk
       /**
         @brief Allocate a (owning) region of `size` bytes through an allocator.
 
+        A non-empty request for which the allocator returns no region fails a `KIWAKU_ASSERT`.
+
         @tparam Allocator the allocator type.
         @param a the allocator.
         @param size the region size, in bytes.

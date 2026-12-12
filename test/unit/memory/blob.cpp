@@ -15,6 +15,12 @@ struct custom_alloc
   friend void deallocate(custom_alloc&, void*) {}
 };
 
+struct failing_alloc
+{
+  friend void* allocate(failing_alloc&, std::size_t, std::size_t) { return nullptr; }
+  friend void  deallocate(failing_alloc&, void*) {}
+};
+
 TTS_CASE("fiber : a flat strictly-positive array (a uniform space is a bare fiber)")
 {
   using kwk::fiber;
@@ -174,4 +180,10 @@ TTS_CASE("as_storage : selects the concrete backend from a storage intent")
   kwk::blob<kwk::shallow_blob<true>>  c {storage};
   TTS_NOT_EQUAL(b.data(), nullptr);
   TTS_EQUAL(c.data(), storage);
+};
+
+TTS_CASE("blob : an allocator that returns no region is refused")
+{
+  TTS_THROW((kwk::blob<failing_alloc> {failing_alloc {}, 16u, 16u}), char const*);
+  TTS_NO_THROW((kwk::blob<failing_alloc> {failing_alloc {}, 0u, 16u}));
 };
