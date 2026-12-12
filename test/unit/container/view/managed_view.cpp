@@ -661,13 +661,11 @@ TTS_CASE("Managed view : a re-based view over a blocked product source is reject
                          kwk::of_shape      = kwk::shape {2_c, 4_c},
                          kwk::storage_order = kwk::order::aosoa);
 
-  // A re-tile that changes the inner block length ({2,2}, block 2 over the source's block 4)
-  // paces the leaves through a mismatched block and is rejected.
+  // The elements 1 to 4 : the axes of 2 x 2 run from the first block of 4 to the second.
   TTS_THROW((kwk::view(kwk::source = base, kwk::of_shape = kwk::shape {2_c, 2_c}, kwk::offset = 1)),
             char const*);
 
-  // An anchor inside a block (one row, offset 1 over block length 4, the element fit passing) is
-  // rejected for not landing on a block boundary.
+  // The same elements as one row.
   TTS_THROW((kwk::view(kwk::source = base, kwk::of_shape = kwk::shape {1_c, 4_c}, kwk::offset = 1)),
             char const*);
 
@@ -812,14 +810,17 @@ TTS_CASE("Managed view : a field view over a blocked (AoSoA) parent is a scalar 
                       kwk::offset = 0
   })),
             char const*);
-  // The PRODUCT base still guards its blocks : a 2 x 2 window crosses the block boundary.
-  TTS_THROW((base[ kwk::slicer {0, 2, 1}, kwk::slicer {0, 2, 1} ]), char const*);
   // and an interior anchor (offset 1, same walk) would step on the sibling field's bytes.
   TTS_THROW((kwk::builder(kwk::options {
                 kwk::source = f1, kwk::of_shape = kwk::shape {1_c, 4_c},
                       kwk::offset = 1
   })),
             char const*);
+
+  // A slice of the PRODUCT base keeps the blocks of the base : it reads across their boundary.
+  auto bsq = base[ kwk::slicer {0, 2, 1}, kwk::slicer {1, 3, 1} ];
+  for(std::size_t i = 0; i < 2; ++i)
+    for(std::size_t j = 0; j < 2; ++j) TTS_EQUAL((bsq[ i, j ]), src[ i * 4 + j + 1 ]);
 };
 
 //==================================================================================================

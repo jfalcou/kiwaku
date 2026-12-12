@@ -107,23 +107,13 @@ TTS_CASE("Fiber : the read path — index * element size over the blob base")
   floats[ 3 ]                      = 4.f;
 
   fiber<float, 8u> f {};
-  auto const       shp = kwk::shape {4u};
-  using shp_t          = std::remove_cvref_t<decltype(shp)>;
-  auto ax              = __::as_axes_t<shp_t> {};
 
   TTS_EQUAL(static_cast<void const*>(f.data(blob.data())),
             static_cast<void const*>(blob.data() + 8));
 
-  TTS_EQUAL(f(blob.data(), 0u, ax, shp), 1.f);
-  TTS_EQUAL(f(blob.data(), 3u, ax, shp), 4.f);
-
-  auto const nested  = kwk::shape {2u, 2u};
-  using nested_shp_t = std::remove_cvref_t<decltype(nested)>;
-  auto nested_ax     = __::as_axes_t<nested_shp_t> {};
-  TTS_EQUAL(f(blob.data(), 2u, nested_ax, nested), 3.f);
-
-  TTS_EQUAL((kwk::__::step<float, 0, kwk::soa, shp_t>(shp, std::size_t {3})),
-            std::size_t {3} * sizeof(float));
+  TTS_EQUAL(f(blob.data(), 0u), 1.f);
+  TTS_EQUAL(f(blob.data(), 2u), 3.f);
+  TTS_EQUAL(f(blob.data(), 3u), 4.f);
 };
 
 //==================================================================================================
@@ -134,7 +124,7 @@ TTS_CASE("Bundle : one fiber per flattened leaf of a plain tuple kind")
   using namespace kwk;
   using K  = kumi::tuple<int, double>;
 
-  auto s   = kwk::make_bundle<K, kwk::__::soa_order_t, kwk::shape<4u>>(kwk::shape<4u> {}, 4);
+  auto s   = kwk::make_bundle<K, kwk::__::soa_order_t>(kwk::shape<4u> {}, kwk::stride<1u> {});
   using st = std::remove_cvref_t<decltype(s)>;
   TTS_CONSTEXPR_EQUAL((kumi::concepts::product_type<st::kind_type>), true);
   TTS_CONSTEXPR_EQUAL(kumi::size_v<st>, 2u);
@@ -146,18 +136,34 @@ TTS_CASE("Bundle : one fiber per flattened leaf of a plain tuple kind")
   TTS_EQUAL(kwk::get<1>(s).offset(), s.offset<1>());
 };
 
-TTS_CASE("Bundle : the origins past 2^31 are exact")
+TTS_CASE("Bundle : the origins and the byte steps past 2^31 are exact")
 {
-  using kind_t   = kumi::tuple<float, float>;
-  auto const shp = kwk::shape {600'000'000};
-  auto const b   = kwk::make_topology<kind_t, kwk::__::soa_order_t>(shp, 600'000'000);
-  TTS_EQUAL(b.template offset<1>(), std::size_t {2'400'000'000});
+  using kind_t     = kumi::tuple<float, float>;
+  auto const check = [](auto order, auto shp, std::size_t origin, std::size_t last)
+  {
+    using order_t   = decltype(order);
+    auto const strd = kwk::to_stride(shp, order);
+    auto const b    = kwk::make_topology<kind_t, order_t>(shp, strd);
+    TTS_EQUAL(b.template offset<1>(), origin);
+    TTS_EQUAL((kwk::region_bytes<kind_t, order_t>(shp, strd)), std::size_t {4'800'000'000});
+    TTS_EQUAL((kwk::__::step<kind_t, 1>(b.levels(), kumi::tuple {1, 299'999'999}, strd)), last);
+  };
+  auto const shp = kwk::shape {2, 300'000'000};
+  check(kwk::order::soa, shp, 2'400'000'000, 2'399'999'996);
+  check(kwk::order::aosoa, shp, 1'200'000'000, 3'599'999'996);
 };
 
 TTS_CASE("Fiber : a run-time origin is a number of bytes, whatever the size type")
 {
   TTS_TYPE_IS((typename kwk::fiber<float, kwk::_>::storage_type),
               (kwk::__::compressed_tuple<std::size_t>));
+};
+
+TTS_CASE("Bundle : the levels of a default bundle are those of an empty region")
+{
+  using kind_t = kumi::tuple<int, double>;
+  constexpr kwk::as_bundle_t<kind_t, kwk::__::aosoa_order_t, kwk::shape<kwk::_, kwk::_>> b {};
+  TTS_CONSTEXPR_EQUAL(get<0>(b.levels()), 1);
 };
 
 TTS_CASE("Bundle : a record kind yields a record bundle (the record-vs-tuple nature falls out of "
@@ -167,7 +173,7 @@ TTS_CASE("Bundle : a record kind yields a record bundle (the record-vs-tuple nat
   using K  = kumi::record<kumi::field<kumi::name<"amplitude">, float>,
                           kumi::field<kumi::name<"phase">, double>>;
 
-  auto s   = kwk::make_bundle<K, kwk::__::soa_order_t, kwk::shape<3u>>(kwk::shape<3u> {}, 3);
+  auto s   = kwk::make_bundle<K, kwk::__::soa_order_t>(kwk::shape<3u> {}, kwk::stride<1u> {});
   using st = std::remove_cvref_t<decltype(s)>;
 
   TTS_CONSTEXPR_EQUAL(kumi::is_record_type_v<st>, true);
@@ -186,9 +192,7 @@ TTS_CASE("Bundle : a uniform kind is a bare fiber, never a one-fiber bundle")
 
   TTS_EQUAL(s.offset(), std::size_t {0});
 
-  using shp_t = kwk::shape<7u>;
-  TTS_EQUAL((kwk::__::region_bytes<K, kwk::soa, shp_t>(shp_t {},
-                                                       static_cast<std::size_t>(shp_t {}.size()))),
+  TTS_EQUAL((kwk::region_bytes<K, kwk::__::soa_order_t>(kwk::shape<7u> {}, kwk::stride<1u> {})),
             std::size_t {7} * sizeof(float));
 };
 
@@ -197,14 +201,18 @@ TTS_CASE("Topology : as_topology_t is the product/scalar entry point, nameable f
   using namespace kwk;
   using K = kumi::tuple<int, double>;
 
-  TTS_TYPE_IS(
-      (as_topology_t<K, kwk::__::soa_order_t, kwk::shape<4u>>),
-      (decltype(kwk::make_bundle<K, kwk::__::soa_order_t, kwk::shape<4u>>(kwk::shape<4u> {}, 4))));
+  TTS_TYPE_IS((as_topology_t<K, kwk::__::soa_order_t, kwk::shape<4u>>),
+              (decltype(kwk::make_bundle<K, kwk::__::soa_order_t>(
+                  kwk::shape<4u> {}, kwk::to_stride(kwk::shape<4u> {}, kwk::order::soa)))));
 
   // The bundle names its interleaving once : its fibers are bare (element, origin) and carry no
   // arrangement fact. The flat SoA origins are runtime values (wildcard), stored per fiber.
   TTS_TYPE_IS((as_topology_t<K, kwk::__::soa_order_t, kwk::shape<4u>>),
-              (bundle<K, kwk::soa, fiber<int, kwk::_>, fiber<double, kwk::_>>));
+              (bundle<K,
+                      kwk::soa,
+                      kwk::__::compressed_tuple<>,
+                      fiber<int, kwk::_>,
+                      fiber<double, kwk::_>>));
 
   TTS_TYPE_IS((as_topology_t<double, kwk::__::soa_order_t, kwk::shape<4u>>), (fiber<double, 0>));
 };

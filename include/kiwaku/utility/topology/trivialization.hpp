@@ -10,14 +10,18 @@
 
 #include <kiwaku/configuration.hpp>
 #include <kiwaku/concepts/layout.hpp>
+#include <kiwaku/detail/compressed_tuple.hpp>
 #include <kiwaku/detail/product_type.hpp>
 #include <kiwaku/traits/shape.hpp>
 #include <kiwaku/utility/layout/shape.hpp>
 #include <kiwaku/utility/layout/storage_order.hpp>
 #include <kiwaku/utility/layout/stride.hpp>
+#include <kiwaku/utility/numeric/fixed.hpp>
 
 #include <kumi/kumi.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <type_traits>
 #include <utility>
@@ -27,15 +31,12 @@ namespace kwk
   namespace __
   {
     //================================================================================================================
-    // The TRIVIALIZATION : the leaf address is `origin_J + sum_i digit_i(k) . stride_i(J)`, a
-    // flat mixed-radix dot product against the shape's flat extents.
+    // The TRIVIALIZATION : the address of leaf J at the position p is `origin_J + sum_i p_i .
+    // step_J(s_i)`, with s_i the element stride of the axis i.
     //
-    // Notation : the flat extents $e_1, \ldots, e_M$ (fastest last), the domain count
-    // $C = \prod_i e_i$, the region's flat span $S \ge C$ (a gapped free embedding spans more
-    // flat elements than the shape's position count), the block length $W$, the block levels
-    // $\ell_1 \le \ell_2 \le \cdots$ (innermost first, $W = \ell_1$), the mixed-radix digits
-    // $k = \sum_i d_i \prod_{j < i} e_j$ with $0 \le d_i < e_i$, and $A_a(n) = \lceil n/a \rceil
-    // a$.
+    // Notation : the flat extents $e_i$ and their element strides $s_i$, the block levels $\ell_0
+    // \le \ell_1 \le \cdots \le \ell_T$ in flat elements, innermost first, and $A_a(n) = \lceil
+    // n/a \rceil a$.
     //================================================================================================================
 
     /**
@@ -46,18 +47,6 @@ namespace kwk
     constexpr std::size_t align_up(std::size_t n, std::size_t a) noexcept
     {
       return (n + a - 1) & ~(a - 1);
-    }
-
-    /**
-      @brief The flat span a full-domain walk reads against
-
-      \f$W_{\mathrm{eff}} = (W = C) \cdot S + (W \ne C) \cdot W\f$: the region's flat span when the
-      walk paces the whole domain (a gapped free embedding spans more flat elements than the
-      shape's position count), the block length otherwise.
-    **/
-    constexpr std::size_t flat_span(std::size_t W, std::size_t count, std::size_t span) noexcept
-    {
-      return (W == count) ? span : W;
     }
 
     /**
@@ -164,16 +153,9 @@ namespace kwk
       static constexpr std::size_t leaf = J;
     };
 
-    // The record sub-object paced at walk level `L`, clamped at the level the record's top split
-    // paces.
-    template<typename R, std::size_t J, std::size_t L, std::size_t LR> struct paced_subobject
-    {
-      using type = typename descent_at<R, J, (L < LR) ? L : LR, LR>::type;
-    };
-
     //================================================================================================================
-    // The PACING gates : whether the readout paces the record's nesting against the shape's
-    // block levels.
+    // The BLOCK LEVELS : the flat spans at which the leaves of the record alternate. They depend on
+    // the region alone, so a sub-view keeps those of the collection it borrows.
     //================================================================================================================
 
     // Whether the readout PACES the record's nesting against the shape's block levels : a nested
@@ -182,59 +164,182 @@ namespace kwk
     inline constexpr bool pacing_v =
         has_nested_element_v<Record> && innermost_nested_v<Shp> && Inter::template walk<Shp> > 0;
 
-    // Whether the readout's top block level is the TAIL count level : the outermost mode is a
-    // flat extent (it stretches the domain, no block of its own) and the walk reaches it.
-    template<typename Inter, concepts::shape Shp>
-    inline constexpr bool tail_used_v = []()
+    /**
+      @brief The number of block levels of a record over a shape
+
+      An array of structures has the level 1. A nested record over a nested shape has the levels its
+      walk reads, except the whole count of a flat outermost mode. Any other record has its block
+      in a blocked arrangement, and none in a structure of arrays, where each leaf is one run over
+      the whole region.
+    **/
+    template<typename Record, typename Inter, concepts::shape Shp>
+    inline constexpr std::size_t level_count_v = []()
     {
-      if constexpr(kumi::size_v<Shp> == 0) return false;
+      constexpr std::size_t walk = Inter::template walk<Shp>;
+      constexpr std::size_t B    = kumi::size_v<block_levels_t<Shp>>;
+      if constexpr(walk == 0) return std::size_t {1};
+      else if constexpr(pacing_v<Record, Inter, Shp>)
+      {
+        using outer_t = std::remove_cvref_t<kumi::result::front_t<Shp>>;
+        return walk - ((walk == B && !kumi::concepts::product_type<outer_t>) ? 1 : 0);
+      }
+      else return walk == B ? std::size_t {0} : std::size_t {1};
+    }();
+
+    /**
+      @brief The flat values of a product of extents or of strides, slowest to fastest
+    **/
+    template<typename P> constexpr auto flat_values(P const& p) noexcept
+    {
+      return kumi::apply(
+          [](auto const&... e)
+          { return std::array<std::size_t, sizeof...(e)> {static_cast<std::size_t>(e)...}; },
+          kumi::flatten_all(p));
+    }
+
+    /**
+      @brief The number of positions the block level `L` contains at least, 0 when an extent is
+             unknown or null
+    **/
+    template<typename Record, typename Inter, std::size_t L, concepts::shape Shp>
+    constexpr std::size_t nominal_count(Shp const& shp) noexcept
+    {
+      if constexpr(!pacing_v<Record, Inter, Shp>) return Inter {}(shp);
       else
       {
-        constexpr bool has_tail =
-            !kumi::concepts::product_type<std::remove_cvref_t<kumi::result::front_t<Shp>>>;
-        return has_tail && Inter::template walk<Shp> >= kumi::size_v<block_levels_t<Shp>>;
+        auto const  levels = flat_values(block_levels(shp));
+        std::size_t count  = 1;
+        for(std::size_t l = 0; l <= L; ++l)
+          count = count == 0 || levels[ l ] == 0 ? 0 : std::max(count, levels[ l ]);
+        return count;
       }
-    }();
-
-    // Whether the readout is the BLOCKED (single-block-length) reading : the interleaving walks
-    // the single innermost block level (walk count 1), and 0 < W < count.
-    template<typename Inter, concepts::shape Shp>
-    inline constexpr bool blocked_v = []()
-    {
-      std::size_t const W = Inter {}(Shp {});
-      return Inter::template walk<Shp> == 1 && 0 < W && W < static_cast<std::size_t>(Shp {}.size());
-    }();
-
-    //================================================================================================================
-    // The PACE-LEVEL facts : the per-leaf level geometry the byte strides are built from.
-    //================================================================================================================
+    }
 
     /**
-      @brief The level the record's top split paces
+      @brief The smallest stride that splits the axes into whole blocks of at least `count`
+    positions
 
-      \f$L_R = \mathrm{walk} - 1 - \mathbb{1}_{\mathrm{tail}}\f$: the walk's top level, minus the
-      count level when the walk paces the whole domain (the count is the domain, not a block).
+      \f$\ell = \min \{ s_b : \sum_{s_i < s_b} (e_i - 1) s_i < s_b, \, s_b \mid s_i \text{ for } s_i
+      \ge s_b, \, \prod_{s_i < s_b} e_i \ge \mathrm{count} \}\f$, 0 without any. An axis of extent 1
+      has one position and takes no part.
     **/
-    template<typename Inter, concepts::shape Shp>
-      requires(Inter::template walk<Shp> > 0)
-    inline constexpr std::size_t pace_top_v =
-        Inter::template walk<Shp> - 1 -
-        (tail_used_v<Inter, Shp> ? std::size_t {1} : std::size_t {0});
+    template<std::size_t M>
+    constexpr std::size_t block_boundary(std::array<std::size_t, M> const& extents,
+                                         std::array<std::size_t, M> const& strides,
+                                         std::size_t                       count) noexcept
+    {
+      std::size_t best = 0;
+      for(std::size_t b = 0; b < M; ++b)
+      {
+        std::size_t const block = strides[ b ];
+        if(extents[ b ] == 1 || block == 0 || (best != 0 && block >= best)) continue;
+        bool        whole = true;
+        std::size_t inner = 1, reach = 0;
+        for(std::size_t i = 0; i < M; ++i)
+        {
+          if(extents[ i ] == 1) continue;
+          if(strides[ i ] >= block) whole = whole && strides[ i ] % block == 0;
+          else if(extents[ i ] == 0) whole = false;
+          else
+          {
+            inner *= extents[ i ];
+            reach += (extents[ i ] - 1) * strides[ i ];
+          }
+        }
+        if(whole && reach < block && inner >= count) best = block;
+      }
+      return best;
+    }
 
     /**
-      @brief The leaf's finest paced level
-
-      \f$p = \max (L_R - \mathrm{depth}(R, J), 0)\f$: the record's nesting paces up to the leaf's
-      own depth below the level the record's top split paces.
+      @brief The boundary of the block level `L` under a stride, 0 without any
     **/
-    template<typename Record, std::size_t J, typename Inter, concepts::shape Shp>
-      requires(pacing_v<Record, Inter, Shp>)
-    inline constexpr std::size_t pace_level = []()
+    template<typename Record, typename Inter, std::size_t L, concepts::shape Shp, typename Stride>
+    constexpr std::size_t level_boundary(Shp const& shp, Stride const& stride) noexcept
     {
-      constexpr std::size_t L_R = pace_top_v<Inter, Shp>;
-      constexpr std::size_t d   = depth_v<Record, J>;
-      return (d < L_R) ? (L_R - d) : std::size_t {0};
-    }();
+      std::size_t const count = nominal_count<Record, Inter, L>(shp);
+      return count == 0 ? 0 : block_boundary(flat_values(shp), flat_values(stride), count);
+    }
+
+    /**
+      @brief The flat span of the block level `L` : its boundary, or the whole region without any
+
+      It is a constant when the strides and the extents inside the block are static, and a stored
+      value otherwise.
+    **/
+    template<typename Record, typename Inter, std::size_t L, concepts::shape Shp, typename Stride>
+    constexpr auto make_level([[maybe_unused]] Shp const&    shp,
+                              [[maybe_unused]] Stride const& stride) noexcept
+    {
+      auto const span_of = [](auto const& e, auto const& s)
+      {
+        std::size_t const boundary = level_boundary<Record, Inter, L>(e, s);
+        return boundary != 0 ? boundary
+                             : std::max(static_cast<std::size_t>(s.cosize(e)), std::size_t {1});
+      };
+      if constexpr(!concepts::fully_static<Stride>)
+        return static_cast<kwk::config::size_type>(span_of(shp, stride));
+      else if constexpr(concepts::fully_static<Shp>)
+        return kwk::constant<span_of(Shp {}, Stride {})> {};
+      else if constexpr(level_boundary<Record, Inter, L>(Shp {}, Stride {}) != 0)
+        return kwk::constant<level_boundary<Record, Inter, L>(Shp {}, Stride {})> {};
+      else return static_cast<kwk::config::size_type>(span_of(shp, stride));
+    }
+
+    /**
+      @brief The block levels of a region, innermost first, in flat elements
+    **/
+    template<typename Record, typename Inter, concepts::shape Shp, typename Stride>
+    constexpr auto make_levels(Shp const& shp, Stride const& stride) noexcept
+    {
+      if constexpr(Inter::template walk<Shp> == 0)
+        return compressed_tuple<kwk::constant<std::size_t {1}>> {};
+      else
+        return [ & ]<std::size_t... L>(std::index_sequence<L...>)
+        {
+          return compressed_tuple<decltype(make_level<Record, Inter, L>(shp, stride))...> {
+              make_level<Record, Inter, L>(shp, stride)...};
+        }(std::make_index_sequence<level_count_v<Record, Inter, Shp>> {});
+    }
+
+    /**
+      @brief Whether a window keeps each of its axes on one side of every block level
+
+      \f$(o \bmod \ell) + \sum_{s_i < \ell} (e_i - 1) s_i < \ell\f$ and \f$\ell \mid s_i\f$ for
+      \f$s_i \ge \ell\f$, for each level \f$\ell\f$ and the flat slot \f$o\f$ of the region at which
+      the window starts.
+    **/
+    template<typename Levels, concepts::shape Shp, typename Stride>
+    constexpr bool keeps_levels(Levels const& levels,
+                                Shp const&    shp,
+                                Stride const& stride,
+                                std::size_t   start) noexcept
+    {
+      if constexpr(kumi::size_v<Levels> == 0) return true;
+      else
+      {
+        if(kwk::empty_domain(shp)) return true;
+        auto const extents = flat_values(shp);
+        auto const strides = flat_values(stride);
+        bool       keeps   = true;
+        for(std::size_t const level: flat_values(levels))
+        {
+          std::size_t reach = start % level;
+          for(std::size_t i = 0; i < extents.size(); ++i)
+          {
+            if(extents[ i ] == 1) continue;
+            if(strides[ i ] < level) reach += (extents[ i ] - 1) * strides[ i ];
+            else keeps = keeps && strides[ i ] % level == 0;
+          }
+          keeps = keeps && reach < level;
+        }
+        return keeps;
+      }
+    }
+
+    //================================================================================================================
+    // The BYTE GEOMETRY of the levels : the footprint of a block, the origin of a leaf in it.
+    //================================================================================================================
 
     /**
       @brief The aligned byte footprint of the record `R`'s sub-object at block level `L`
@@ -250,19 +355,19 @@ namespace kwk
     /**
       @brief The byte region of the record `R` over `W` elements, read at block level `L`
 
-      \f$r(R, W, L) = (W / \ell_L) \, u(R, L)\f$: the level's unit, repeated for every
+      \f$r(R, W, L) = \lceil W / \ell_L \rceil \, u(R, L)\f$: the level's unit, repeated for every
       \f$\ell_L\f$ elements of the `W`.
     **/
     template<typename R, std::size_t L>
     constexpr std::size_t region(std::size_t W, auto const& levels) noexcept
     {
-      std::size_t const Wl = static_cast<std::size_t>(kumi::get<L>(levels));
-      return (W / Wl) * unit<R, L>(levels);
+      std::size_t const Wl = static_cast<std::size_t>(get<L>(levels));
+      return ((W + Wl - 1) / Wl) * unit<R, L>(levels);
     }
 
     template<typename R, std::size_t L> constexpr std::size_t unit(auto const& levels) noexcept
     {
-      std::size_t const Wl = static_cast<std::size_t>(kumi::get<L>(levels));
+      std::size_t const Wl = static_cast<std::size_t>(get<L>(levels));
       if constexpr(L == 0 || !has_nested_element_v<R>)
         return aligned_prefix<R, leaf_count_v<R>>(Wl);
       else
@@ -284,7 +389,7 @@ namespace kwk
     template<typename R, std::size_t J, std::size_t L>
     constexpr std::size_t group_origin(auto const& levels) noexcept
     {
-      std::size_t const Wl = static_cast<std::size_t>(kumi::get<L>(levels));
+      std::size_t const Wl = static_cast<std::size_t>(get<L>(levels));
       if constexpr(L == 0 || !has_nested_element_v<R>) return aligned_prefix<R, J>(Wl);
       else
       {
@@ -304,331 +409,195 @@ namespace kwk
     }
 
     //================================================================================================================
-    // The UNIFORM readout : the per-leaf origin, the per-AXIS byte strides and the region, ONE
-    // walk against the shape's flat extents.
+    // The READOUT : the origin of a leaf, its byte steps, and the region of a record.
     //================================================================================================================
 
     /**
-      @brief The flat extents of a product of extents, slowest to fastest
+      @brief The origin of leaf `J` in the region
 
-      \f$\vec{e}(p) = (e_1, \ldots, e_M)\f$: the product's flat leaves as values (a static leaf
-      its compile-time value, a dynamic leaf its runtime size).
-
-      @param p the product of extents.
-      @return the flat extent values.
+      The aligned prefix of the leaf in the outermost block, or in the whole region of `span` flat
+      elements without any block level.
     **/
-    template<typename P> constexpr auto flat_extents(P const& p) noexcept
+    template<typename Record, std::size_t J, typename Levels>
+    constexpr auto origin([[maybe_unused]] Levels const& levels,
+                          [[maybe_unused]] std::size_t   span) noexcept
     {
-      return kumi::flatten_all(p, [](auto const& e) { return static_cast<std::size_t>(e); });
+      constexpr std::size_t N = kumi::size_v<Levels>;
+      if constexpr(N == 0) return aligned_prefix<Record, J>(span);
+      else if constexpr(std::is_empty_v<Levels>)
+        return kwk::constant<group_origin<Record, J, N - 1>(Levels {})> {};
+      else return group_origin<Record, J, N - 1>(levels);
     }
 
     /**
-      @brief The per-leaf BYTE STRIDES over the domain's flat axes, fastest axis first
+      @brief The byte step of leaf `J` from the start of the region to the flat slot `slot`
 
-      With \f$s_i\f$ the axis suffix product (fastest first) and \f$s\f$ the leaf's element size :
-
-      \f$b_i = \begin{cases} s \, s_i & s_i < W \\ P \, s_i / W & s_i \ge W \end{cases}\f$
-
-      the blocked form with \f$P = \mathrm{ap}(R, \lvert R \rvert, W)\f$. The paced reading reads
-    it with \f$W = \ell_p\f$ and \f$P\f$ the unit \f$u_L\f$ at \f$L = \max \{ L : \ell_L \le s_i
-    \}\f$, the deepest level at or below the axis's suffix product.
+      \f$\mathrm{step}_J(k) = \sum_{L = p}^{T} q_L \, u_L + r \, \lvert J \rvert\f$, where \f$q_L\f$
+      is the number of blocks of level \f$L\f$ in the rest of \f$k\f$ by the coarser levels,
+      \f$u_L\f$ the footprint of one block of the sub-object of the leaf at that level, \f$p =
+      \max (T - \mathrm{depth}(J), 0)\f$ the finest level that separates the leaf from its siblings,
+      and \f$r\f$ the rest by the level \f$p\f$.
     **/
-    template<typename Record, std::size_t J, typename Inter, concepts::shape Shp>
-    constexpr auto byte_strides(Shp const& shp) noexcept
+    template<typename Record, std::size_t J, typename Levels>
+    constexpr std::size_t step([[maybe_unused]] Levels const& levels,
+                               kwk::config::position_type     slot) noexcept
     {
-      using leaf_t               = kumi::element_t<J, leaves_t<Record>>;
-      auto const            exts = flat_extents(shp); // slowest to fastest
-      constexpr std::size_t M    = kumi::size_v<std::remove_cvref_t<decltype(exts)>>;
-      // The flat extents, fastest axis first : the running suffix product multiplies them in
-      // order (a dynamic extent reads its runtime size).
-      std::size_t           e[ M ];
-      [ & ]<std::size_t... I>(std::index_sequence<I...>)
+      using leaf_t            = kumi::element_t<J, leaves_t<Record>>;
+      constexpr std::size_t N = kumi::size_v<Levels>;
+      std::size_t           k = static_cast<std::size_t>(slot), bytes = 0;
+      if constexpr(N != 0)
       {
-        ((void)(e[ I ] = static_cast<std::size_t>(kumi::get<M - 1 - I>(exts))), ...);
-      }(std::make_index_sequence<M> {});
-
-      std::size_t bs[ M ];
-      if constexpr(pacing_v<Record, Inter, Shp>)
-      {
-        // The pace level values (innermost to outermost) and the per-level units of the leaf's
-        // paced sub-object (a static level value folds, a dynamic one reads its runtime size).
-        constexpr std::size_t p   = pace_level<Record, J, Inter, Shp>;
-        constexpr std::size_t T_  = Inter::template walk<Shp> - 1;
-        constexpr std::size_t L_R = pace_top_v<Inter, Shp>;
-        auto const            lv  = block_levels(shp);
-        std::size_t           levels[ T_ + 1 ];
-        std::size_t           units[ T_ + 1 ];
-        [ & ]<std::size_t... L>(std::index_sequence<L...>)
+        auto const unwind = [ & ]<std::size_t L>(kumi::index_t<L>)
         {
-          // The per-level units of the leaf's paced sub-object (a static level value folds, a
-          // dynamic one reads its runtime size).
-          ((void)(levels[ L ] = static_cast<std::size_t>(kumi::get<L>(lv))), ...);
-          ((void)(units[ L ] = unit<typename paced_subobject<Record, J, L, L_R>::type, L>(lv)),
-           ...);
-        }(std::make_index_sequence<T_ + 1> {});
-        std::size_t const Wl = levels[ p ];
-        std::size_t       s  = 1; // the running suffix product (fastest first)
-        // L(i) : the level whose block this axis crosses, the deepest level at or below the
-        // axis's suffix product. Both `s` and the levels are monotone : one two-pointer sweep.
-        std::size_t       L  = 0;
-        for(std::size_t i = 0; i < M; ++i)
+          using sub_t              = typename descent_at<Record, J, L, N - 1>::type;
+          std::size_t const block  = static_cast<std::size_t>(get<L>(levels));
+          bytes                   += k / block * unit<sub_t, L>(levels);
+          k                       %= block;
+        };
+        [ & ]<std::size_t... D>(std::index_sequence<D...>)
         {
-          while(L + 1 <= T_ && levels[ L + 1 ] <= s) ++L;
-          if(s < Wl) bs[ i ] = sizeof(leaf_t) * s;
-          else bs[ i ] = units[ L ] * s / levels[ L ];
-          s *= e[ i ];
-        }
+          (unwind(kumi::index<N - 1 - D>), ...);
+        }(std::make_index_sequence<std::min(depth_v<Record, J>, N - 1) + 1> {});
       }
-      else
-      {
-        std::size_t const W = Inter {}(shp);
-        // The block's aligned footprint : the record's own over the block length (a zero block
-        // reads 0).
-        std::size_t const P = aligned_prefix<Record, leaf_count_v<Record>>(W);
-        std::size_t       s = 1; // the running suffix product (fastest first)
-        for(std::size_t i = 0; i < M; ++i)
-        {
-          if(s < W) bs[ i ] = sizeof(leaf_t) * s;
-          else bs[ i ] = P * s / W;
-          s *= e[ i ];
-        }
-      }
-      return [ & ]<std::size_t... I>(std::index_sequence<I...>)
-      { return kumi::tuple {bs[ I ]...}; }(std::make_index_sequence<M> {});
+      return bytes + k * sizeof(leaf_t);
     }
 
     /**
-      @brief The per-leaf origin : the aligned prefix of leaf `J` within the block
+      @brief The flat slot whose first leaf is `bytes` bytes after the start of the region
 
-      \f$o_J = \mathrm{ap}(R, J, W_{\mathrm{eff}})\f$ with \f$W_{\mathrm{eff}}\f$ the flat span of
-    the block. The paced reading reads it at the pace level instead, \f$o_J = o(R, J, L_R)\f$.
+      The inverse of the byte step of the first leaf.
     **/
-    template<typename Record, std::size_t J, typename Inter, concepts::shape Shp>
-    constexpr auto origin(Shp const& shp, std::size_t span)
+    template<typename Record, typename Levels>
+    constexpr std::size_t slot_at(Levels const& levels, std::size_t bytes) noexcept
     {
-      if constexpr(pacing_v<Record, Inter, Shp>)
+      constexpr std::size_t N    = kumi::size_v<Levels>;
+      std::size_t           slot = 0;
+      [ & ]<std::size_t... D>(std::index_sequence<D...>)
       {
-        // The origin is read at the level the record's top split paces.
-        constexpr std::size_t L_R = pace_top_v<Inter, Shp>;
-        if constexpr(concepts::fully_static<Shp>)
-          return kwk::constant<group_origin<Record, J, L_R>(block_levels(Shp {}))> {};
-        else return group_origin<Record, J, L_R>(block_levels(shp));
-      }
-      else if constexpr(Inter::template walk<Shp> == 0)
-        return kwk::constant<aligned_prefix<Record, J>(std::size_t {1})> {};
-      else if constexpr(concepts::fully_static<Shp>)
-      {
-        // A static shape : the block length folds to a compile-time constant.
-        constexpr std::size_t Ws = Inter {}(Shp {});
-        if constexpr(0 < Ws && Ws < static_cast<std::size_t>(Shp {}.size()))
-          return kwk::constant<aligned_prefix<Record, J>(Ws)> {};
-        else
-          return aligned_prefix<Record, J>(
-              flat_span(Ws, static_cast<std::size_t>(Shp {}.size()), span));
-      }
-      else
-        return aligned_prefix<Record, J>(
-            flat_span(Inter {}(shp), static_cast<std::size_t>(shp.size()), span));
+        (
+            [ & ]
+            {
+              using sub_t             = typename descent_at<Record, 0, N - 1 - D, N - 1>::type;
+              std::size_t const block = unit<sub_t, N - 1 - D>(levels);
+              slot  += bytes / block * static_cast<std::size_t>(get<N - 1 - D>(levels));
+              bytes %= block;
+            }(),
+            ...);
+      }(std::make_index_sequence<N == 0 ? 0 : std::min(depth_v<Record, 0>, N - 1) + 1> {});
+      return slot + bytes / sizeof(kumi::element_t<0, leaves_t<Record>>);
     }
 
     /**
-      @brief The flat-axis mixed-radix dot product of the dense slot `index`
+      @brief The byte step of leaf `J` to a position, axis by axis
 
-      \f$\sigma_J^{\mathrm{dot}}(k) = \sum_i d_i \, b_i\f$ with digits \f$d_i = (k / s_i) \bmod
-    e_i\f$,
-      \f$s_i\f$ the finer suffix product, \f$b_i\f$ the leaf's per-axis byte strides.
+      \f$\sum_i p_i \, \mathrm{step}_J(s_i)\f$, modulo \f$2^{64}\f$ so that a negative coordinate
+      steps backward.
     **/
-    template<typename Record, std::size_t J, typename Inter, concepts::shape Shp>
-    constexpr std::size_t dot_step(Shp const& shp, kwk::config::position_type index) noexcept
+    template<typename Record, std::size_t J, typename Levels, typename Position, typename Stride>
+    constexpr std::size_t
+    step(Levels const& levels, Position const& position, Stride const& stride) noexcept
     {
-      auto const            exts = flat_extents(shp); // slowest to fastest
-      auto const            bs   = byte_strides<Record, J, Inter, Shp>(shp);
-      constexpr std::size_t M    = kumi::size_v<std::remove_cvref_t<decltype(exts)>>;
-      // The flat extents (the mixed-radix radices, finest to slowest) and the leaf's byte
-      // strides, fastest axis first, as the C arrays the walk indexes at runtime.
-      std::size_t           e[ M ];
-      std::size_t           b[ M ];
-      [ & ]<std::size_t... I>(std::index_sequence<I...>)
-      {
-        ((void)(e[ I ] = static_cast<std::size_t>(kumi::get<M - 1 - I>(exts))), ...);
-        ((void)(b[ I ] = static_cast<std::size_t>(kumi::get<I>(bs))), ...);
-      }(std::make_index_sequence<M> {});
-      std::size_t const k = static_cast<std::size_t>(index);
-      // The dot against the leaf's byte strides : the digit d_i = (k / s_i) % e_i, s_i the
-      // finer suffix product, axis by axis.
-      std::size_t       s = 1, acc = 0;
-      for(std::size_t i = 0; i < M; ++i)
-      {
-        acc += (k / s) % e[ i ] * b[ i ];
-        s   *= e[ i ];
-      }
-      return acc;
+      return kumi::inner_product(kumi::flatten_all(position),
+                                 kumi::flatten_all(stride),
+                                 std::size_t {0},
+                                 kumi::function::plus,
+                                 [ & ](auto p, auto s)
+                                 {
+                                   return static_cast<std::size_t>(static_cast<std::ptrdiff_t>(p)) *
+                                          step<Record, J>(
+                                              levels, static_cast<kwk::config::position_type>(s));
+                                 });
     }
 
     /**
-      @brief The index-dependent byte offset for leaf `J`
-
-      \f$\sigma_J(k) = \begin{cases} \sigma_J^{\mathrm{dot}}(k) & \text{paced, or blocked } (0 < W <
-    C) \\ k \cdot \mathrm{ap}(R, \lvert R \rvert, 1) & \mathrm{walk} = 0 \text{ (the record run, a
-    linear walk)} \\ k \, s & W = C \text{ or } W = 0 \text{ (the flat fiber)} \end{cases}\f$
-
-      The origin \f$o_J\f$ is the fiber's own offset, not part of the step. The record run (aos) and
-      the flat SoA fiber are LINEAR walks (parent-space index) ; the paced and the blocked
-      readings take a DENSE slot.
-    **/
-    template<typename Record, std::size_t J, typename Inter, concepts::shape Shp>
-    constexpr std::size_t step(Shp const& shp, kwk::config::position_type index) noexcept
-    {
-      using leaf_t = kumi::element_t<J, leaves_t<Record>>;
-      if constexpr(pacing_v<Record, Inter, Shp>) return dot_step<Record, J, Inter, Shp>(shp, index);
-      else if constexpr(Inter::template walk<Shp> == 0)
-      {
-        // The record run (aos) : the linear walk `index · record pitch`, the original single-block
-        // form `(index % 1) * elsize + (index / 1) * ap(1)`.
-        return static_cast<std::size_t>(index) *
-               aligned_prefix<Record, leaf_count_v<Record>>(std::size_t {1});
-      }
-      else
-      {
-        std::size_t const count = static_cast<std::size_t>(shp.size());
-        std::size_t const W     = Inter {}(shp);
-        // The blocked reading (W a proper factor of the domain) is the dot form over the dense
-        // slot : the fine axes walk the leaf's size, the coarse ones pace the block's footprint.
-        if(0 < W && W < count) return dot_step<Record, J, Inter, Shp>(shp, index);
-        // The flat SoA walk (W = count, or the degenerate zero block) has the leaf as a
-        // contiguous fiber : the plain `index · elsize`.
-        return static_cast<std::size_t>(index) * sizeof(leaf_t);
-      }
-    }
-
-    /**
-      @brief The projected element stride of flat axis `I` in the leaf's units
-
-      \f$\mathrm{step}(p_I) / |leaf|\f$ with \f$p_I\f$ the parent's per-axis element stride. It is
-    the compile-time twin of the runtime walk (its integralness is the `static_assert`).
+      @brief The static element stride of the view of leaf `J` along the flat axis `I`
     **/
     template<typename Record,
              std::size_t J,
-             typename Inter,
-             concepts::shape Shp,
+             typename Levels,
+             typename Shp,
              typename ParentStride,
              std::size_t I>
-    constexpr std::size_t projected_dim()
+    inline constexpr std::size_t projected_dim_v = []()
     {
-      using leaf_t     = kumi::element_t<J, leaves_t<Record>>;
-      constexpr auto p = static_cast<std::size_t>(kumi::get<I>(flat_extents(ParentStride {})));
-      constexpr auto b = step<Record, J, Inter, Shp>(Shp {}, p);
-      static_assert(b % sizeof(leaf_t) == 0,
-                    "projected_stride: the leaf's element size does not divide the readout's "
-                    "per-axis byte stride");
-      return b / sizeof(leaf_t);
-    }
+      constexpr std::size_t size  = sizeof(kumi::element_t<J, leaves_t<Record>>);
+      constexpr std::size_t bytes = step<Record, J>(Levels {}, flat_values(ParentStride {})[ I ]);
+      static_assert(flat_values(Shp {})[ I ] == 1 || bytes % size == 0,
+                    "[KIWAKU] - the size of the field does not divide the byte step of an axis : a "
+                    "field view has no integral stride");
+      return bytes / size;
+    }();
 
     /**
-      @brief The projected element stride of leaf `J`'s bare-fiber field view, re-nested onto the
-    shape
+      @brief The element stride of the view of leaf `J`
 
-      The field view is a scalar tensor over leaf `J` whose flat walk `index * sizeof(Element)`
-      reproduces the parent's per-leaf byte readout. Its per-axis element stride is the readout's
-      per-axis byte stride for leaf `J` over the leaf's element size, slowest axis first : the
-      readout `step<Record, J, Inter, Shp>` at the parent's own per-axis element stride, divided by
-      the leaf size — the record run (walk 0) is linear in the slot, the paced and the blocked
-      readings pace the record's nesting, the flat SoA walk is the leaf's size.
+      The byte step of the leaf along each axis over the size of the leaf, nested as the shape,
+      rounded down along an axis of extent 1. An empty domain has no position to place, so it takes
+      the canonical stride of the shape.
 
-      An EMPTY domain (any extent 0) has no positions to pace the view's embedding : the walk is
-      unconstrained, and the shape's canonical stride for the carried order is the one to carry —
-      its cosize is 0, where the projected record pitch would stride a domain of one origin and
-      leave the layout's size domain.
+      It is fully static over a static shape, static strides and static block levels.
 
-      A fully static shape and parent stride yield a fully static projected stride (compile-time,
-      exactness static_asserted) ; otherwise a runtime stride (exactness a construction error).
-
-      @tparam Order the view's storage order (the canonical stride's order over an empty domain).
+      @tparam Order the storage order of the view.
     **/
     template<typename Record,
              std::size_t J,
-             typename Inter,
+             typename Levels,
              concepts::shape Shp,
              typename ParentStride,
              typename Order>
-    constexpr auto
-    projected_stride(Shp const& shp, ParentStride const& parent_stride, Order const& order)
+    constexpr auto projected_stride([[maybe_unused]] Levels const&       levels,
+                                    Shp const&                           shp,
+                                    [[maybe_unused]] ParentStride const& parent_stride,
+                                    Order const&                         order)
     {
-      using leaf_t            = kumi::element_t<J, leaves_t<Record>>;
-      using exts_t            = std::remove_cvref_t<decltype(flat_extents(shp))>;
-      constexpr std::size_t M = kumi::size_v<exts_t>;
-
-      constexpr bool        static_geometry =
-          concepts::fully_static<Shp> && concepts::fully_static<std::remove_cvref_t<ParentStride>>;
-
-      if constexpr(static_geometry)
+      using leaf_t = kumi::element_t<J, leaves_t<Record>>;
+      if constexpr(concepts::fully_static<Shp> && concepts::fully_static<ParentStride> &&
+                   std::is_empty_v<Levels>)
       {
-        // Fully static : the parent stride's values are its type's constants and the readout folds
-        // at compile time — a fully static projected stride. An empty domain carries the canonical
-        // stride (the default shape's zero extents make the emptiness a compile-time fact) : the
-        // projection is discarded, not just skipped — its `dot_step` would divide by the zero flat
-        // extent in a constant expression.
         if constexpr(kwk::empty_domain(Shp {})) return kwk::to_stride(shp, order);
         else
         {
           auto const flat = []<std::size_t... I>(std::index_sequence<I...>)
           {
             return kumi::tuple {
-                kwk::fixed<projected_dim<Record, J, Inter, Shp, ParentStride, I>()>...};
-          }(std::make_index_sequence<M> {});
+                kwk::fixed<projected_dim_v<Record, J, Levels, Shp, ParentStride, I>>...};
+          }(std::make_index_sequence<kumi::size_v<kumi::result::flatten_all_t<Shp>>> {});
           return kwk::__::layout_cast<Shp>(kwk::as_stride(flat));
         }
       }
       else
       {
-        // Runtime geometry : the readout runs at construction, exactness a hard error. An empty
-        // domain carries the canonical stride, materialized in this branch's leaf type.
-        if(kwk::empty_domain(shp))
+        auto const project = [ & ](auto const& s, auto const& e)
         {
-          auto const canon = kwk::to_stride(shp, order);
-          auto const flat  = kumi::map([](auto const& s) { return static_cast<std::size_t>(s); },
-                                       kumi::flatten_all(canon));
-          return kwk::__::layout_cast<Shp>(kwk::as_stride(flat));
-        }
-        auto const proj = [ & ](auto const& axis)
-        {
-          auto const p = static_cast<std::size_t>(axis);
-          auto const b = step<Record, J, Inter, Shp>(shp, p);
-          KIWAKU_ASSUME(b % sizeof(leaf_t) == 0,
-                        "[KIWAKU] - the leaf's element size does not divide the readout's per-axis "
-                        "byte stride : the field view's projected stride is not integral");
-          return b / sizeof(leaf_t);
+          auto const bytes = step<Record, J>(levels, static_cast<kwk::config::position_type>(s));
+          KIWAKU_ASSUME(static_cast<std::size_t>(e) == 1 || bytes % sizeof(leaf_t) == 0,
+                        "[KIWAKU] - the size of the field does not divide the byte step of an axis "
+                        ": a field view has no integral stride");
+          return bytes / sizeof(leaf_t);
         };
-        auto const flat = kumi::map(proj, kumi::flatten_all(flat_extents(parent_stride)));
+        auto const canonical = [](auto const& s) { return static_cast<std::size_t>(s); };
+        auto const flat =
+            kwk::empty_domain(shp)
+                ? kumi::map(canonical, kumi::flatten_all(kwk::to_stride(shp, order)))
+                : kumi::map(project, kumi::flatten_all(parent_stride), kumi::flatten_all(shp));
         return kwk::__::layout_cast<Shp>(kwk::as_stride(flat));
       }
     }
 
     /**
-      @brief The total byte size of the region of the shape's domain
+      @brief The byte size of a region of `span` flat elements
 
-      \f$\mathrm{region}(R, S) = \begin{cases} 0 & S = 0 \\ r(R, S, B - 1) & \text{paced} \\ 0 & W =
-    0
-    \\ (S / W_{\mathrm{eff}}) \, \mathrm{ap}(R, \lvert R \rvert, W_{\mathrm{eff}}) &
-    \text{otherwise} \end{cases}\f$
-
-      with \f$B\f$ the walk count and \f$W_{\mathrm{eff}}\f$ the flat span of the block.
+      The footprint of its outermost blocks, the last one whole, or one run per leaf without any
+      block level.
     **/
-    template<typename Record, typename Inter, concepts::shape Shp>
-    constexpr std::size_t region_bytes(Shp const& shp, std::size_t span) noexcept
+    template<typename Record, typename Levels>
+    constexpr std::size_t region_bytes([[maybe_unused]] Levels const& levels,
+                                       std::size_t                    span) noexcept
     {
+      constexpr std::size_t N = kumi::size_v<Levels>;
       if(span == 0) return std::size_t {0};
-      if constexpr(pacing_v<Record, Inter, Shp>)
-        return region<Record, Inter::template walk<Shp> - 1>(span, block_levels(shp));
-      else
-      {
-        std::size_t const count = static_cast<std::size_t>(shp.size());
-        std::size_t const W     = Inter {}(shp);
-        if(W == 0) return std::size_t {0};
-        std::size_t const W_eff = flat_span(W, count, span);
-        return (span / W_eff) * aligned_prefix<Record, leaf_count_v<Record>>(
-                                    static_cast<kwk::config::position_type>(W_eff));
-      }
+      if constexpr(N == 0) return aligned_prefix<Record, leaf_count_v<Record>>(span);
+      else return region<Record, N - 1>(span, levels);
     }
 
   } // namespace __

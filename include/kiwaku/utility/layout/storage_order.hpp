@@ -93,7 +93,8 @@ namespace kwk
   };
 
   // Array-of-structures-of-arrays : the record groups over the shape's innermost block level
-  // (W = the first block level). The field run is grouped into blocks over the last spatial axis.
+  // (W = the first block level). The field run is grouped into blocks over the last spatial axis,
+  // or over the next ones when the stride leaves it no block of its own.
   struct aosoa
   {
     static constexpr auto label() noexcept { return kwk::str {"AoSoA"}; }

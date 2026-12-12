@@ -65,9 +65,8 @@ namespace kwk::__
     using value_t    = typename std::remove_cvref_t<Coll>::value_type;
     auto const& topo = c->topology();
     auto* const base = c->storage().data();
-    if constexpr(kumi::concepts::product_type<value_t>)
-      return topo.leaf_refs(base, slot, c->axes(), c->shape());
-    else return kumi::forward_as_tuple(topo(base, slot, c->axes(), c->shape()));
+    if constexpr(kumi::concepts::product_type<value_t>) return topo.leaf_refs(base, slot);
+    else return kumi::forward_as_tuple(topo(base, slot));
   }
 
   template<typename Coll> constexpr auto cell_stride(Coll const& c)

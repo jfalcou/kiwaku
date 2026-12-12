@@ -324,3 +324,16 @@ TTS_CASE("Product view : per-field pointers outside one canonical region are ref
                       kwk::shape {4_c}),
             char const*);
 };
+
+TTS_CASE("Product view : a view over a generator of records")
+{
+  using namespace kwk::literals;
+
+  auto const pairs = [](auto i)
+  { return kumi::tuple {static_cast<int>(i), 2. * static_cast<double>(i)}; };
+  auto const f = kwk::view(kwk::callable = pairs, kwk::of_shape = kwk::shape {2_c, 4_c});
+  auto const v = kwk::view(kwk::source = f);
+  auto const r = kwk::view(kwk::source = f, kwk::of_shape = kwk::shape {4_c, 2_c});
+  TTS_EQUAL((kumi::get<0>(v[ 1, 2 ])), 6);
+  TTS_EQUAL((kumi::get<1>(r[ 3, 1 ])), 14.);
+};

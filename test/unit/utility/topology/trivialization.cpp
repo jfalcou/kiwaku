@@ -22,6 +22,13 @@ namespace
     if constexpr(Level <= B) return static_cast<std::size_t>(kumi::get<Level - 1>(levels));
     else return static_cast<std::size_t>(shp.size());
   }
+
+  // The block levels of a region in the canonical row-major stride of its shape.
+  template<typename Record, typename Inter, kwk::concepts::shape Shp>
+  constexpr auto levels_of(Shp const& shp) noexcept
+  {
+    return kwk::__::make_levels<Record, Inter>(shp, kwk::to_stride(shp, kwk::order::row_major));
+  }
 } // namespace
 
 //==================================================================================================
@@ -87,9 +94,9 @@ TTS_CASE("Trivialization : the value-level reads (a dynamic extent reads its run
   TTS_EQUAL((block_level<1, Shp>(shp)), std::size_t {5});
   TTS_EQUAL((block_level<2, Shp>(shp)), std::size_t {10});
 
-  auto const exts = kwk::__::flat_extents(shp);
-  TTS_EQUAL((kumi::get<0>(exts)), std::size_t {2});
-  TTS_EQUAL((kumi::get<1>(exts)), std::size_t {5});
+  auto const exts = kwk::__::flat_values(shp);
+  TTS_EQUAL(exts[ 0 ], std::size_t {2});
+  TTS_EQUAL(exts[ 1 ], std::size_t {5});
 };
 
 //==================================================================================================
@@ -101,19 +108,20 @@ TTS_CASE("Trivialization : flat SoA — each leaf paces by its own size")
   using Inter = kwk::soa;
 
   TTS_CONSTEXPR_EQUAL((Inter::walk<Shp>), (std::size_t {1}));
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<Inter, Shp>), false); // W = count
+  TTS_CONSTEXPR_EQUAL((kwk::__::level_count_v<K, Inter, Shp>), std::size_t {0}); // W = count
 
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(Shp {}, std::size_t {3})), std::size_t {12});
-  TTS_EQUAL((kwk::__::step<K, 1, Inter, Shp>(Shp {}, std::size_t {3})), std::size_t {24});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(Shp {}), std::size_t {3})), std::size_t {12});
+  TTS_EQUAL((kwk::__::step<K, 1>(levels_of<K, Inter>(Shp {}), std::size_t {3})), std::size_t {24});
 
-  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 0, Inter, Shp>(
-                Shp {}, static_cast<std::size_t>(Shp {}.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 0>(
+                levels_of<K, Inter>(Shp {}), static_cast<std::size_t>(Shp {}.size())))),
             std::size_t {0});
-  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 1, Inter, Shp>(
-                Shp {}, static_cast<std::size_t>(Shp {}.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 1>(
+                levels_of<K, Inter>(Shp {}), static_cast<std::size_t>(Shp {}.size())))),
             std::size_t {16}); // after the 4-int run (already aligned to 8)
 
-  TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(Shp {}, static_cast<std::size_t>(Shp {}.size()))),
+  TTS_EQUAL((kwk::__::region_bytes<K>(levels_of<K, Inter>(Shp {}),
+                                      static_cast<std::size_t>(Shp {}.size()))),
             std::size_t {48});
 };
 
@@ -126,7 +134,8 @@ TTS_CASE("Trivialization : the flat region is the aligned footprint (no packing)
 
   TTS_EQUAL((kwk::__::aligned_prefix<K, kwk::__::leaf_count_v<K>>(std::size_t {3})),
             std::size_t {20});
-  TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(Shp {}, static_cast<std::size_t>(Shp {}.size()))),
+  TTS_EQUAL((kwk::__::region_bytes<K>(levels_of<K, Inter>(Shp {}),
+                                      static_cast<std::size_t>(Shp {}.size()))),
             std::size_t {20});
 };
 
@@ -139,22 +148,23 @@ TTS_CASE("Trivialization : flat AoS — every axis paces the record")
   using Inter = kwk::aos;
 
   TTS_CONSTEXPR_EQUAL((Inter::walk<Shp>), (std::size_t {0}));
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<Inter, Shp>), false);
+  TTS_CONSTEXPR_EQUAL((kwk::__::level_count_v<K, Inter, Shp>), std::size_t {1});
 
   TTS_EQUAL((kwk::__::aligned_prefix<K, kwk::__::leaf_count_v<K>>(std::size_t {1})),
             std::size_t {16});
 
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(Shp {}, std::size_t {2})), std::size_t {32});
-  TTS_EQUAL((kwk::__::step<K, 1, Inter, Shp>(Shp {}, std::size_t {2})), std::size_t {32});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(Shp {}), std::size_t {2})), std::size_t {32});
+  TTS_EQUAL((kwk::__::step<K, 1>(levels_of<K, Inter>(Shp {}), std::size_t {2})), std::size_t {32});
 
-  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 0, Inter, Shp>(
-                Shp {}, static_cast<std::size_t>(Shp {}.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 0>(
+                levels_of<K, Inter>(Shp {}), static_cast<std::size_t>(Shp {}.size())))),
             std::size_t {0});
-  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 1, Inter, Shp>(
-                Shp {}, static_cast<std::size_t>(Shp {}.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 1>(
+                levels_of<K, Inter>(Shp {}), static_cast<std::size_t>(Shp {}.size())))),
             std::size_t {8}); // the int padded to the long long's alignment
 
-  TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(Shp {}, static_cast<std::size_t>(Shp {}.size()))),
+  TTS_EQUAL((kwk::__::region_bytes<K>(levels_of<K, Inter>(Shp {}),
+                                      static_cast<std::size_t>(Shp {}.size()))),
             std::size_t {80});
 };
 
@@ -170,9 +180,10 @@ TTS_CASE("Trivialization : AoS over a nested shape — the record run ignores th
 
   TTS_CONSTEXPR_EQUAL((kwk::__::pacing_v<K, Inter, Shp>), false);
 
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {3})), std::size_t {48});
-  TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(shp, static_cast<std::size_t>(shp.size()))),
-            std::size_t {256});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {3})), std::size_t {48});
+  TTS_EQUAL(
+      (kwk::__::region_bytes<K>(levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size()))),
+      std::size_t {256});
 };
 
 //==================================================================================================
@@ -186,28 +197,29 @@ TTS_CASE("Trivialization : flat AoSoA — the field run is grouped into blocks o
   using Inter = kwk::aosoa;
 
   TTS_CONSTEXPR_EQUAL((Inter::walk<Shp>), (std::size_t {1}));
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<Inter, Shp>), true);
+  TTS_CONSTEXPR_EQUAL((kwk::__::level_count_v<K, Inter, Shp>), std::size_t {1});
   TTS_CONSTEXPR_EQUAL((block_level<1, Shp>(Shp {})), std::size_t {4});
 
   TTS_EQUAL((kwk::__::aligned_prefix<K, kwk::__::leaf_count_v<K>>(std::size_t {4})),
             std::size_t {48});
 
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {1})), std::size_t {4});
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {3})), std::size_t {12});
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {4})), std::size_t {48});
-  TTS_EQUAL((kwk::__::step<K, 1, Inter, Shp>(shp, std::size_t {1})), std::size_t {8});
-  TTS_EQUAL((kwk::__::step<K, 1, Inter, Shp>(shp, std::size_t {3})), std::size_t {24});
-  TTS_EQUAL((kwk::__::step<K, 1, Inter, Shp>(shp, std::size_t {4})), std::size_t {48});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {1})), std::size_t {4});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {3})), std::size_t {12});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {4})), std::size_t {48});
+  TTS_EQUAL((kwk::__::step<K, 1>(levels_of<K, Inter>(shp), std::size_t {1})), std::size_t {8});
+  TTS_EQUAL((kwk::__::step<K, 1>(levels_of<K, Inter>(shp), std::size_t {3})), std::size_t {24});
+  TTS_EQUAL((kwk::__::step<K, 1>(levels_of<K, Inter>(shp), std::size_t {4})), std::size_t {48});
 
-  TTS_EQUAL((static_cast<std::size_t>(
-                kwk::__::origin<K, 0, Inter, Shp>(shp, static_cast<std::size_t>(shp.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 0>(levels_of<K, Inter>(shp),
+                                                            static_cast<std::size_t>(shp.size())))),
             std::size_t {0});
-  TTS_EQUAL((static_cast<std::size_t>(
-                kwk::__::origin<K, 1, Inter, Shp>(shp, static_cast<std::size_t>(shp.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 1>(levels_of<K, Inter>(shp),
+                                                            static_cast<std::size_t>(shp.size())))),
             std::size_t {16});
 
-  TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(shp, static_cast<std::size_t>(shp.size()))),
-            std::size_t {96});
+  TTS_EQUAL(
+      (kwk::__::region_bytes<K>(levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size()))),
+      std::size_t {96});
 };
 
 TTS_CASE(
@@ -223,25 +235,26 @@ TTS_CASE(
   using Shp   = std::remove_cvref_t<decltype(shp)>;
   using Inter = kwk::aosoa;
 
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<Inter, Shp>), true);
+  TTS_CONSTEXPR_EQUAL((kwk::__::level_count_v<K, Inter, Shp>), std::size_t {1});
   TTS_CONSTEXPR_EQUAL((block_level<1, Shp>(Shp {})), std::size_t {8}); // the whole tile
 
   TTS_EQUAL((kwk::__::aligned_prefix<K, kwk::__::leaf_count_v<K>>(std::size_t {8})),
             std::size_t {96});
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {1})), std::size_t {4});
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {4})), std::size_t {16});
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {5})),
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {1})), std::size_t {4});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {4})), std::size_t {16});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {5})),
             std::size_t {20}); // crosses a block
 
-  TTS_EQUAL((static_cast<std::size_t>(
-                kwk::__::origin<K, 0, Inter, Shp>(shp, static_cast<std::size_t>(shp.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 0>(levels_of<K, Inter>(shp),
+                                                            static_cast<std::size_t>(shp.size())))),
             std::size_t {0});
-  TTS_EQUAL((static_cast<std::size_t>(
-                kwk::__::origin<K, 1, Inter, Shp>(shp, static_cast<std::size_t>(shp.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 1>(levels_of<K, Inter>(shp),
+                                                            static_cast<std::size_t>(shp.size())))),
             std::size_t {32}); // after the 8-int run (already aligned to 8)
 
-  TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(shp, static_cast<std::size_t>(shp.size()))),
-            std::size_t {192});
+  TTS_EQUAL(
+      (kwk::__::region_bytes<K>(levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size()))),
+      std::size_t {192});
 };
 
 //==================================================================================================
@@ -253,14 +266,15 @@ TTS_CASE(
   using Shp   = shape<shape(4_c)>; // a single axis : a block needs a coarser axis
   using Inter = kwk::aosoa;
 
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<Inter, Shp>), false); // W = count
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(Shp {}, std::size_t {3})), std::size_t {12});
-  TTS_EQUAL((kwk::__::step<K, 1, Inter, Shp>(Shp {}, std::size_t {3})), std::size_t {24});
-  TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(Shp {}, static_cast<std::size_t>(Shp {}.size()))),
+  TTS_CONSTEXPR_EQUAL((kwk::__::level_count_v<K, Inter, Shp>), std::size_t {0}); // W = count
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(Shp {}), std::size_t {3})), std::size_t {12});
+  TTS_EQUAL((kwk::__::step<K, 1>(levels_of<K, Inter>(Shp {}), std::size_t {3})), std::size_t {24});
+  TTS_EQUAL((kwk::__::region_bytes<K>(levels_of<K, Inter>(Shp {}),
+                                      static_cast<std::size_t>(Shp {}.size()))),
             std::size_t {48});
 };
 
-TTS_CASE("Trivialization : a zero-extent last axis never blocks (the guarded flat walk)")
+TTS_CASE("Trivialization : a zero-extent last axis has a block level of 1 and no region")
 {
   using namespace kwk;
   using K  = kumi::tuple<int, long long>;
@@ -272,9 +286,10 @@ TTS_CASE("Trivialization : a zero-extent last axis never blocks (the guarded fla
   using Inter = kwk::aosoa;
 
   TTS_CONSTEXPR_EQUAL((block_level<1, Shp>(Shp {})), std::size_t {0});
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<Inter, Shp>), false);
-  TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(shp, static_cast<std::size_t>(shp.size()))),
-            std::size_t {0});
+  TTS_CONSTEXPR_EQUAL((get<0>(levels_of<K, Inter>(Shp {}))), 1);
+  TTS_EQUAL(
+      (kwk::__::region_bytes<K>(levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size()))),
+      std::size_t {0});
 };
 
 TTS_CASE("Trivialization : a one-element last axis is a W=1 block (collapses to the record run)")
@@ -286,12 +301,13 @@ TTS_CASE("Trivialization : a one-element last axis is a W=1 block (collapses to 
   using Shp   = std::remove_cvref_t<decltype(shp)>;
   using Inter = kwk::aosoa;
 
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<Inter, Shp>), true);
+  TTS_CONSTEXPR_EQUAL((kwk::__::level_count_v<K, Inter, Shp>), std::size_t {1});
   TTS_CONSTEXPR_EQUAL((block_level<1, Shp>(Shp {})), std::size_t {1});
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {1})), std::size_t {16});
-  TTS_EQUAL((kwk::__::step<K, 1, Inter, Shp>(shp, std::size_t {1})), std::size_t {16});
-  TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(shp, static_cast<std::size_t>(shp.size()))),
-            std::size_t {48});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {1})), std::size_t {16});
+  TTS_EQUAL((kwk::__::step<K, 1>(levels_of<K, Inter>(shp), std::size_t {1})), std::size_t {16});
+  TTS_EQUAL(
+      (kwk::__::region_bytes<K>(levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size()))),
+      std::size_t {48});
 };
 
 TTS_CASE("Trivialization : a scalar kind is the contiguous walk")
@@ -300,14 +316,15 @@ TTS_CASE("Trivialization : a scalar kind is the contiguous walk")
   using Shp   = shape<shape(7_c)>;
   using Inter = kwk::soa;
 
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<Inter, Shp>), false);
-  TTS_EQUAL((kwk::__::step<double, 0, Inter, Shp>(Shp {}, std::size_t {3})), std::size_t {24});
-  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<double, 0, Inter, Shp>(
-                Shp {}, static_cast<std::size_t>(Shp {}.size())))),
+  TTS_CONSTEXPR_EQUAL((kwk::__::level_count_v<double, Inter, Shp>), std::size_t {0});
+  TTS_EQUAL((kwk::__::step<double, 0>(levels_of<double, Inter>(Shp {}), std::size_t {3})),
+            std::size_t {24});
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<double, 0>(
+                levels_of<double, Inter>(Shp {}), static_cast<std::size_t>(Shp {}.size())))),
             std::size_t {0});
-  TTS_EQUAL(
-      (kwk::__::region_bytes<double, Inter, Shp>(Shp {}, static_cast<std::size_t>(Shp {}.size()))),
-      std::size_t {56});
+  TTS_EQUAL((kwk::__::region_bytes<double>(levels_of<double, Inter>(Shp {}),
+                                           static_cast<std::size_t>(Shp {}.size()))),
+            std::size_t {56});
 };
 
 //==================================================================================================
@@ -329,31 +346,32 @@ TTS_CASE("Trivialization : the pacing readout — a nested kind over a doubly-ne
   using flat_s = shape<2, 2>;
   TTS_CONSTEXPR_EQUAL((kwk::__::pacing_v<K, Inter, flat_s>), false);
 
-  TTS_EQUAL((kwk::__::region_bytes<K, Inter, S>(S {}, static_cast<std::size_t>(S {}.size()))),
-            std::size_t {64});
+  TTS_EQUAL(
+      (kwk::__::region_bytes<K>(levels_of<K, Inter>(S {}), static_cast<std::size_t>(S {}.size()))),
+      std::size_t {64});
 
-  TTS_EQUAL((static_cast<std::size_t>(
-                kwk::__::origin<K, 0, Inter, S>(S {}, static_cast<std::size_t>(S {}.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 0>(
+                levels_of<K, Inter>(S {}), static_cast<std::size_t>(S {}.size())))),
             std::size_t {0});
-  TTS_EQUAL((static_cast<std::size_t>(
-                kwk::__::origin<K, 1, Inter, S>(S {}, static_cast<std::size_t>(S {}.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 1>(
+                levels_of<K, Inter>(S {}), static_cast<std::size_t>(S {}.size())))),
             std::size_t {8});
-  TTS_EQUAL((static_cast<std::size_t>(
-                kwk::__::origin<K, 2, Inter, S>(S {}, static_cast<std::size_t>(S {}.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 2>(
+                levels_of<K, Inter>(S {}), static_cast<std::size_t>(S {}.size())))),
             std::size_t {32});
-  TTS_EQUAL((static_cast<std::size_t>(
-                kwk::__::origin<K, 3, Inter, S>(S {}, static_cast<std::size_t>(S {}.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 3>(
+                levels_of<K, Inter>(S {}), static_cast<std::size_t>(S {}.size())))),
             std::size_t {40});
 
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, S>(S {}, std::size_t {0})), std::size_t {0});
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, S>(S {}, std::size_t {1})), std::size_t {4});
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, S>(S {}, std::size_t {2})), std::size_t {16});
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, S>(S {}, std::size_t {3})), std::size_t {20});
-  TTS_EQUAL((kwk::__::step<K, 3, Inter, S>(S {}, std::size_t {3})),
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(S {}), std::size_t {0})), std::size_t {0});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(S {}), std::size_t {1})), std::size_t {4});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(S {}), std::size_t {2})), std::size_t {16});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(S {}), std::size_t {3})), std::size_t {20});
+  TTS_EQUAL((kwk::__::step<K, 3>(levels_of<K, Inter>(S {}), std::size_t {3})),
             std::size_t {20}); // leaf d, element 3
-  TTS_EQUAL((static_cast<std::size_t>(
-                 kwk::__::origin<K, 3, Inter, S>(S {}, static_cast<std::size_t>(S {}.size()))) +
-             kwk::__::step<K, 3, Inter, S>(S {}, std::size_t {3})),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 3>(
+                 levels_of<K, Inter>(S {}), static_cast<std::size_t>(S {}.size()))) +
+             kwk::__::step<K, 3>(levels_of<K, Inter>(S {}), std::size_t {3})),
             std::size_t {60});
 };
 
@@ -377,25 +395,28 @@ TTS_CASE("Trivialization : the pacing readout over a 3-deep block hierarchy")
             std::size_t {256});
   TTS_EQUAL((kwk::__::aligned_prefix<K, kwk::__::leaf_count_v<K>>(count)), std::size_t {1536});
 
-  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 0, Inter, Shp>(
-                Shp {}, static_cast<std::size_t>(Shp {}.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 0>(
+                levels_of<K, Inter>(Shp {}), static_cast<std::size_t>(Shp {}.size())))),
             std::size_t {0});
-  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 1, Inter, Shp>(
-                Shp {}, static_cast<std::size_t>(Shp {}.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 1>(
+                levels_of<K, Inter>(Shp {}), static_cast<std::size_t>(Shp {}.size())))),
             std::size_t {64});
-  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 2, Inter, Shp>(
-                Shp {}, static_cast<std::size_t>(Shp {}.size())))),
+  TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 2>(
+                levels_of<K, Inter>(Shp {}), static_cast<std::size_t>(Shp {}.size())))),
             std::size_t {1152});
 
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(Shp {}, std::size_t {1})), std::size_t {4});
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(Shp {}, std::size_t {15})), std::size_t {60});
-  TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(Shp {}, std::size_t {16})), std::size_t {192});
-  TTS_EQUAL((kwk::__::step<K, 1, Inter, Shp>(Shp {}, std::size_t {1})), std::size_t {8});
-  TTS_EQUAL((kwk::__::step<K, 1, Inter, Shp>(Shp {}, std::size_t {16})), std::size_t {192});
-  TTS_EQUAL((kwk::__::step<K, 2, Inter, Shp>(Shp {}, std::size_t {1})), std::size_t {4});
-  TTS_EQUAL((kwk::__::step<K, 2, Inter, Shp>(Shp {}, std::size_t {16})), std::size_t {64});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(Shp {}), std::size_t {1})), std::size_t {4});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(Shp {}), std::size_t {15})), std::size_t {60});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(Shp {}), std::size_t {16})),
+            std::size_t {192});
+  TTS_EQUAL((kwk::__::step<K, 1>(levels_of<K, Inter>(Shp {}), std::size_t {1})), std::size_t {8});
+  TTS_EQUAL((kwk::__::step<K, 1>(levels_of<K, Inter>(Shp {}), std::size_t {16})),
+            std::size_t {192});
+  TTS_EQUAL((kwk::__::step<K, 2>(levels_of<K, Inter>(Shp {}), std::size_t {1})), std::size_t {4});
+  TTS_EQUAL((kwk::__::step<K, 2>(levels_of<K, Inter>(Shp {}), std::size_t {16})), std::size_t {64});
 
-  TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(Shp {}, static_cast<std::size_t>(Shp {}.size()))),
+  TTS_EQUAL((kwk::__::region_bytes<K>(levels_of<K, Inter>(Shp {}),
+                                      static_cast<std::size_t>(Shp {}.size()))),
             std::size_t {1536});
 };
 
@@ -414,12 +435,13 @@ TTS_CASE("Trivialization : a dynamic tile extent paces identically to its static
     using Shp = std::remove_cvref_t<decltype(shp)>;
     TTS_CONSTEXPR_EQUAL((kwk::__::pacing_v<K, Inter, Shp>), true);
     TTS_CONSTEXPR_EQUAL((kwk::concepts::fully_static<Shp>), true);
-    TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(shp, static_cast<std::size_t>(shp.size()))),
-              std::size_t {192});
-    TTS_EQUAL((static_cast<std::size_t>(
-                  kwk::__::origin<K, 2, Inter, Shp>(shp, static_cast<std::size_t>(shp.size())))),
+    TTS_EQUAL(
+        (kwk::__::region_bytes<K>(levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size()))),
+        std::size_t {192});
+    TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 2>(
+                  levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size())))),
               std::size_t {32});
-    TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {4})), std::size_t {64});
+    TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {4})), std::size_t {64});
   }
 
   {
@@ -436,44 +458,45 @@ TTS_CASE("Trivialization : a dynamic tile extent paces identically to its static
     TTS_EQUAL((static_cast<std::size_t>(kumi::get<1>(lv))), std::size_t {4});
     TTS_EQUAL((static_cast<std::size_t>(kumi::get<2>(lv))), std::size_t {12});
 
-    TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(shp, static_cast<std::size_t>(shp.size()))),
-              std::size_t {192});
-    TTS_EQUAL((static_cast<std::size_t>(
-                  kwk::__::origin<K, 0, Inter, Shp>(shp, static_cast<std::size_t>(shp.size())))),
+    TTS_EQUAL(
+        (kwk::__::region_bytes<K>(levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size()))),
+        std::size_t {192});
+    TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 0>(
+                  levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size())))),
               std::size_t {0});
-    TTS_EQUAL((static_cast<std::size_t>(
-                  kwk::__::origin<K, 1, Inter, Shp>(shp, static_cast<std::size_t>(shp.size())))),
+    TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 1>(
+                  levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size())))),
               std::size_t {8});
-    TTS_EQUAL((static_cast<std::size_t>(
-                  kwk::__::origin<K, 2, Inter, Shp>(shp, static_cast<std::size_t>(shp.size())))),
+    TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 2>(
+                  levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size())))),
               std::size_t {32});
-    TTS_EQUAL((static_cast<std::size_t>(
-                  kwk::__::origin<K, 3, Inter, Shp>(shp, static_cast<std::size_t>(shp.size())))),
+    TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 3>(
+                  levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size())))),
               std::size_t {40});
-    TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {1})), std::size_t {4});
-    TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {3})), std::size_t {20});
-    TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {4})), std::size_t {64});
-    TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {8})), std::size_t {128});
+    TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {1})), std::size_t {4});
+    TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {3})), std::size_t {20});
+    TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {4})), std::size_t {64});
+    TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {8})), std::size_t {128});
   }
 
   {
     auto shp = kwk::shape {
         3_c, kwk::shape {std::size_t {3}, kwk::shape {2_c}}
     };
-    using Shp     = std::remove_cvref_t<decltype(shp)>;
 
     auto const lv = kwk::__::block_levels(shp);
     TTS_EQUAL((static_cast<std::size_t>(kumi::get<1>(lv))), std::size_t {6});
     TTS_EQUAL((static_cast<std::size_t>(kumi::get<2>(lv))), std::size_t {18});
 
-    TTS_EQUAL((kwk::__::region_bytes<K, Inter, Shp>(shp, static_cast<std::size_t>(shp.size()))),
-              std::size_t {288});
-    TTS_EQUAL((static_cast<std::size_t>(
-                  kwk::__::origin<K, 2, Inter, Shp>(shp, static_cast<std::size_t>(shp.size())))),
+    TTS_EQUAL(
+        (kwk::__::region_bytes<K>(levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size()))),
+        std::size_t {288});
+    TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<K, 2>(
+                  levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size())))),
               std::size_t {48});
-    TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {4})), std::size_t {32});
-    TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {6})), std::size_t {96});
-    TTS_EQUAL((kwk::__::step<K, 0, Inter, Shp>(shp, std::size_t {7})), std::size_t {100});
+    TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {4})), std::size_t {32});
+    TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {6})), std::size_t {96});
+    TTS_EQUAL((kwk::__::step<K, 0>(levels_of<K, Inter>(shp), std::size_t {7})), std::size_t {100});
   }
 };
 
@@ -488,10 +511,10 @@ TTS_CASE("Trivialization : the projected stride over an empty fully-static neste
   {
     using K             = kumi::tuple<kumi::tuple<int, int>, kumi::tuple<int, int>>;
     using Inter         = kwk::soa;
-    auto shp            = shape<shape(2_c, shape(0_c))> {};
-    using Shp           = std::remove_cvref_t<decltype(shp)>;
+    auto       shp      = shape<shape(2_c, shape(0_c))> {};
     auto       par_strd = to_stride(shp, kwk::order::soa);
-    auto const proj = kwk::__::projected_stride<K, 0, Inter, Shp>(shp, par_strd, kwk::order::soa);
+    auto const proj =
+        kwk::__::projected_stride<K, 0>(levels_of<K, Inter>(shp), shp, par_strd, kwk::order::soa);
     TTS_EQUAL((proj), (kwk::to_stride(shp, kwk::order::soa)));
   }
 };
