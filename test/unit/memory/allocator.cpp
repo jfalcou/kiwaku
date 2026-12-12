@@ -135,6 +135,18 @@ TTS_CASE("Any allocator : a value-semantic container copies, moves and swaps its
   TTS_EQUAL(b2.get(4), 1.f / 5);
 };
 
+TTS_CASE("Any allocator : a self-move keeps the allocator")
+{
+  kwk::any_allocator a     = kwk::heap;
+  auto&              alias = a;
+  a                        = std::move(alias);
+
+  TTS_EXPECT(a.get() != nullptr);
+  auto* p = allocate(a, 16, 16);
+  TTS_EXPECT(p != nullptr);
+  deallocate(a, p);
+};
+
 struct alignas(4096) page
 {
   float v[ 4 ];
