@@ -345,10 +345,10 @@ namespace kwk
       @brief The aligned byte footprint of the record `R`'s sub-object at block level `L`
 
       \f$u(R, L) = \begin{cases} \mathrm{ap}(R, \lvert R \rvert, \ell_L) & L = 0 \text{ or } R
-      \text{ flat} \\ \sum_{G \in R} r(G, \ell_L, L - 1) & \text{nested} \end{cases}\f$
+      \text{ flat} \\ A_{a_R}(P_{\lvert R \rvert}(R, L)) & \text{nested} \end{cases}\f$
 
       the flat leaves back-to-back at the finest level, the children's sub-blocks over that level
-      otherwise.
+      otherwise, rounded up to the alignment \f$a_R\f$ of the record.
     **/
     template<typename R, std::size_t L> constexpr std::size_t unit(auto const& levels) noexcept;
 
@@ -365,16 +365,29 @@ namespace kwk
       return ((W + Wl - 1) / Wl) * unit<R, L>(levels);
     }
 
+    /**
+      @brief The bytes of the first `G` elements of the nested record `R` in a block of level `L`
+
+      \f$P_0 = 0, \quad P_{G+1} = A_{a_G}(P_G) + r(R_G, \ell_L, L - 1)\f$, with \f$a_G\f$ the
+      alignment of the element \f$G\f$.
+    **/
+    template<typename R, std::size_t L, std::size_t G>
+    constexpr std::size_t elements_prefix(auto const& levels) noexcept
+    {
+      if constexpr(G == 0) return 0;
+      else
+      {
+        using last_t = element_value_t<R, G - 1>;
+        return align_up(elements_prefix<R, L, G - 1>(levels), alignof(last_t)) +
+               region<last_t, L - 1>(static_cast<std::size_t>(get<L>(levels)), levels);
+      }
+    }
+
     template<typename R, std::size_t L> constexpr std::size_t unit(auto const& levels) noexcept
     {
-      std::size_t const Wl = static_cast<std::size_t>(get<L>(levels));
       if constexpr(L == 0 || !has_nested_element_v<R>)
-        return aligned_prefix<R, leaf_count_v<R>>(Wl);
-      else
-        return [ Wl, &levels ]<std::size_t... G>(std::index_sequence<G...>)
-        {
-          return (region<element_value_t<R, G>, L - 1>(Wl, levels) + ...);
-        }(std::make_index_sequence<kumi::size_v<R>> {});
+        return aligned_prefix<R, leaf_count_v<R>>(static_cast<std::size_t>(get<L>(levels)));
+      else return align_up(elements_prefix<R, L, kumi::size_v<R>>(levels), alignof(R));
     }
 
     /**
@@ -382,29 +395,22 @@ namespace kwk
              `L`
 
       \f$o(R, J, L) = \begin{cases} \mathrm{ap}(R, J, \ell_L) & L = 0 \text{ or } R \text{ flat} \\
-      \sum_{G < g_J} r(G, \ell_L, L - 1) + o(R_{g_J}, j_J, L - 1) & \text{nested} \end{cases}\f$
+      A_{a_g}(P_g(R, L)) + o(R_g, j_J, L - 1) & \text{nested} \end{cases}\f$
 
-      the preceding top-level elements' regions plus the leaf's origin (recursed).
+      with \f$g\f$ the top-level element of the leaf: the aligned end of the preceding elements,
+    plus the origin of the leaf in its own element.
     **/
     template<typename R, std::size_t J, std::size_t L>
     constexpr std::size_t group_origin(auto const& levels) noexcept
     {
-      std::size_t const Wl = static_cast<std::size_t>(get<L>(levels));
-      if constexpr(L == 0 || !has_nested_element_v<R>) return aligned_prefix<R, J>(Wl);
+      if constexpr(L == 0 || !has_nested_element_v<R>)
+        return aligned_prefix<R, J>(static_cast<std::size_t>(get<L>(levels)));
       else
       {
-        constexpr std::size_t g       = top_element<R, J>();
-        constexpr std::size_t j       = local_leaf<R, J>();
-        // The preceding top-level elements' regions, over the level's block size, at level L - 1.
-        auto const            regions = [ Wl, &levels ]<std::size_t... G>(std::index_sequence<G...>)
-        {
-          return kumi::tuple {region<element_value_t<R, G>, L - 1>(Wl, levels)...};
-        }(std::make_index_sequence<kumi::size_v<R>> {});
-        std::size_t const prefix =
-            kumi::fold_left([](std::size_t a, std::size_t b) { return a + b; },
-                            kumi::extract(regions, kumi::index<0>, kumi::index<g>),
-                            std::size_t {0});
-        return prefix + group_origin<element_value_t<R, g>, j, L - 1>(levels);
+        constexpr std::size_t g = top_element<R, J>();
+        using group_t           = element_value_t<R, g>;
+        return align_up(elements_prefix<R, L, g>(levels), alignof(group_t)) +
+               group_origin<group_t, local_leaf<R, J>(), L - 1>(levels);
       }
     }
 

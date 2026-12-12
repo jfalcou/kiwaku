@@ -369,3 +369,26 @@ TTS_CASE("Blocks : a finder reads the flat slot of a key through the blocks")
                                        blocked);
   for(std::size_t k = 0; k < 8; ++k) TTS_EXPECT(same(t[ keys[ k ], 0 ], src[ k ]));
 };
+
+TTS_CASE("Blocks : every leaf of a paced record is aligned")
+{
+  using kind_t     = kumi::tuple<kumi::tuple<char, short>, double>;
+  auto const tiles = kwk::shape {
+      2, kwk::shape {3, kwk::shape {1}}
+  };
+  auto        t    = kwk::table(kwk::of_shape = tiles, kwk::as<kind_t>());
+
+  // The three pairs of a tile take 12 bytes, and the doubles start at the next multiple of 8.
+  auto const& topo = t->topology();
+  std::size_t tail = 0;
+  kwk::__::for_each(
+      [ & ](auto... i)
+      {
+        auto const at = topo.template offset<2>() +
+                        kwk::__::step<kind_t, 2>(topo.levels(), kumi::tuple {i...}, t->stride());
+        TTS_EQUAL(at % alignof(double), std::size_t {0});
+        tail = at;
+      },
+      t->shape());
+  TTS_EQUAL(tail, std::size_t {72});
+};
