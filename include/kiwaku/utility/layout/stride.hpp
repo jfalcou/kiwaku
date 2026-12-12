@@ -75,8 +75,11 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Size of the flat interval `[0, cosize)` the layout spans : 1 +
-      sum_(i<N)(shape(i)-1)*stride(i) ; >= size() for non-compact layouts.
+        @brief Size of the flat interval `[0, cosize)` the layout spans
+
+        \f$1 + \sum_i (e_i - 1) \, s_i\f$ for the extents \f$e_i\f$ and the strides \f$s_i\f$, and 0
+        when an extent is 0. It is greater than the number of elements when the layout has gaps.
+
         @param t the shape the cosize is computed over.
         @return the element count spanned by the layout.
       **/
@@ -85,7 +88,10 @@ namespace kwk
       {
         // Folded in the unsigned position domain : the terms cannot signed-overflow, and the narrow
         // to `size_type` is the documented wrap (true span modulo its range).
-        return static_cast<size_type>(kumi::inner_product(kumi::flatten_all(KIWAKU_FWD(t)),
+        auto const extents = kumi::flatten_all(KIWAKU_FWD(t));
+        if(kumi::any_of(extents, [](auto e) { return static_cast<size_type>(e) == 0; }))
+          return size_type {0};
+        return static_cast<size_type>(kumi::inner_product(extents,
                                                           kumi::flatten_all(*this),
                                                           kwk::config::position_type {1},
                                                           kumi::function::plus,

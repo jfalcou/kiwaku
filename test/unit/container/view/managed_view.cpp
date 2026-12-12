@@ -1170,3 +1170,25 @@ TTS_CASE("Managed view : a view over a sliced sub-view re-reads the sub-region")
   TTS_EQUAL((v[ 1, 0 ]), 5);
   TTS_EQUAL((v[ 1, 1 ]), 6);
 };
+
+TTS_CASE("Managed view : an empty source has no element to read")
+{
+  auto const t = kwk::table(
+      kwk::of_shape = kwk::shape {0, 5}, kwk::of_stride = kwk::stride {1, 1}, kwk::as<int>());
+  TTS_EQUAL(t->cosize(), 0);
+  TTS_THROW((kwk::view(
+                kwk::source = t, kwk::of_shape = kwk::shape {4}, kwk::of_stride = kwk::stride {1})),
+            char const*);
+};
+
+TTS_CASE("Managed view : an empty slice is a view without element")
+{
+  auto const check = [](auto kind)
+  {
+    auto t = kwk::table(kwk::of_shape = kwk::shape {2, 4}, kind);
+    TTS_EQUAL((t[ kwk::slicer {0, 1, 1}, kwk::slicer {1, 1, 2} ]->size()), 0);
+    TTS_EQUAL((t[ kwk::slicer {1, 1, 1}, kwk::slicer {0, 2, 1} ]->cosize()), 0);
+  };
+  check(kwk::as<int>());
+  check(kwk::as<kumi::tuple<int, double>>());
+};

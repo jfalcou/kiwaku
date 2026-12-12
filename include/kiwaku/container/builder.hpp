@@ -774,11 +774,17 @@ namespace kwk
                           "[KIWAKU] - an explicit of_stride step is a count of flat elements, not "
                           "a negative offset");
 
-          auto const wide = embedding_cosize(shp, stride);
+          // A window of a collection may be empty under any stride. Elsewhere an empty extent is
+          // one the user left unset, whose cosize under a non-canonical stride is out of the
+          // domain.
+          constexpr bool window = decltype(get<kwk::offset>(std::declval<Bag const&>()))::has_value;
+          constexpr auto span_of = [](auto const& e, auto const& s)
+          { return window && kwk::empty_domain(e) ? std::int64_t {0} : embedding_cosize(e, s); };
+          auto const wide = span_of(shp, stride);
           if constexpr(kwk::concepts::fully_static<stridetype> &&
                        kwk::concepts::fully_static<shp_t>)
           {
-            constexpr auto span = embedding_cosize(shp_t {}, stridetype {});
+            constexpr auto span = span_of(shp_t {}, stridetype {});
             static_assert(embedding_cosize_in_domain(span),
                           "[KIWAKU] - an explicit of_stride's cosize over the shape leaves the "
                           "layout's size domain");
