@@ -9,10 +9,12 @@
 #pragma once
 
 #include <kiwaku/configuration.hpp>
+#include <kiwaku/concepts/collection.hpp>
 #include <kiwaku/detail/product_type.hpp>
 #include <kiwaku/detail/algorithm/for_each.hpp>
 #include <kiwaku/detail/type_traits.hpp>
 #include <kiwaku/memory/blob.hpp>
+#include <kiwaku/utility/layout/stride.hpp>
 
 #include <memory>
 #include <new>
@@ -66,6 +68,13 @@ namespace kwk::__
     if constexpr(kumi::concepts::product_type<value_t>)
       return topo.leaf_refs(base, slot, c->axes(), c->shape());
     else return kumi::forward_as_tuple(topo(base, slot, c->axes(), c->shape()));
+  }
+
+  template<typename Coll> constexpr auto cell_stride(Coll const& c)
+  {
+    if constexpr(collection_associative_v<std::remove_cvref_t<Coll>>)
+      return kwk::to_stride(c->shape(), c->order());
+    else return c->stride();
   }
 
   template<typename Coll, typename Stride, typename F>
@@ -135,7 +144,7 @@ namespace kwk::__
     using value_t = typename std::remove_cvref_t<Coll>::value_type;
     if constexpr(!all_leaves_v<value_t, leaf_trivially_default_constructible>)
       build_cells(c,
-                  c->stride(),
+                  cell_stride(c),
                   [ & ](auto const& make, auto slot, auto...)
                   { kumi::for_each(make, cell_refs(c, slot)); });
   }
@@ -146,7 +155,7 @@ namespace kwk::__
     if constexpr(!all_leaves_v<value_t, leaf_trivially_destructible>)
       if(c->storage().data())
         for_each_cell(c,
-                      c->stride(),
+                      cell_stride(c),
                       [ & ](auto slot, auto...)
                       { kumi::for_each([](auto& r) { destroy_cell(r); }, cell_refs(c, slot)); });
   }
@@ -154,7 +163,7 @@ namespace kwk::__
   template<typename Out, typename In> constexpr void construct_cells(Out& out, In&& in)
   {
     build_cells(out,
-                out->stride(),
+                cell_stride(out),
                 [ & ](auto const& make, auto slot, auto...)
                 {
                   kumi::for_each([ & ](auto& o, auto& i) { make(o, __::forward_like<In>(i)); },
@@ -166,7 +175,7 @@ namespace kwk::__
   template<typename Out, typename In> constexpr void assign_cells(Out& out, In&& in)
   {
     for_each_cell(out,
-                  out->stride(),
+                  cell_stride(out),
                   [ & ](auto slot, auto...)
                   {
                     kumi::for_each([](auto& o, auto& i) { o = __::forward_like<In>(i); },

@@ -7,6 +7,7 @@
 //==================================================================================================
 #include "test.hpp"
 #include <kiwaku/kiwaku.hpp>
+#include <array>
 #include <string>
 #include <utility>
 #include <vector>
@@ -341,5 +342,22 @@ TTS_CASE("Table : a product build from a source that throws destroys the leaves 
     TTS_EQUAL(fragile::alive, 8);
   }
   TTS_EQUAL(fragile::alive, 0);
+  TTS_EQUAL(fragile::strays, 0);
+};
+
+TTS_CASE("Table : an associative table with a gapped stride destroys the cells it built")
+{
+  std::array<std::size_t, 4> keys = {10, 20, 30, 40};
+  auto                       src  = make_fragile_source();
+  {
+    auto t = kwk::table(kwk::source    = src,
+                        kwk::of_shape  = kwk::shape {4},
+                        kwk::of_stride = kwk::stride {2},
+                        kwk::finder    = kwk::associative(keys, std::size_t {0}));
+    auto u = t;
+    TTS_EQUAL(fragile::alive, 14);
+    TTS_EQUAL(u[ 30u ].value, 2);
+  }
+  TTS_EQUAL(fragile::alive, 6);
   TTS_EQUAL(fragile::strays, 0);
 };
