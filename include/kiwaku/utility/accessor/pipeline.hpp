@@ -323,33 +323,46 @@ namespace kwk
         return static_cast<kwk::config::position_type>(
             kwk::__::positioned_dot(KIWAKU_FWD(pos), stride) - __::base_offset(base(), stride));
       }
-      else return static_cast<kwk::config::position_type>(run<0>(KIWAKU_FWD(pos), shape, stride));
+      else
+      {
+        auto const& sink  = kumi::get<core_size - 1>(stages());
+        auto const  place = locate(KIWAKU_FWD(pos), shape);
+        if constexpr(parametric_sink)
+          return static_cast<kwk::config::position_type>(sink(place, shape));
+        else return static_cast<kwk::config::position_type>(sink(place, stride));
+      }
+    }
+
+    //================================================================================================================
+    /**
+      @brief The physical position of a logical one, which the sink receives
+
+      Folds the stages before the sink left to right, the base applied before the first stage past
+      the front gate.
+
+      @tparam Position the position type.
+      @tparam Shape the shape the stages run against.
+      @param pos the logical position to locate.
+      @param shape the shape.
+      @return the 0-based coordinates of `pos` in the region.
+    **/
+    //================================================================================================================
+    template<typename Position, typename Shape>
+    constexpr auto locate(Position&& pos, Shape const& shape) const
+    {
+      return run<0>(KIWAKU_FWD(pos), shape);
     }
 
   private:
-    // Fold left to right, skipping the base carrier ; without the constant fold the base applies
-    // at stage `continuous_count`, after the front gate.
-    template<std::size_t I, typename Position, typename Shape, typename Stride>
-    constexpr auto run(Position&& pos, Shape const& shape, Stride const& stride) const
+    // Fold left to right up to the sink. The base applies at stage `continuous_count`, after the
+    // front gate.
+    template<std::size_t I, bool Based = !has_base, typename Position, typename Shape>
+    constexpr auto run(Position&& pos, Shape const& shape) const
     {
-      if constexpr(I == sizeof...(Stages)) return KIWAKU_FWD(pos);
-      else
-      {
-        using stage_t   = kumi::element_t<I, kumi::tuple<Stages...>>;
-        auto const& cfg = kumi::get<I>(stages());
-        // Only the affine sink reads the stride ; every other stage is a `(pos, shape)` map.
-        if constexpr(__::is_base_v<stage_t>) return run<I + 1>(KIWAKU_FWD(pos), shape, stride);
-        else if constexpr(has_base && I == continuous_count)
-        {
-          auto const p = __::apply_base(KIWAKU_FWD(pos), base());
-          if constexpr(kwk::is_traversal_v<stage_t> && !kwk::is_parametric_v<stage_t>)
-            return run<I + 1>(cfg(p, stride), shape, stride);
-          else return run<I + 1>(cfg(p, shape), shape, stride);
-        }
-        else if constexpr(kwk::is_traversal_v<stage_t> && !kwk::is_parametric_v<stage_t>)
-          return run<I + 1>(cfg(KIWAKU_FWD(pos), stride), shape, stride);
-        else return run<I + 1>(cfg(KIWAKU_FWD(pos), shape), shape, stride);
-      }
+      if constexpr(!Based && I == continuous_count)
+        return run<I, true>(__::apply_base(KIWAKU_FWD(pos), base()), shape);
+      else if constexpr(I == core_size - sink_count) return KIWAKU_FWD(pos);
+      else return run<I + 1, Based>(kumi::get<I>(stages())(KIWAKU_FWD(pos), shape), shape);
     }
 
   public:

@@ -45,47 +45,57 @@ namespace kwk
   namespace __
   {
     // The scalar branch : a declaration only, never defined.
-    template<typename Kind, typename Order, concepts::shape Shape> as_fiber_t<Kind> as_topology;
+    template<typename Kind, typename Order, concepts::shape Shape, typename Stride>
+    as_fiber_t<Kind> as_topology;
 
-    template<typename Kind, typename Order, concepts::shape Shape>
+    template<typename Kind, typename Order, concepts::shape Shape, typename Stride>
       requires(kumi::concepts::product_type<Kind>)
-    as_bundle_t<Kind, Order, Shape> as_topology<Kind, Order, Shape>;
+    as_bundle_t<Kind, Order, Shape, Stride> as_topology<Kind, Order, Shape, Stride>;
   }
 
-  template<typename Kind, typename Order, concepts::shape Shape>
-  using as_topology_t = decltype(__::as_topology<Kind, Order, Shape>);
+  template<typename Kind,
+           typename Order,
+           concepts::shape Shape,
+           typename Stride = decltype(kwk::to_stride(std::declval<Shape>(), std::declval<Order>()))>
+  using as_topology_t = decltype(__::as_topology<Kind, Order, Shape, Stride>);
 
   //==================================================================================================================
   /**
     @ingroup topology
-    @brief The byte size of the region of `Shape` elements of kind `Kind` under `Order`
+    @brief The byte size of a region of elements of kind `Kind` under `Order`, over a shape and a
+           stride
 
-    The single construction-time sizing fact of the (kind, shape, order) triple, read from the
-    trivialization's `region_bytes`.
+    The single construction-time sizing fact of a region, read from the trivialization's
+    `region_bytes`.
   **/
   //==================================================================================================================
-  template<typename Kind, typename Order, concepts::shape Shape>
-  static constexpr std::size_t region_bytes(Shape const&               shp,
-                                            kwk::config::position_type span) noexcept
+  template<typename Kind, typename Order, concepts::shape Shape, typename Stride>
+  constexpr std::size_t region_bytes(Shape const& shp, Stride const& stride) noexcept
   {
-    using inter_t = typename __::interleaving_of<std::remove_cvref_t<Order>>::type;
-    return __::region_bytes<Kind, inter_t, Shape>(shp, static_cast<std::size_t>(span));
+    if constexpr(kumi::concepts::product_type<Kind>)
+    {
+      using inter_t = typename __::interleaving_of<std::remove_cvref_t<Order>>::type;
+      return __::region_bytes<Kind>(__::make_levels<Kind, inter_t>(shp, stride),
+                                    static_cast<std::size_t>(stride.cosize(shp)));
+    }
+    else return static_cast<std::size_t>(stride.cosize(shp)) * sizeof(Kind);
   }
 
   //==================================================================================================================
   /**
     @ingroup topology
-    @brief The topology of a freshly-built region of `Shape` elements of kind `Kind` under
-           `Order`
+    @brief The topology of a freshly-built region of elements of kind `Kind` under `Order`, over a
+           shape and a stride
 
     The value-level twin of `as_topology_t` : product `bundle` vs uniform bare `fiber` at origin 0.
   **/
   //==================================================================================================================
-  template<typename Kind, typename Order, concepts::shape Shape>
-  constexpr auto make_topology(Shape const& shp, kwk::config::position_type span)
+  template<typename Kind, typename Order, concepts::shape Shape, typename Stride>
+  constexpr auto make_topology([[maybe_unused]] Shape const&  shp,
+                               [[maybe_unused]] Stride const& stride)
   {
     if constexpr(kumi::concepts::product_type<Kind>)
-      return kwk::make_bundle<Kind, Order, Shape>(shp, span);
+      return kwk::make_bundle<Kind, Order>(shp, stride);
     else return as_fiber_t<Kind> {};
   }
 }

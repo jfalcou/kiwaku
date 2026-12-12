@@ -98,6 +98,9 @@ index (or key) yields a single, well-defined point (germ).
   coordinate (when a continuous gate is present), apply the base (the frame property), apply the
   boundary, run the sink, then hand the flat index to the collection's value terminal (the
   storage read, or the packed callable for a function-backed space).
+- **`locate(pos, shape)`**: the stages before the sink alone, down to the 0-based coordinates the
+  sink receives. A product collection in a blocked arrangement reads its elements from these
+  coordinates and its stride, axis by axis, when its sink is affine and it has no finder.
 - **Key reads/writes**: a position whose type is a *key* for a present finder is resolved
   through the finder's `resolve()` to the final flat index; the key read does not re-run the
   pipeline.

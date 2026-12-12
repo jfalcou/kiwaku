@@ -165,24 +165,21 @@ namespace
     }
 
     {
-      using shp_t = std::remove_cvref_t<decltype(v->shape())>;
       if constexpr(M == mode::flat_soa)
       {
-        TTS_EQUAL((kwk::__::region_bytes<Sizes, kwk::soa, shp_t>(
-                      v->shape(), static_cast<std::size_t>(v->shape().size()))),
+        TTS_EQUAL((kwk::region_bytes<Sizes, kwk::__::soa_order_t>(v->shape(), v->stride())),
                   (std::size_t)flat_region<Sizes>(Count));
       }
       else
       {
-        TTS_EQUAL((kwk::__::region_bytes<Sizes, kwk::aos, shp_t>(
-                      v->shape(), static_cast<std::size_t>(v->shape().size()))),
+        TTS_EQUAL((kwk::region_bytes<Sizes, kwk::__::aos_order_t>(v->shape(), v->stride())),
                   (std::size_t)aos_region<Sizes>(Count));
       }
     }
 
     for(std::size_t i = 0; i < Count; ++i)
     {
-      auto const& r = topo(base, i, v->axes(), v->shape());
+      auto const& r = topo(base, i);
       if constexpr(IsBundle)
       {
         (

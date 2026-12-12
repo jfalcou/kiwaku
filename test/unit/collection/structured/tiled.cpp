@@ -109,15 +109,15 @@ TTS_CASE("Product kind : a tile sub-view reads flat, the axes identity only")
       (vaxt),
       (kwk::__::
            axes_t<kwk::__::axis_<0>, kwk::__::axis_<1>, kwk::__::axis_<2>, kwk::__::axis_<3>>));
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<kwk::soa, vshp>), false);
+  auto const& levels = v->topology().levels();
+  TTS_CONSTEXPR_EQUAL((kumi::size_v<std::remove_cvref_t<decltype(levels)>>), std::size_t {0});
   // The shape's own tiling fact (independent of the arrangement) : the innermost tiling level is
   // the 2x2 tile (4 elements) — the aosoa interleaving's block length.
   TTS_EQUAL((kwk::aosoa {}(vshp {})), std::size_t {4});
-  TTS_EQUAL((kwk::__::region_bytes<K, kwk::soa, vshp>(v->shape(),
-                                                      static_cast<std::size_t>(v->shape().size()))),
+  TTS_EQUAL((kwk::region_bytes<K, kwk::__::soa_order_t>(v->shape(), v->stride())),
             std::size_t {192});
-  TTS_EQUAL((kwk::__::step<K, 0, kwk::soa, vshp>(v->shape(), std::size_t {1})), std::size_t {4});
-  TTS_EQUAL((kwk::__::step<K, 1, kwk::soa, vshp>(v->shape(), std::size_t {1})), std::size_t {8});
+  TTS_EQUAL((kwk::__::step<K, 0>(levels, std::size_t {1})), std::size_t {4});
+  TTS_EQUAL((kwk::__::step<K, 1>(levels, std::size_t {1})), std::size_t {8});
 
   // Selecting a tile flattens the sub-view onto the inner group : its OWN shape is flat. The
   // spatial axes are one per flat extent (identity only — no field axis, the leaf identity rides
@@ -128,8 +128,7 @@ TTS_CASE("Product kind : a tile sub-view reads flat, the axes identity only")
 
   TTS_TYPE_IS((std::remove_cvref_t<decltype(tile->axes())>), (taxt));
   TTS_TYPE_IS((taxt), (kwk::__::axes_t<kwk::__::axis_<0>, kwk::__::axis_<1>>));
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<kwk::soa, tshp>), false); // W = count
-  TTS_EQUAL((kwk::__::step<K, 0, kwk::soa, tshp>(tile->shape(), std::size_t {1})), std::size_t {4});
+  TTS_EQUAL((kwk::__::step<K, 0>(tile->topology().levels(), std::size_t {1})), std::size_t {4});
 
   // The re-derived axes read the tile contiguously (the flat walk), so the values are
   // unchanged.
@@ -347,18 +346,12 @@ TTS_CASE("Product kind : 3-deep asymmetric nested tiles with a heterogeneous rec
   using f0axt = std::remove_cvref_t<decltype(f0->axes())>;
   using f1axt = std::remove_cvref_t<decltype(f1->axes())>;
   using f0sht = std::remove_cvref_t<decltype(f0->shape())>;
-  using f1sht = std::remove_cvref_t<decltype(f1->shape())>;
   TTS_TYPE_IS((f0axt), (f1axt));
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<kwk::soa, f0sht>), false); // W = count
   // The shape's own tiling fact : the innermost tiling level is the 3x2 tile (6 elements).
   TTS_EQUAL((kwk::aosoa {}(f0sht {})), std::size_t {6});
-  TTS_EQUAL((kwk::__::region_bytes<K, kwk::soa, f0sht>(
-                f0->shape(), static_cast<std::size_t>(f0->shape().size()))),
+  TTS_EQUAL((kwk::region_bytes<K, kwk::__::soa_order_t>(
+                f0->shape(), kwk::to_stride(f0->shape(), kwk::order::soa))),
             std::size_t {1728});
-  TTS_EQUAL((kwk::__::step<K, 0, kwk::soa, f0sht>(f0->shape(), std::size_t {1})), std::size_t {4});
-  TTS_EQUAL((kwk::__::step<K, 1, kwk::soa, f0sht>(f0->shape(), std::size_t {1})), std::size_t {8});
-  // The f1 view reads the same flat facts with its own shape.
-  TTS_EQUAL((kwk::__::step<K, 1, kwk::soa, f1sht>(f1->shape(), std::size_t {1})), std::size_t {8});
   for(int g0 = 0; g0 < 2; ++g0)
     for(int g1 = 0; g1 < 3; ++g1)
       for(int a0 = 0; a0 < 2; ++a0)

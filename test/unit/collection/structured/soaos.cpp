@@ -224,18 +224,15 @@ TTS_CASE("Product kind : 3-deep nested shape with interleaved (AoS) order — fi
   // record run paces every record at R = 16.
   using f0axt = std::remove_cvref_t<decltype(f0->axes())>;
   using f1axt = std::remove_cvref_t<decltype(f1->axes())>;
-  using f0sht = std::remove_cvref_t<decltype(f0->shape())>;
-  using f1sht = std::remove_cvref_t<decltype(f1->shape())>;
   TTS_TYPE_IS((f0axt), (f1axt));
 
   TTS_EQUAL((kwk::__::aligned_prefix<K, kwk::__::leaf_count_v<K>>(std::size_t {1})),
             std::size_t {16}); // R
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<kwk::aos, f0sht>),
-                      false); // the record run : never blocked
-  TTS_EQUAL((kwk::__::step<K, 0, kwk::aos, f0sht>(f0->shape(), std::size_t {1})), std::size_t {16});
-  TTS_EQUAL((kwk::__::step<K, 1, kwk::aos, f0sht>(f0->shape(), std::size_t {1})), std::size_t {16});
-  // The f1 view reads the same record run with its own shape : the same leaf-independent step.
-  TTS_EQUAL((kwk::__::step<K, 1, kwk::aos, f1sht>(f1->shape(), std::size_t {1})), std::size_t {16});
+  // The record run has the block level 1, and its step is the same for every leaf.
+  auto const& levels = v->topology().levels();
+  TTS_EQUAL((get<0>(levels)), 1);
+  TTS_EQUAL((kwk::__::step<K, 0>(levels, std::size_t {1})), std::size_t {16});
+  TTS_EQUAL((kwk::__::step<K, 1>(levels, std::size_t {1})), std::size_t {16});
 
   // Fortran order over the flat axes [g0, g1, t0, t1] : element strides [1, 2, 4, 12].
   for(int g0 = 0; g0 < 2; ++g0)
