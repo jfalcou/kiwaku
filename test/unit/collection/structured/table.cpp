@@ -354,8 +354,7 @@ TTS_CASE("get<I> : a field view borrows from an lvalue or a view, an owning rval
   TTS_EQUAL(fl[ 0 ], 1.f);
   TTS_EQUAL(fcl[ 0 ], 1.f);
 
-  auto w =
-      kwk::view(kwk::source = kumi::tuple {xs.data(), ys.data()}, kwk::shape {4_c}, kwk::as<K>());
+  auto w  = kwk::view(kwk::source = v);
   auto fw = kwk::get<0>(std::move(w));
   TTS_EQUAL(fw[ 3 ], 4.f);
 
