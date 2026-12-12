@@ -28,6 +28,7 @@ namespace kwk
       // The stage call : forward the (pos, shape) coordinate to the carried callable verbatim.
       template<typename Position, typename Shape>
       constexpr auto operator()(Position&& p, Shape const& sh) const
+          noexcept(noexcept(callable(KIWAKU_FWD(p), sh)))
       {
         return callable(KIWAKU_FWD(p), sh);
       }

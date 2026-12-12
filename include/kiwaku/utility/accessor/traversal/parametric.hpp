@@ -9,6 +9,7 @@
 #pragma once
 
 #include <kiwaku/configuration.hpp>
+#include <kiwaku/concepts/value.hpp>
 #include <kiwaku/concepts/layout.hpp>
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/traits/stage_traits.hpp>
@@ -40,6 +41,7 @@ namespace kwk
       using element_type = morton_t;
 
       template<kumi::concepts::product_type P, auto... shp>
+        requires(__::integral_position<std::remove_cvref_t<P>>)
       static constexpr auto operator()(P&& p, kwk::shape<shp...> const& sh)
       {
         auto const leafs = kumi::map([](auto const& c) { return static_cast<std::size_t>(c); },
@@ -102,6 +104,7 @@ namespace kwk
       using element_type = hilbert_t;
 
       template<kumi::concepts::product_type P, auto... shp>
+        requires(__::integral_position<std::remove_cvref_t<P>>)
       static constexpr auto operator()(P&& p, kwk::shape<shp...> const& sh)
       {
         static_assert(kumi::size_v<typename kumi::result::flatten_all_t<kwk::shape<shp...>>> == 2,

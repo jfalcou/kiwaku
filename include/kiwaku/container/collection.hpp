@@ -134,11 +134,21 @@ namespace kwk
       else return true;
     }
 
-    // Nothrow unless the carried sink is parametric, a carried terminal (generator, finder) throws,
-    // or the geometry is dynamic.
+    // Nothrow of the stages before the sink. A finder replaces them on an associative space.
+    static constexpr bool stages_nothrow() noexcept
+    {
+      if constexpr(kwk::__::collection_associative_v<collection>) return true;
+      else
+        return accessor_t<collection>::template stages_nothrow<std::remove_cvref_t<
+            decltype(kwk::as_shape(kumi::flatten_all(std::declval<shape_t<collection>>())))>>;
+    }
+
+    // Nothrow unless the carried sink is parametric, a carried stage or terminal (generator,
+    // finder) throws, or the geometry is dynamic.
     static constexpr bool path_nothrow =
-        !accessor_t<collection>::parametric_sink && generator_nothrow() && finder_nothrow() &&
-        concepts::fully_static<shape_t<collection>> && concepts::fully_static<stride_t<collection>>;
+        !accessor_t<collection>::parametric_sink && stages_nothrow() && generator_nothrow() &&
+        finder_nothrow() && concepts::fully_static<shape_t<collection>> &&
+        concepts::fully_static<stride_t<collection>>;
 
     // A slice and a partial index are nothrow when the window guard of a blocked region cannot
     // fire either.
@@ -342,7 +352,10 @@ namespace kwk
     **/
     //==================================================================================================================
     template<typename Self, kwk::concepts::position T>
-      requires(!kwk::concepts::slicer<std::remove_cvref_t<T>>)
+      requires(!kwk::concepts::slicer<std::remove_cvref_t<T>> &&
+               (__::integral_position<std::remove_cvref_t<T>> || accessor_t<Self>::continuous ||
+                (__::collection_associative_v<collection> &&
+                 kumi::size_v<std::remove_cvref_t<T>> >= ndim)))
     constexpr decltype(auto) operator[](this Self&& self, T&& t) noexcept(
         kumi::size_v<std::remove_cvref_t<T>> >= ndim ? path_nothrow : rebase_nothrow)
     {
@@ -358,6 +371,9 @@ namespace kwk
       Resolves the indices into a flat offset — the finder first on an associative space — then
       reads the storage or the generator terminal.
 
+      A floating index compiles with a `kwk::continuous` stage, which gives its integral
+      coordinates, or as a key of a `kwk::finder`.
+
       A call with fewer indices than the rank returns the inner block as a view. On an owning
       rvalue, such as a temporary table, it returns an expiring view, whose one use is the source of
       a table.
@@ -368,7 +384,9 @@ namespace kwk
     template<typename Self, kwk::concepts::arithmetic_value... Is>
     // A parametric traversal cannot be re-based onto a sub-shape (the sub-curve is not the parent
     // curve restricted), so a partial index is refused ; a full index is unaffected.
-      requires(sizeof...(Is) >= 1 && !(accessor_t<Self>::parametric_sink && sizeof...(Is) < ndim))
+      requires(sizeof...(Is) >= 1 && !(accessor_t<Self>::parametric_sink && sizeof...(Is) < ndim) &&
+               ((... && __::integral_position<Is>) || accessor_t<Self>::continuous ||
+                (__::collection_associative_v<collection> && sizeof...(Is) >= ndim)))
     constexpr decltype(auto) operator[](this Self&& self, Is... is) noexcept(sizeof...(Is) >= ndim
                                                                                  ? path_nothrow
                                                                                  : rebase_nothrow)

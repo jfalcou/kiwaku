@@ -190,21 +190,19 @@ namespace kwk::__
   }
 
   //==================================================================================================================
-  // Flat domain inner product of a position with its stride : integral leaves widen to the unsigned
-  // element-count type before the fold.
+  // Flat domain inner product of a position with its stride : every leaf converts to
+  // `config::position_type` before its product.
   //==================================================================================================================
   template<typename Position, typename Stride>
   constexpr auto positioned_dot(Position&& position, Stride&& stride)
   {
-    auto const widen = [](auto v)
-    {
-      using V = std::remove_cvref_t<decltype(v)>;
-      if constexpr(std::floating_point<V>) return v;
-      else return static_cast<kwk::config::position_type>(v);
-    };
-    return kumi::inner_product(kumi::map(widen, kumi::flatten_all(KIWAKU_FWD(position))),
-                               kumi::map(widen, kumi::flatten_all(KIWAKU_FWD(stride))),
-                               kwk::config::position_type {0});
+    using out_t = kwk::config::position_type;
+    return kumi::inner_product(kumi::flatten_all(KIWAKU_FWD(position)),
+                               kumi::flatten_all(KIWAKU_FWD(stride)),
+                               out_t {0},
+                               kumi::function::plus,
+                               [](auto p, auto s)
+                               { return static_cast<out_t>(p) * static_cast<out_t>(s); });
   }
 
 } // namespace __

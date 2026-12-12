@@ -350,10 +350,8 @@ TTS_CASE("traversal : the affine sink folds flat offsets past the 32-bit size do
   TTS_CONSTEXPR_EQUAL(kwk::__::affine_t {}(kumi::tuple {49999, 49999}, kwk::stride {50000_c, 1_c}),
                       std::size_t {2499999999});
 
-  TTS_CONSTEXPR_EQUAL(kwk::__::affine_t {}(kumi::tuple {1.5, 2}, kwk::stride {3_c, 1_c}), 6.5);
-  TTS_CONSTEXPR_EQUAL(
-      static_cast<std::size_t>(kwk::__::affine_t {}(kumi::tuple {1.5, 2}, kwk::stride {3_c, 1_c})),
-      std::size_t {6});
+  auto const sink = kwk::__::affine_t {};
+  TTS_EXPECT_NOT_COMPILES(sink, { sink(kumi::tuple {1.5, 2}, kwk::stride {3_c, 1_c}); });
 };
 
 TTS_CASE("traversal : a morton table reads along the Z-order")
@@ -411,32 +409,20 @@ TTS_CASE("traversal : hilbert, the continuous front gate snaps before the curve"
   TTS_EQUAL((th[ 0.5, 1.4 ]), 4.f); // ties on the row, interior on the column : (0, 1)
 };
 
-TTS_CASE("traversal : morton, mixed packs and finite taps")
+TTS_CASE("traversal : a floating index reads a parametric table through a gate only")
 {
   std::array<float, 16> ref {};
   for(std::size_t k = 0; k != 16; ++k) ref[ k ] = static_cast<float>(k + 1);
 
   auto tm = kwk::table(kwk::source = ref, kwk::shape {4_c, 4_c}, kwk::traversal = kwk::morton);
+  TTS_EXPECT_NOT_COMPILES(tm, { (tm[ 1, 0.2 ]); });
+  auto const morton = kwk::morton;
+  TTS_EXPECT_NOT_COMPILES(morton, { morton(kumi::tuple {1, 0.2}, kwk::shape {4_c, 4_c}); });
 
-  TTS_EQUAL((tm[ 1, 0.2 ]), 3.f);   // (1, 0) -> code 2
-  TTS_EQUAL((tm[ 1.4, 0.2 ]), 3.f); // truncates to (1, 0) -> code 2
-  TTS_EQUAL((tm[ 0, 2 ]), 5.f);     // integral reads flow through untouched
-};
-
-TTS_CASE("traversal : a finite tap truncates before the sink, a gate snaps")
-{
-  std::array<float, 16> ref {};
-  for(std::size_t k = 0; k != 16; ++k) ref[ k ] = static_cast<float>(k + 1);
-
-  {
-    auto tm = kwk::table(kwk::source = ref, kwk::shape {4_c, 4_c}, kwk::traversal = kwk::morton);
-    TTS_EQUAL((tm[ 0.6, 1.4 ]), 2.f);
-  }
-
-  {
-    auto th = kwk::table(kwk::source = ref, kwk::shape {4_c, 4_c}, kwk::traversal = kwk::hilbert);
-    TTS_EQUAL((th[ 1.4, 0.2 ]), 4.f);
-  }
+  auto th = kwk::table(kwk::source = ref, kwk::shape {4_c, 4_c}, kwk::traversal = kwk::hilbert);
+  TTS_EXPECT_NOT_COMPILES(th, { (th[ 1.4, 0.2 ]); });
+  auto const hilbert = kwk::hilbert;
+  TTS_EXPECT_NOT_COMPILES(hilbert, { hilbert(kumi::tuple {1, 0.2}, kwk::shape {4_c, 4_c}); });
 
   auto tg = kwk::table(kwk::source = ref,
                        kwk::shape {4_c, 4_c},
