@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 1010 280" width="1010" height="280" role="img" aria-label="Slots of a table of 4 by 4 under three sinks, row by row. kwk::affine, row-major: 0 to 3, 4 to 7, 8 to 11, 12 to 15. kwk::morton: 0 1 4 5, 2 3 6 7, 8 9 12 13, 10 11 14 15. kwk::hilbert: 0 1 14 15, 3 2 13 12, 4 7 8 11, 5 6 9 10. A line joins the slots of each table in increasing order." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-accessor-curves-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <text x="80" y="28"><tspan class="code">kwk::affine</tspan>, row-major</text>
+  <rect class="cell" x="80" y="50" width="52" height="52"/>
+  <rect class="cell" x="132" y="50" width="52" height="52"/>
+  <rect class="cell" x="184" y="50" width="52" height="52"/>
+  <rect class="cell" x="236" y="50" width="52" height="52"/>
+  <rect class="cell" x="80" y="102" width="52" height="52"/>
+  <rect class="cell" x="132" y="102" width="52" height="52"/>
+  <rect class="cell" x="184" y="102" width="52" height="52"/>
+  <rect class="cell" x="236" y="102" width="52" height="52"/>
+  <rect class="cell" x="80" y="154" width="52" height="52"/>
+  <rect class="cell" x="132" y="154" width="52" height="52"/>
+  <rect class="cell" x="184" y="154" width="52" height="52"/>
+  <rect class="cell" x="236" y="154" width="52" height="52"/>
+  <rect class="cell" x="80" y="206" width="52" height="52"/>
+  <rect class="cell" x="132" y="206" width="52" height="52"/>
+  <rect class="cell" x="184" y="206" width="52" height="52"/>
+  <rect class="cell" x="236" y="206" width="52" height="52"/>
+  <path class="curve" d="M106 76 L158 76 L210 76 L262 76 L106 128 L158 128 L210 128 L262 128 L106 180 L158 180 L210 180 L262 180 L106 232 L158 232 L210 232 L262 232"/>
+  <text class="mid num" x="106" y="81">0</text>
+  <text class="mid num" x="158" y="81">1</text>
+  <text class="mid num" x="210" y="81">2</text>
+  <text class="mid num" x="262" y="81">3</text>
+  <text class="mid num" x="106" y="133">4</text>
+  <text class="mid num" x="158" y="133">5</text>
+  <text class="mid num" x="210" y="133">6</text>
+  <text class="mid num" x="262" y="133">7</text>
+  <text class="mid num" x="106" y="185">8</text>
+  <text class="mid num" x="158" y="185">9</text>
+  <text class="mid num" x="210" y="185">10</text>
+  <text class="mid num" x="262" y="185">11</text>
+  <text class="mid num" x="106" y="237">12</text>
+  <text class="mid num" x="158" y="237">13</text>
+  <text class="mid num" x="210" y="237">14</text>
+  <text class="mid num" x="262" y="237">15</text>
+
+  <text x="401" y="28"><tspan class="code">kwk::morton</tspan></text>
+  <rect class="cell" x="401" y="50" width="52" height="52"/>
+  <rect class="cell" x="453" y="50" width="52" height="52"/>
+  <rect class="cell" x="505" y="50" width="52" height="52"/>
+  <rect class="cell" x="557" y="50" width="52" height="52"/>
+  <rect class="cell" x="401" y="102" width="52" height="52"/>
+  <rect class="cell" x="453" y="102" width="52" height="52"/>
+  <rect class="cell" x="505" y="102" width="52" height="52"/>
+  <rect class="cell" x="557" y="102" width="52" height="52"/>
+  <rect class="cell" x="401" y="154" width="52" height="52"/>
+  <rect class="cell" x="453" y="154" width="52" height="52"/>
+  <rect class="cell" x="505" y="154" width="52" height="52"/>
+  <rect class="cell" x="557" y="154" width="52" height="52"/>
+  <rect class="cell" x="401" y="206" width="52" height="52"/>
+  <rect class="cell" x="453" y="206" width="52" height="52"/>
+  <rect class="cell" x="505" y="206" width="52" height="52"/>
+  <rect class="cell" x="557" y="206" width="52" height="52"/>
+  <path class="curve" d="M427 76 L479 76 L427 128 L479 128 L531 76 L583 76 L531 128 L583 128 L427 180 L479 180 L427 232 L479 232 L531 180 L583 180 L531 232 L583 232"/>
+  <text class="mid num" x="427" y="81">0</text>
+  <text class="mid num" x="479" y="81">1</text>
+  <text class="mid num" x="531" y="81">4</text>
+  <text class="mid num" x="583" y="81">5</text>
+  <text class="mid num" x="427" y="133">2</text>
+  <text class="mid num" x="479" y="133">3</text>
+  <text class="mid num" x="531" y="133">6</text>
+  <text class="mid num" x="583" y="133">7</text>
+  <text class="mid num" x="427" y="185">8</text>
+  <text class="mid num" x="479" y="185">9</text>
+  <text class="mid num" x="531" y="185">12</text>
+  <text class="mid num" x="583" y="185">13</text>
+  <text class="mid num" x="427" y="237">10</text>
+  <text class="mid num" x="479" y="237">11</text>
+  <text class="mid num" x="531" y="237">14</text>
+  <text class="mid num" x="583" y="237">15</text>
+
+  <text x="722" y="28"><tspan class="code">kwk::hilbert</tspan></text>
+  <rect class="cell" x="722" y="50" width="52" height="52"/>
+  <rect class="cell" x="774" y="50" width="52" height="52"/>
+  <rect class="cell" x="826" y="50" width="52" height="52"/>
+  <rect class="cell" x="878" y="50" width="52" height="52"/>
+  <rect class="cell" x="722" y="102" width="52" height="52"/>
+  <rect class="cell" x="774" y="102" width="52" height="52"/>
+  <rect class="cell" x="826" y="102" width="52" height="52"/>
+  <rect class="cell" x="878" y="102" width="52" height="52"/>
+  <rect class="cell" x="722" y="154" width="52" height="52"/>
+  <rect class="cell" x="774" y="154" width="52" height="52"/>
+  <rect class="cell" x="826" y="154" width="52" height="52"/>
+  <rect class="cell" x="878" y="154" width="52" height="52"/>
+  <rect class="cell" x="722" y="206" width="52" height="52"/>
+  <rect class="cell" x="774" y="206" width="52" height="52"/>
+  <rect class="cell" x="826" y="206" width="52" height="52"/>
+  <rect class="cell" x="878" y="206" width="52" height="52"/>
+  <path class="curve" d="M748 76 L800 76 L800 128 L748 128 L748 180 L748 232 L800 232 L800 180 L852 180 L852 232 L904 232 L904 180 L904 128 L852 128 L852 76 L904 76"/>
+  <text class="mid num" x="748" y="81">0</text>
+  <text class="mid num" x="800" y="81">1</text>
+  <text class="mid num" x="852" y="81">14</text>
+  <text class="mid num" x="904" y="81">15</text>
+  <text class="mid num" x="748" y="133">3</text>
+  <text class="mid num" x="800" y="133">2</text>
+  <text class="mid num" x="852" y="133">13</text>
+  <text class="mid num" x="904" y="133">12</text>
+  <text class="mid num" x="748" y="185">4</text>
+  <text class="mid num" x="800" y="185">7</text>
+  <text class="mid num" x="852" y="185">8</text>
+  <text class="mid num" x="904" y="185">11</text>
+  <text class="mid num" x="748" y="237">5</text>
+  <text class="mid num" x="800" y="237">6</text>
+  <text class="mid num" x="852" y="237">9</text>
+  <text class="mid num" x="904" y="237">10</text>
+
+</svg>

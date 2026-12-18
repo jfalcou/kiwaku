@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 1010 225" width="1010" height="225" role="img" aria-label="Region of eight elements of a float f and a double d in SoA, 96 bytes: f0 to f7 from byte 0, then d0 to d7 from byte 32. The bundle has a fiber&lt;float&gt; of origin 0, with a step of 4 bytes per slot, and a fiber&lt;double&gt; of origin 32, with a step of 8 bytes per slot. At the slot 6, f is at byte 0 + 6 times 4, 24, and d is at byte 32 + 6 times 8, 80." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-record-region-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <text x="20" y="24">byte</text>
+  <text class="mid tick" x="110" y="24">0</text>
+  <text class="mid tick t1" x="326" y="24">24</text>
+  <text class="mid tick" x="398" y="24">32</text>
+  <text class="mid tick t2" x="830" y="24">80</text>
+  <text class="mid tick" x="974" y="24">96</text>
+  <text x="20" y="59">region</text>
+  <rect class="cell" x="110" y="34" width="36" height="40"/>
+  <text class="mid tick" x="128" y="59">f0</text>
+  <rect class="cell" x="146" y="34" width="36" height="40"/>
+  <text class="mid tick" x="164" y="59">f1</text>
+  <rect class="cell" x="182" y="34" width="36" height="40"/>
+  <text class="mid tick" x="200" y="59">f2</text>
+  <rect class="cell" x="218" y="34" width="36" height="40"/>
+  <text class="mid tick" x="236" y="59">f3</text>
+  <rect class="cell" x="254" y="34" width="36" height="40"/>
+  <text class="mid tick" x="272" y="59">f4</text>
+  <rect class="cell" x="290" y="34" width="36" height="40"/>
+  <text class="mid tick" x="308" y="59">f5</text>
+  <rect class="c1" x="326" y="34" width="36" height="40"/>
+  <text class="mid tick" x="344" y="59">f6</text>
+  <rect class="cell" x="362" y="34" width="36" height="40"/>
+  <text class="mid tick" x="380" y="59">f7</text>
+  <rect class="cell" x="398" y="34" width="72" height="40"/>
+  <text class="mid tick" x="434" y="59">d0</text>
+  <rect class="cell" x="470" y="34" width="72" height="40"/>
+  <text class="mid tick" x="506" y="59">d1</text>
+  <rect class="cell" x="542" y="34" width="72" height="40"/>
+  <text class="mid tick" x="578" y="59">d2</text>
+  <rect class="cell" x="614" y="34" width="72" height="40"/>
+  <text class="mid tick" x="650" y="59">d3</text>
+  <rect class="cell" x="686" y="34" width="72" height="40"/>
+  <text class="mid tick" x="722" y="59">d4</text>
+  <rect class="cell" x="758" y="34" width="72" height="40"/>
+  <text class="mid tick" x="794" y="59">d5</text>
+  <rect class="c2" x="830" y="34" width="72" height="40"/>
+  <text class="mid tick" x="866" y="59">d6</text>
+  <rect class="cell" x="902" y="34" width="72" height="40"/>
+  <text class="mid tick" x="938" y="59">d7</text>
+  <line class="flow" x1="110" y1="112" x2="110" y2="78" marker-end="url(#kwk-record-region-head)"/>
+  <line class="flow" x1="398" y1="112" x2="398" y2="78" marker-end="url(#kwk-record-region-head)"/>
+  <text x="20" y="134">bundle</text>
+  <text x="110" y="134"><tspan class="code">fiber&lt;float&gt;</tspan>, origin 0</text>
+  <text x="398" y="134"><tspan class="code">fiber&lt;double&gt;</tspan>, origin 32</text>
+  <text x="20" y="160">step</text>
+  <text x="110" y="160">4 bytes per slot</text>
+  <text x="398" y="160">8 bytes per slot</text>
+  <text x="20" y="204">slot 6</text>
+  <text class="t1" x="110" y="204">f at 0 + 6 × 4 = 24</text>
+  <text class="t2" x="398" y="204">d at 32 + 6 × 8 = 80</text>
+</svg>

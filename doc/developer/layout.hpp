@@ -328,17 +328,7 @@
 //!   \sum_i j_i\,s'_i + \sum_i o_i\,s_i = \sum_i (o_i + \mathrm{step}_i\,j_i)\,s_i.
 //! \f]
 //!
-//! ```{.unparsed}
-//!  table : shape (4, 6), stride (6, 1)      table[drop_first(1), slicer {1, 6, 2}]
-//!
-//!          0    1    2    3    4    5
-//!    0     0    1    2    3    4    5       shape            (3, 3)
-//!    1     6  [ 7]   8  [ 9]  10  [11]      stride           (6 * 1, 1 * 2) = (6, 2)
-//!    2    12  [13]  14  [15]  16  [17]      first position   (1, 1)
-//!    3    18  [19]  20  [21]  22  [23]      first slot       1 * 6 + 1 * 1 = 7
-//!
-//!  a number is the slot of an element, and [ ] marks an element of the slice
-//! ```
+//! @htmlinclude[block] developer/layout-slice.svg
 //!
 //! For this slice, `size()` returns 9 and `cosize()` returns \f$1 + 2 \cdot 6 + 2 \cdot 2 =
 //! 17\f$, which counts the slots from 7 to 23. This slice is not compact.

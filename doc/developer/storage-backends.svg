@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 1010 280" width="1010" height="280" role="img" aria-label="The three backends of a blob. kwk::stack_blob&lt;Size, Alignment&gt; has its Size bytes in the collection object. kwk::heap_blob has an allocator and a pointer base_ in the collection object, and base_ points to bytes allocated and freed by the blob. kwk::shallow_blob&lt;Mutable&gt; has a pointer base_ in the collection object, which points to the memory of the source, freed by its owner." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-storage-backends-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <text class="code" x="30" y="24">kwk::stack_blob&lt;Size, Alignment&gt;</text>
+  <text x="30" y="58">collection object</text>
+  <rect class="s1" x="30" y="68" width="30" height="40"/>
+  <rect class="s1" x="60" y="68" width="30" height="40"/>
+  <rect class="s1" x="90" y="68" width="30" height="40"/>
+  <rect class="s1" x="120" y="68" width="30" height="40"/>
+  <rect class="s1" x="150" y="68" width="30" height="40"/>
+  <rect class="s1" x="180" y="68" width="30" height="40"/>
+  <rect class="s1" x="210" y="68" width="30" height="40"/>
+  <rect class="s1" x="240" y="68" width="30" height="40"/>
+  <rect class="s1" x="270" y="68" width="30" height="40"/>
+  <text x="30" y="134">Size bytes, in the object</text>
+
+  <text class="code" x="380" y="24">kwk::heap_blob</text>
+  <text x="380" y="58">collection object</text>
+  <rect class="cell" x="380" y="68" width="120" height="40"/>
+  <text class="mid code" x="440" y="93">allocator</text>
+  <rect class="cell" x="500" y="68" width="80" height="40"/>
+  <text class="mid code" x="540" y="93">base_</text>
+  <line class="flow" x1="540" y1="108" x2="540" y2="178" marker-end="url(#kwk-storage-backends-head)"/>
+  <rect class="s1" x="380" y="180" width="30" height="40"/>
+  <rect class="s1" x="410" y="180" width="30" height="40"/>
+  <rect class="s1" x="440" y="180" width="30" height="40"/>
+  <rect class="s1" x="470" y="180" width="30" height="40"/>
+  <rect class="s1" x="500" y="180" width="30" height="40"/>
+  <rect class="s1" x="530" y="180" width="30" height="40"/>
+  <rect class="s1" x="560" y="180" width="30" height="40"/>
+  <rect class="s1" x="590" y="180" width="30" height="40"/>
+  <rect class="s1" x="620" y="180" width="30" height="40"/>
+  <text x="380" y="246">allocated and freed by the blob</text>
+
+  <text class="code" x="720" y="24">kwk::shallow_blob&lt;Mutable&gt;</text>
+  <text x="720" y="58">collection object</text>
+  <rect class="cell" x="720" y="68" width="80" height="40"/>
+  <text class="mid code" x="760" y="93">base_</text>
+  <line class="flow" x1="760" y1="108" x2="760" y2="178" marker-end="url(#kwk-storage-backends-head)"/>
+  <rect class="s2" x="720" y="180" width="30" height="40"/>
+  <rect class="s2" x="750" y="180" width="30" height="40"/>
+  <rect class="s2" x="780" y="180" width="30" height="40"/>
+  <rect class="s2" x="810" y="180" width="30" height="40"/>
+  <rect class="s2" x="840" y="180" width="30" height="40"/>
+  <rect class="s2" x="870" y="180" width="30" height="40"/>
+  <rect class="s2" x="900" y="180" width="30" height="40"/>
+  <rect class="s2" x="930" y="180" width="30" height="40"/>
+  <rect class="s2" x="960" y="180" width="30" height="40"/>
+  <text x="720" y="246">memory of the source,</text>
+  <text x="720" y="268">freed by its owner</text>
+</svg>

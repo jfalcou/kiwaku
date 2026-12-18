@@ -20,13 +20,7 @@
 //! coordinates that designate an element, counted from 0. The last stage, called the sink,
 //! computes the slot from these coordinates.
 //!
-//! ```{.unparsed}
-//!              continuous        base         boundary           sink
-//!  position    real to integer   p - b        into the extents   coordinates to slot
-//!  ----------> [ quantizer ] --> [ shift ] -> [ rule ] --------> [ affine or curve ] --> slot
-//!
-//!  key ------> [ finder ] -------------------------------------------------------------> slot
-//! ```
+//! @htmlinclude[block] developer/accessor-stages.svg
 //!
 //! Associative collections resolve keys with a finder, a separate component that replaces the
 //! chain. Both paths return a slot, and no stage reads memory: the
@@ -223,12 +217,7 @@
 //! form the halo, whose memory belongs to the caller. Views with a halo are built over a pointer
 //! inside a larger buffer:
 //!
-//! ```{.unparsed}
-//!  buffer         [ h h | e e e e | h h ]        h : halo, e : element
-//!  position        -2 -1  0 1 2 3   4 5          kwk::extend<2> over 4 elements
-//!                         ^
-//!                         pointer given to kwk::source
-//! ```
+//! @htmlinclude[block] developer/accessor-halo.svg
 //!
 //! `kwk::extend` takes one width for every axis, or one width per axis. `kwk::halo(rule)` builds an
 //! extension from a callable `rule(t, n)` that returns the coordinate.
@@ -305,14 +294,7 @@
 //! Both curves map the positions of a table of \f$N\f$ elements one to one onto the slots 0 to
 //! \f$N - 1\f$. The slots of a table of 4 by 4, row by row, are:
 //!
-//! ```{.unparsed}
-//!   kwk::affine, row-major      kwk::morton                 kwk::hilbert
-//!
-//!     0   1   2   3               0   1   4   5               0   1  14  15
-//!     4   5   6   7               2   3   6   7               3   2  13  12
-//!     8   9  10  11               8   9  12  13               4   7   8  11
-//!    12  13  14  15              10  11  14  15               5   6   9  10
-//! ```
+//! @htmlinclude[block] developer/accessor-curves.svg
 //!
 //! Both sinks check the condition on extents with a `KIWAKU_ASSUME`, and check that the largest
 //! slot fits in a `std::size_t`. A `static_assert` in `kwk::hilbert` refuses shapes that do not

@@ -40,25 +40,10 @@
 //! Storage orders fix how axes are ordered in memory and how fields of records are grouped. The
 //! three presets of `kwk::order` give three regions to a table of 2 by 4 records
 //! `{float f, double d}`. A `float` takes 4 bytes, and a `double` takes 8 bytes aligned on 8. In
-//! each map, `fk` and `dk` are the fields of the element at slot \f$k\f$, and `--` is padding.
+//! each map, `fk` and `dk` are the fields of the element at slot \f$k\f$, and a gray cell is
+//! padding.
 //!
-//! ```{.unparsed}
-//!  kwk::order::soa, 96 bytes
-//!
-//!  byte 0    4    8    12   16   20   24   28   32    40    48    56    64    72    80    88    96
-//!       | f0 | f1 | f2 | f3 | f4 | f5 | f6 | f7 | d0  | d1  | d2  | d3  | d4  | d5  | d6  | d7  |
-//!
-//!  kwk::order::aos, 128 bytes
-//!
-//!  byte 0    4    8     16   20   24    32   36   40    48    112  116  120   128
-//!       | f0 | -- | d0  | f1 | -- | d1  | f2 | -- | d2  | ... | f7 | -- | d7  |
-//!
-//!  kwk::order::aosoa, 96 bytes
-//!
-//!  byte 0    4    8    12   16    24    32    40    48   52   56   60   64    72    80    88    96
-//!       | f0 | f1 | f2 | f3 | d0  | d1  | d2  | d3  | f4 | f5 | f6 | f7 | d4  | d5  | d6  | d7  |
-//!       |<------- block 0, row 0, 48 bytes -------->|<------- block 1, row 1, 48 bytes -------->|
-//! ```
+//! @htmlinclude[block] developer/base-space-orders.svg
 //!
 //! Counted from the start of the region, the fields of the element at position \f$(i, j)\f$ are
 //! at these bytes:
@@ -185,13 +170,7 @@
 //! the region are a block of level 4: 4 values of `{a0, a1}`, then 4 values of `{b0, b1}`. A
 //! nested record is stored as two blocks of level 2.
 //!
-//! ```{.unparsed}
-//!  byte 0       8       16      24      32      40      48      56      64
-//!       | a0 a0 | a1 a1 | a0 a0 | a1 a1 | b0 b0 | b1 b1 | b0 b0 | b1 b1 |
-//!  slot   0  1    0  1    2  3    2  3    0  1    0  1    2  3    2  3
-//!       |<-- level 2 -->|<-- level 2 -->|<-- level 2 -->|<-- level 2 -->|
-//!       |<---------- {a0, a1} --------->|<---------- {b0, b1} --------->|
-//! ```
+//! @htmlinclude[block] developer/base-space-levels.svg
 //!
 //! @section kwk_dev_base_space_region Description of a region
 //!
@@ -296,14 +275,7 @@
 //! sink orders. The global space of a curve is the box where the positions of that table range. A
 //! Morton table of 4 by 4 assigns these slots:
 //!
-//! ```{.unparsed}
-//!            column 0   1   2   3
-//!
-//!   row 0           0   1   4   5
-//!   row 1           2   3   6   7
-//!   row 2           8   9  12  13
-//!   row 3          10  11  14  15
-//! ```
+//! @htmlinclude[block] developer/base-space-morton.svg
 //!
 //! Columns 1 to 3 of row 0 are at slots 1, 4, and 5. No offset and no stride give these slots:
 //! slices read the curve of their table, with the extents of that table.

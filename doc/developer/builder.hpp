@@ -28,29 +28,7 @@
 //! With `float data[6]`, the call `kwk::table(kwk::source = data, kwk::shape {2_c, 3_c})` is
 //! processed as follows:
 //!
-//! ```{.unparsed}
-//!  options    kwk::source = data         kwk::shape {2_c, 3_c}      kwk::__::deduce_allocator
-//!             pointer data, kind float,  shape (2, 3)               added by kwk::table
-//!             shape (6)
-//!                   |                          |                          |
-//!                   +--------------------------+--------------------------+
-//!                                              v
-//!  bag        kwk::options { source, shape, deduce_allocator }
-//!                                              v
-//!  merge      pointer data, kind float, shape (2, 3), deduce_allocator
-//!                                              v
-//!  derive     kind float, shape (2, 3), order row_major, stride (3, 1)
-//!                                              v
-//!  assemble   storage    24 bytes inside the collection
-//!             layout     shape (2, 3) and stride (3, 1)
-//!             topology   fiber of float at byte 0
-//!             axes       one per extent
-//!             accessor   kwk::pipeline<kwk::__::affine_t>
-//!                                              v
-//!  pack       kwk::collection<storage, layout, topology, axes, accessor, kind, order>
-//!                                              v
-//!  fill       24 bytes copied from data
-//! ```
+//! @htmlinclude[block] developer/builder-call.svg
 //!
 //! Because the builder looks up every option by identifier, the order of the options in a call has
 //! no effect on the type of the collection. In terms of the
@@ -273,33 +251,7 @@
 //! owning bag. `kwk::view(kwk::of_shape = shp)` violates the first condition and therefore fails
 //! to compile.
 //!
-//! ```{.unparsed}
-//!  bag
-//!   |
-//!   v
-//!  right_merge ............. base bag of the source, then the options of the call
-//!   |
-//!   v                        over a collection alone:
-//!  collection_transform .... pointer or bundle at the offset, region, placement
-//!  check_collection_init ... options refused, fit in the region of the source
-//!   |
-//!   v
-//!  derive_layout ........... kind    from kwk::kind            shape   from kwk::of_shape
-//!   |                        order   from kwk::storage_order   stride  from kwk::of_stride
-//!   v
-//!  make_collection
-//!    layout_part ........... layout, topology, axes, accessor
-//!    storage_part .......... storage
-//!    region_part ........... region
-//!    placement_part ........ placement
-//!    generator_part ........ callable
-//!   |
-//!   v
-//!  pack .................... storage, region, layout, topology, axes, accessor, placement,
-//!   |                        finder, callable, kind, order
-//!   v
-//!  kwk::collection<Opts...>, then populate_region for an owning bag
-//! ```
+//! @htmlinclude[block] developer/builder-functions.svg
 //!
 //! `operator()` separates the value of `kwk::source` from the other options of the call, and then
 //! merges these options with the base bag by calling `kwk::right_merge`. Options written in the
