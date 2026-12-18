@@ -29,16 +29,24 @@ namespace kwk
 
     ## Example:
     @include doc/layout.cpp
+  **/
+  //====================================================================================================================
 
+  //====================================================================================================================
+  /**
     @defgroup kiwaku_developer_layout Layouts
     @brief Classes of a layout and functions flattening a nested shape or a nested record
 
-    A [layout](@ref kwk_dev_layout) pairs the [shape and the stride](@ref kwk_dev_extents) of a
-    collection, beside which the collection has its axes and its storage order. The classes are
-    the layout, the tuple that stores its extents and its steps, the axes, and the axis mappings of
-    a storage order. The functions compute the shape and the stride that a partial index leaves,
-    scale the steps of a stride, and flatten a nested shape or a nested
-    [record](@ref kwk_dev_record) to its leaves.
+    A [layout](@ref kwk_dev_layout) is the pair of the [shape and the stride](@ref kwk_dev_extents)
+    of a collection. Its axes and its storage order are components of the collection too.
+
+    The classes are the layout, the tuple that stores extents or steps, the axes, and the axis
+    mappings of a storage order.
+
+    The functions are of three kinds:
+    - the shape and the stride that a partial index leaves are computed from those of a collection.
+    - every step of a stride is multiplied or divided by a factor.
+    - a nested shape or a nested [record](@ref kwk_dev_record) is flattened to its leaves.
   **/
   //====================================================================================================================
 
