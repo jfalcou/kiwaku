@@ -122,6 +122,7 @@ namespace kwk
     }
 
     /**
+      @ingroup kiwaku_developer_space
       @brief The shape's block-level sequence, innermost to outermost
 
       \f$\mathrm{levels}(\sigma) = \begin{cases} () & S = 0 \\ \mathrm{sp}(\vec{e}) & \text{no

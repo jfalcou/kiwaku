@@ -145,13 +145,20 @@ namespace kwk::__
   }
 
   //====================================================================================================================
-  // make_il_source : the rvalue-only producer of an IL base bag.
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief Builds the base bag of an initializer list given as a source
+
+    The function takes an rvalue alone: the elements are copied while the list is alive, and no
+    view borrows a list. The bag has no shape option, since the builder reads the shape of the list
+    with `shape_of` and removes the axis that counts the fields of a record before it computes the
+    shape of the table. A `static_assert` refuses more than two levels of nesting.
+
+    @tparam E the type of an element of the list, a list itself for a nested list.
+    @param il the initializer list.
+    @return a bag with the list as its source and the type of its innermost elements as its kind.
+  **/
   //====================================================================================================================
-  // Rvalue-only (an lvalue list — what a borrowed view would need — is rejected by construction) :
-  // the fill runs while the temporary backing is alive. Returns the base bag : the held list and
-  // its innermost element kind. No `of_shape` : the as-written shape is derived on demand by the
-  // builder's `shape_of` (the rectangularity check runs there), so a product kind's leading field
-  // axis can be dropped before the record shape is folded.
   template<typename E> auto make_il_source(std::initializer_list<E>&& il)
   {
     // Rank ceiling : at most 2 nesting levels (2-D table / product-SoA per-field lists) ; deeper ND

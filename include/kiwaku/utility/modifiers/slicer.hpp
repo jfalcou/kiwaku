@@ -25,11 +25,16 @@ namespace kwk
 {
   namespace __
   {
+    //! @ingroup kiwaku_developer_slicing
+    //! @brief Whether a bound of a slicer is known at compile time
     template<typename T>
     inline constexpr bool static_bound_v =
         is_wildcard_v<T> || kwk::concepts::static_constant<T> ||
         (kwk::concepts::extremum<T> && std::is_empty_v<T> && std::is_default_constructible_v<T>);
 
+    //! @ingroup kiwaku_developer_slicing
+    //! @brief Whether a bound or a step of a slicer is integral, an extremum by its offset and its
+    //!        ratio
     template<typename T>
     inline constexpr bool integral_bound_v =
         is_wildcard_v<T> || kwk::concepts::integral_arithmetic_value<T>;
@@ -39,6 +44,8 @@ namespace kwk
         kwk::concepts::integral_arithmetic_value<decltype(std::declval<T>().ratio().num())> &&
         kwk::concepts::integral_arithmetic_value<decltype(std::declval<T>().ratio().denom())>;
 
+    //! @ingroup kiwaku_developer_slicing
+    //! @brief Whether the bounds and the step of a slicer are known at compile time
     template<typename T> inline constexpr bool static_slicer_v = false;
     template<typename B, typename E, typename S>
     inline constexpr bool static_slicer_v<slicer<B, E, S>> =
@@ -47,11 +54,33 @@ namespace kwk
     inline constexpr bool static_slicer_v<sub_slicer<O, I>> =
         static_slicer_v<O> && static_slicer_v<I>;
 
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief The indices a slicer selects, in the signed 64-bit domain
+
+      The indices are `first + k * step` for `k` from 0 to `count - 1`.
+    **/
+    //================================================================================================================
     struct run
     {
       std::int64_t first, count, step;
     };
 
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Computes the run of the indices from a start to a stop
+
+      The run has \f$\max(0, \lceil (e - b) / s \rceil)\f$ indices. A run without an index starts
+      at 0, and a run of fewer than two indices has the step 1.
+
+      @param b the first index.
+      @param e the stop, which the run excludes.
+      @param s the step, different from zero.
+      @return the run.
+    **/
+    //================================================================================================================
     constexpr run run_between(std::int64_t b, std::int64_t e, std::int64_t s) noexcept
     {
       std::int64_t const n =
@@ -59,6 +88,20 @@ namespace kwk
       return {n > 0 ? b : 0, n, n > 1 ? s : 1};
     }
 
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Computes the run a second run selects among the indices of a first one
+
+      The indices of `in` are positions in `out`: the result starts at the index of `out` at the
+      position `in.first`, and its step is the product of the two steps. A result without an index
+      starts at 0, and a result of fewer than two indices has the step 1.
+
+      @param out the run whose indices are selected.
+      @param in the run of the selected positions.
+      @return the run of the selected indices.
+    **/
+    //================================================================================================================
     constexpr run run_within(run out, run in) noexcept
     {
       return {in.count > 0 ? out.first + in.first * out.step : 0,
@@ -66,6 +109,20 @@ namespace kwk
               in.count > 1 ? out.step * in.step : 1};
     }
 
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Resolves a bound of a slicer against an extent
+
+      An extremum of offset `o` and of ratio `p / q` gives the floor of `(n * p + o) / q`, and an
+      integral bound gives its value. The result is not clamped to the extent.
+
+      @param b the bound.
+      @param n the extent.
+      @param open the result for a wildcard bound.
+      @return the index of the bound, in the signed 64-bit domain.
+    **/
+    //================================================================================================================
     template<typename B>
     constexpr std::int64_t bound_at(B const& b, std::int64_t n, std::int64_t open) noexcept
     {
@@ -79,13 +136,65 @@ namespace kwk
       else return to_int64(b);
     }
 
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Computes the run a slicer selects in a dimension
+
+      Each bound is resolved against the extent, then clamped to `[0, n]` under a positive step and
+      to `[-1, n - 1]` under a negative step. Under a positive step, a wildcard start is 0 and a
+      wildcard stop is `n`. Under a negative step, they are `n - 1` and -1.
+
+      @param slc the slicer.
+      @param n the extent of the dimension.
+      @return the run of the selected indices.
+    **/
+    //================================================================================================================
     template<typename B, typename E, typename S>
     constexpr run run_over(slicer<B, E, S> const& slc, std::int64_t n) noexcept;
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Computes the run a slice of a slice selects in a dimension
+
+      The outer slicer is resolved against the extent, and the inner one against the number of
+      indices the outer one selects.
+
+      @param slc the slicer of the slice of a slice.
+      @param n the extent of the dimension.
+      @return the run of the selected indices.
+    **/
+    //================================================================================================================
     template<typename O, typename I>
     constexpr run run_over(sub_slicer<O, I> const& slc, std::int64_t n) noexcept;
 
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Computes the run a slicer selects without an extent
+
+      A slicer with an extremum bound does not compile. A wildcard start is the index 0 and requires
+      a positive step, and a wildcard stop is the index -1 and requires a negative step. A static
+      step of the other sign does not compile, and the behavior is undefined for a run-time one.
+
+      @param slc the slicer.
+      @return the run of the selected indices.
+    **/
+    //================================================================================================================
     template<typename B, typename E, typename S>
     constexpr run                                  run_alone(slicer<B, E, S> const& slc) noexcept;
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Computes the run a slice of a slice selects without an extent
+
+      The outer slicer is resolved without an extent, and the inner one against the number of
+      indices the outer one selects.
+
+      @param slc the slicer of the slice of a slice.
+      @return the run of the selected indices.
+    **/
+    //================================================================================================================
     template<typename O, typename I> constexpr run run_alone(sub_slicer<O, I> const& slc) noexcept;
   }
 
@@ -344,6 +453,18 @@ namespace kwk
 
   namespace __
   {
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief The slicer of a slice of a slice
+
+      It selects, among the indices of the outer slicer, those at the positions the inner slicer
+      selects. It is an iterable range when the outer slicer is one.
+
+      @tparam Outer the type of the slicer of the first slice.
+      @tparam Inner the type of the slicer applied to the first slice.
+    **/
+    //================================================================================================================
     template<typename Outer, typename Inner> struct sub_slicer
     {
       using iterator = typename Outer::iterator;
@@ -377,6 +498,18 @@ namespace kwk
       }
     };
 
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief The slicer of one index of a dimension, given by its 0-based coordinate
+
+      The coordinate is the one the stages of a pipeline compute for a subscript. It is neither
+      resolved against the extent nor clamped to it. The sliced dimension has the extent 1 and keeps
+      its stride.
+
+      @tparam Index the type of the coordinate.
+    **/
+    //================================================================================================================
     template<typename Index> struct index_slicer
     {
       Index index;
@@ -429,10 +562,15 @@ namespace kwk
       return run_within(out, run_over(slc.inner, out.count));
     }
 
+    //! @ingroup kiwaku_developer_slicing
+    //! @brief Whether a type is a compile-time constant equal to `N`
     template<typename T, auto N> inline constexpr bool constant_equal_v = false;
     template<kwk::concepts::static_constant T, auto N>
     inline constexpr bool                      constant_equal_v<T, N> = T::value == N;
 
+    //! @ingroup kiwaku_developer_slicing
+    //! @brief Whether the type of a slicer selects a whole dimension, the one selection of a nested
+    //!        axis
     template<typename S> inline constexpr bool canonical_slicer_v     = false;
     template<typename B, typename E, typename S>
     inline constexpr bool canonical_slicer_v<slicer<B, E, S>> =
@@ -440,18 +578,44 @@ namespace kwk
         (is_wildcard_v<E> || std::same_as<E, std::remove_cv_t<decltype(kwk::end)>>) &&
         constant_equal_v<S, 1>;
 
+    //! @ingroup kiwaku_developer_slicing
+    //! @brief Whether the step of a slicer is known at compile time
     template<typename S> inline constexpr bool static_step_v = true;
     template<typename B, typename E, typename S>
     inline constexpr bool static_step_v<slicer<B, E, S>> = kwk::concepts::static_constant<S>;
     template<typename O, typename I>
     inline constexpr bool static_step_v<sub_slicer<O, I>> = static_step_v<O> && static_step_v<I>;
 
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Resolves the step of a slicer against the extent of a dimension
+
+      A slicer with a static step, and any slicer of a nested dimension, is returned unchanged. A
+      run-time step gives a slicer with wildcard bounds and the step of the run of `slc`, which is 1
+      for a slice of fewer than two indices.
+
+      @param dim the extent of the dimension.
+      @param slc the slicer.
+      @return a slicer whose step is the step of the slice.
+    **/
+    //================================================================================================================
     template<typename Dim, typename S> constexpr auto axis_step(Dim const& dim, S const& slc)
     {
       if constexpr(kumi::concepts::product_type<Dim> || static_step_v<S>) return slc;
       else return slicer {kwk::_, kwk::_, run_over(slc, to_int64(dim)).step};
     }
 
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Resolves the step of each slicer of a slice against its dimension
+
+      @param shp the sliced shape.
+      @param slicers the slicers, one per dimension.
+      @return the results of `axis_step`, one per dimension.
+    **/
+    //================================================================================================================
     template<typename Shape, typename Slicers>
     constexpr auto stepped(Shape const& shp, Slicers const& slicers)
     {
@@ -459,6 +623,19 @@ namespace kwk
           [](auto const& slc, auto const& dim) { return axis_step(dim, slc); }, slicers, shp);
     }
 
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Computes the first index of a slice along one dimension
+
+      A nested dimension gives one zero per axis. The index is a compile-time constant when the
+      slicer and the extent are static.
+
+      @param dim the extent of the dimension.
+      @param slc the slicer.
+      @return the first index.
+    **/
+    //================================================================================================================
     template<typename Dim, typename S> constexpr auto axis_origin(Dim const& dim, S const& slc)
     {
       if constexpr(kumi::concepts::product_type<Dim>) return kumi::map([](auto) { return 0; }, dim);
@@ -467,6 +644,8 @@ namespace kwk
       else return static_cast<kwk::config::index_type>(run_over(slc, to_int64(dim)).first);
     }
 
+    //! @ingroup kiwaku_developer_slicing
+    //! @brief Returns the coordinate of an `index_slicer`, the first index of its slice
     template<typename Dim, typename I>
     constexpr auto axis_origin(Dim const&, index_slicer<I> const& slc)
     {
@@ -607,7 +786,7 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup meta-utility
-    @brief The first `i` indices (0 to i)
+    @brief The first `i` indices
 
     @param i the count of leading indices.
     @return the slicer selecting `[0, i)`.

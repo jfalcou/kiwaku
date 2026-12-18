@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 760 230" width="760" height="230" role="img" aria-label="A buffer of eight cells: two cells of halo, four elements, two cells of halo, at the positions -2 to 5. The pointer given to kwk::source is the address of the element at position 0." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-accessor-halo-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <text x="150" y="28"><tspan class="code">kwk::extend&lt;2&gt;</tspan> over 4 elements</text>
+  <text x="30" y="105">buffer</text>
+  <text x="30" y="146">position</text>
+  <rect class="s2" x="150" y="80" width="62" height="40"/>
+  <text class="mid" x="181" y="146">−2</text>
+  <rect class="s2" x="212" y="80" width="62" height="40"/>
+  <text class="mid" x="243" y="146">−1</text>
+  <rect class="s1" x="274" y="80" width="62" height="40"/>
+  <text class="mid" x="305" y="146">0</text>
+  <rect class="s1" x="336" y="80" width="62" height="40"/>
+  <text class="mid" x="367" y="146">1</text>
+  <rect class="s1" x="398" y="80" width="62" height="40"/>
+  <text class="mid" x="429" y="146">2</text>
+  <rect class="s1" x="460" y="80" width="62" height="40"/>
+  <text class="mid" x="491" y="146">3</text>
+  <rect class="s2" x="522" y="80" width="62" height="40"/>
+  <text class="mid" x="553" y="146">4</text>
+  <rect class="s2" x="584" y="80" width="62" height="40"/>
+  <text class="mid" x="615" y="146">5</text>
+  <text class="mid t2" x="212" y="66">halo</text>
+  <text class="mid t1" x="398" y="66">elements</text>
+  <text class="mid t2" x="584" y="66">halo</text>
+  <line class="flow" x1="274" y1="196" x2="274" y2="124" marker-end="url(#kwk-accessor-halo-head)"/>
+  <text class="mid" x="274" y="216">pointer given to <tspan class="code">kwk::source</tspan></text>
+</svg>

@@ -40,6 +40,9 @@ namespace kwk::__
     return out;
   }
 
+  //! @ingroup kiwaku_developer_layout
+  //! @brief Returns the name of the field `I` of a labeled record, the digits of `I` for any other
+  //!        kind
   template<typename Kind, std::size_t I> consteval auto field_label()
   {
     if constexpr(kumi::concepts::record_type<Kind>)
@@ -47,7 +50,8 @@ namespace kwk::__
     else return positional_label<I>();
   }
 
-  // Value type of element `I` of a kind : a record's `field<Id,T>` unwrapped to its stored `T`.
+  //! @ingroup kiwaku_developer_layout
+  //! @brief The type of the field `I` of a record, without the `kumi::field` of a labeled record
   template<typename Parent, std::size_t I>
   using element_value_t =
       std::remove_cvref_t<kumi::result::field_value_of_t<kumi::element_t<I, Parent>>>;
@@ -85,13 +89,16 @@ namespace kwk::__
       : std::integral_constant<std::size_t, kumi::size_v<typename leaves_of<T>::type>>
   {
   };
+  //! @ingroup kiwaku_developer_layout
+  //! @brief The number of leaves of a kind, 1 for a scalar kind
   template<typename T> inline constexpr std::size_t leaf_count_v = leaf_count_of<T>::value;
 
   //================================================================================================================
   // Nested-kind descent : whether a product element exists, and re-basing a flattened leaf index
   // into its top-level element.
   //================================================================================================================
-  // Product with a product element : flat and non-product kinds are false.
+  //! @ingroup kiwaku_developer_layout
+  //! @brief Whether a field of a record is itself a record, `false` for a scalar kind
   template<typename R>
   inline constexpr bool has_nested_element_v = []()
   {
@@ -113,8 +120,16 @@ namespace kwk::__
     }(std::make_index_sequence<kumi::size_v<R>> {});
   }
 
-  // Index of the top-level element of `R` whose leaf span holds flattened leaf `J` (depth-first) ;
-  // precondition : `J < leaf_count_v<R>`.
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_layout
+    @brief Finds the field of a record that contains a flattened leaf
+
+    @tparam R the record.
+    @tparam J the index of the flattened leaf, depth first, less than `leaf_count_v<R>`.
+    @return the index of the field.
+  **/
+  //====================================================================================================================
   template<typename R, std::size_t J> consteval std::size_t top_element() noexcept
   {
     constexpr auto counts = element_leaf_counts<R>();
@@ -127,8 +142,16 @@ namespace kwk::__
     return counts.size() - 1;
   }
 
-  // Flattened leaf `J` re-based into its top-level element : minus the preceding elements' leaf
-  // counts.
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_layout
+    @brief Finds the index of a flattened leaf of a record inside the field that contains it
+
+    @tparam R the record.
+    @tparam J the index of the flattened leaf, depth first, less than `leaf_count_v<R>`.
+    @return the index of the leaf among the leaves of that field.
+  **/
+  //====================================================================================================================
   template<typename R, std::size_t J> consteval std::size_t local_leaf() noexcept
   {
     constexpr auto        counts = element_leaf_counts<R>();
@@ -139,12 +162,32 @@ namespace kwk::__
   }
 
   //================================================================================================================
-  // Flat leaf extraction from a *value* : `leafs_of(v)` / `leaf_refs_of(v)` give the flat
-  // depth-first scalar leaves (values / references).
+  /**
+    @ingroup kiwaku_developer_layout
+    @brief Extracts the values of the flat leaves of a record, depth first
+
+    @tparam Parent the type of the record.
+    @param v the record.
+    @return a tuple of the values of the scalar leaves.
+  **/
   //================================================================================================================
   template<typename Parent> constexpr auto                          leafs_of(auto const& v);
+
+  //================================================================================================================
+  /**
+    @ingroup kiwaku_developer_layout
+    @brief Extracts references to the flat leaves of a record, depth first
+
+    @tparam Parent the type of the record.
+    @param v the record.
+    @return a tuple of references to the scalar leaves.
+  **/
+  //================================================================================================================
   template<typename Parent> constexpr auto                          leaf_refs_of(auto const& v);
 
+  //! @ingroup kiwaku_developer_layout
+  //! @brief Extracts the flat leaves of the element `I` of a record, as references when `Ref` is
+  //!        `true`
   template<bool Ref, typename Parent, std::size_t I> constexpr auto element_leafs_of(auto const& v)
   {
     using E = element_value_t<Parent, I>;

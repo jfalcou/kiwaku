@@ -69,6 +69,8 @@ namespace kwk::__
     friend constexpr auto to_str(storage_order_id) { return kwk::str {"Storage Order"}; }
   };
 
+  //! @ingroup kiwaku_developer_layout
+  //! @brief Identifier of the option that names the layout of a collection
   struct layout_id : kumi::identifier<layout_id>
   {
     template<typename Layout> constexpr auto operator=(Layout&& l) const noexcept

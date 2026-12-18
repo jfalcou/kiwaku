@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 760 215" width="760" height="215" role="img" aria-label="kwk::shape {2_c, kwk::shape {3_c, 4_c}} has two entries, 2 and the shape (3, 4), so ndim is 2. It has three flat extents, 2, 3, and 4, so flat_ndim is 3, and size() is 2 times 3 times 4, 24." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-extents-nested-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <text class="code" x="30" y="28">kwk::shape {2_c, kwk::shape {3_c, 4_c}}</text>
+  <text x="30" y="89">entries</text>
+  <rect class="s1" x="170" y="64" width="50" height="40"/>
+  <text class="mid" x="195" y="89">2</text>
+  <rect class="group" x="250" y="56" width="140" height="56" rx="6"/>
+  <rect class="s1" x="265" y="64" width="50" height="40"/>
+  <text class="mid" x="290" y="89">3</text>
+  <rect class="s1" x="325" y="64" width="50" height="40"/>
+  <text class="mid" x="350" y="89">4</text>
+  <text x="30" y="179">flat extents</text>
+  <line class="flow" x1="195" y1="106" x2="195" y2="152" marker-end="url(#kwk-extents-nested-head)"/>
+  <rect class="s1" x="170" y="154" width="50" height="40"/>
+  <text class="mid" x="195" y="179">2</text>
+  <line class="flow" x1="290" y1="114" x2="290" y2="152" marker-end="url(#kwk-extents-nested-head)"/>
+  <rect class="s1" x="265" y="154" width="50" height="40"/>
+  <text class="mid" x="290" y="179">3</text>
+  <line class="flow" x1="350" y1="114" x2="350" y2="152" marker-end="url(#kwk-extents-nested-head)"/>
+  <rect class="s1" x="325" y="154" width="50" height="40"/>
+  <text class="mid" x="350" y="179">4</text>
+  <text class="code" x="460" y="89">ndim = 2</text>
+  <text class="code" x="460" y="167">flat_ndim = 3</text>
+  <text class="code" x="460" y="191">size() = 2 × 3 × 4 = 24</text>
+</svg>

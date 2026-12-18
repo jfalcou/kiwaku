@@ -115,12 +115,18 @@ namespace kwk
 
   namespace __
   {
+    //! @ingroup kiwaku_developer_layout
+    //! @brief The axis mapping of a row-major storage order, which gives the rank `p` in memory to
+    //!        the axis `p`
     struct row_major_mapping
     {
       static constexpr int operator()(int i, int) noexcept { return i; }
       constexpr bool       operator==(row_major_mapping const&) const noexcept = default;
     };
 
+    //! @ingroup kiwaku_developer_layout
+    //! @brief The axis mapping of a column-major storage order, which gives the rank `p` in memory
+    //!        to the axis `n - 1 - p` of a shape of `n` flat extents
     struct column_major_mapping
     {
       static constexpr int operator()(int i, int n) noexcept { return n - 1 - i; }

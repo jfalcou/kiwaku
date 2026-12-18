@@ -17,6 +17,8 @@ namespace kwk
 {
   namespace __
   {
+    //! @ingroup kiwaku_developer_accessor
+    //! @brief The rule of `kwk::clamp`, which maps each coordinate to the nearest index of its axis
     struct clamp_t
     {
       template<kumi::concepts::product_type P, auto... shp>

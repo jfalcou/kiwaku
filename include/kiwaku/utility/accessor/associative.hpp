@@ -35,9 +35,17 @@ namespace kwk
       friend constexpr auto to_str(finder_id) { return kwk::str {"Finder"}; }
     };
 
-    //====================================================================================================================
-    // associative_option<T> — wraps a finder strategy into the option system
-    //====================================================================================================================
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief The option that gives a finder to a collection
+
+      The class derives from the finder and adds the members of an option: the identifier of
+      `kwk::finder`, a label, and the member `finder()`, which returns the object itself.
+
+      @tparam T the type of the finder, which defines `key_type`, `index_type`, and `name()`.
+    **/
+    //==================================================================================================================
     template<typename T> struct associative_option : T
     {
       using element_type    = T;
@@ -74,6 +82,17 @@ namespace kwk
       }
     };
 
+    //====================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Finder resolving a key by a linear search in an array of keys
+
+      `resolve` returns the index of the first key equal to its argument, and `fallback` when no key
+      is equal.
+
+      @tparam Key the type of the keys.
+      @tparam N the number of keys.
+    **/
     //====================================================================================================================
     template<typename Key, std::size_t N> struct lookup
     {

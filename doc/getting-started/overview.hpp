@@ -29,11 +29,11 @@ a[kwk::slicer{..}]  // slice -> a borrowed sub-view aliasing `cube`
 ```
 
 The core design principle is **non-self-referential description**: no recursive "array of
-arrays" classes. Instead every collection is described declaratively from typed components
-(value backend, layout, topology, axes, accessor, kind; plus a finder for key-addressed
-spaces), and the concrete type is derived from that description — the same philosophy expressed
-in `doc/architecture/*.md`, where these pieces are grounded in Grothendieck-style constructions
-(fibred structures and sheaf-theoretic glueing of local specifications into a global object).
+arrays" classes. Every collection is described by typed components, its storage, its layout, its
+topology, and its accessor among them, and the concrete type is derived from that description.
+The [Developer Documentation](@ref kwk_developer) has a page for each component, and its
+[mathematical foundations](@ref kwk_dev_foundations) relate them to fiber bundles and to the
+gluing of local specifications into a global object.
 
 @section kwk_overview_scope Scope
 

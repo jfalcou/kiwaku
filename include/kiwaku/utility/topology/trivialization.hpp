@@ -40,9 +40,14 @@ namespace kwk
     //================================================================================================================
 
     /**
-      @brief Round `n` up to a multiple of `a` (a power of two, every caller passes an `alignof`)
+      @ingroup kiwaku_developer_space
+      @brief Rounds a number of bytes up to a multiple of an alignment
 
       \f$A_a(n) = \lceil n / a \rceil \, a\f$
+
+      @param n the number of bytes.
+      @param a the alignment, a power of two.
+      @return the smallest multiple of `a` that is at least `n`.
     **/
     constexpr std::size_t align_up(std::size_t n, std::size_t a) noexcept
     {
@@ -50,14 +55,23 @@ namespace kwk
     }
 
     /**
-      @brief The aligned prefix of leaf `I` within a `k`-element block of a product `Record`
+      @ingroup kiwaku_developer_space
+      @brief Computes the byte at which the values of a leaf start in a block of a record
+
+      A block has `k` consecutive values of each leaf, leaf after leaf, and the values of a leaf
+      start on the alignment of that leaf:
 
       \f$X_0 = 0, \quad X_{j+1} = A_{a_j}(X_j) + k \, s_j, \qquad \mathrm{ap}(R, I, k) =
       \begin{cases} A_{a_I}(X_I) & I < \lvert R \rvert \\ A_{a_{\max}}(X_{\lvert R \rvert}) &
       I = \lvert R \rvert \end{cases}\f$
 
-      with \f$s_j\f$ the \f$j\f$-th leaf's element size and \f$a_j\f$ its alignment. ONE fold serves
-    every origin, pitch and unit of a flat record (`k = 1`, `k = W`, `k = count`).
+      with \f$s_j\f$ the size of the leaf \f$j\f$ and \f$a_j\f$ its alignment.
+
+      @tparam Record the record.
+      @tparam I the index of the flattened leaf, or the number of leaves of the record.
+      @param k the number of values of each leaf in the block.
+      @return the byte of the first value of the leaf `I`. When `I` is the number of leaves, the
+              number of bytes of the block, rounded up to the largest alignment of a leaf.
     **/
     template<typename Record, std::size_t I>
     constexpr std::size_t aligned_prefix(kwk::config::position_type k) noexcept
@@ -102,11 +116,15 @@ namespace kwk
     //================================================================================================================
 
     /**
-      @brief The nesting depth of the flattened leaf `J` within the product `R`
+      @ingroup kiwaku_developer_space
+      @brief The nesting depth of a flattened leaf in a record
 
-      \f$\mathrm{depth}(R, J) = 0\f$ for a flat \f$R\f$, else \f$1 + \mathrm{depth}(R_{g_J}, j_J)\f$
-    with
-      \f$g_J\f$ the top-level element holding leaf `J` and \f$j_J\f$ the leaf re-based into it.
+      \f$\mathrm{depth}(R, J) = 0\f$ for a record without a nested record, else
+      \f$1 + \mathrm{depth}(R_{g_J}, j_J)\f$, with \f$g_J\f$ the top-level element of `R` that
+      contains the leaf `J` and \f$j_J\f$ the index of the leaf in that element.
+
+      @tparam R the record.
+      @tparam J the index of the flattened leaf.
     **/
     template<typename R, std::size_t J> struct depth
     {
@@ -119,6 +137,8 @@ namespace kwk
       static constexpr std::size_t value =
           1 + depth<element_value_t<R, top_element<R, J>()>, local_leaf<R, J>()>::value;
     };
+    //! @ingroup kiwaku_developer_space
+    //! @brief The nesting depth of the flattened leaf `J` in the record `R`
     template<typename R, std::size_t J> inline constexpr std::size_t depth_v = depth<R, J>::value;
 
     // One step of the descent : the top-level element of `R` containing the leaf `J`, with the
@@ -137,8 +157,21 @@ namespace kwk
       static constexpr std::size_t leaf = local_leaf<R, J>();
     };
 
-    // The record element and re-based leaf index at block level L : the descent of the record's
-    // nesting from the top (level `Top`) down to level L.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_space
+      @brief The record whose blocks of a level contain a flattened leaf
+
+      The member `type` is the record `R` at the level `Top`. One level below, it is the top-level
+      element of the record of the level above that contains the leaf, or that record itself when
+      it contains no record. The member `leaf` is the index of the leaf in `type`.
+
+      @tparam R the record of the region.
+      @tparam J the index of the flattened leaf in `R`.
+      @tparam L the index of the block level, at most `Top`.
+      @tparam Top the index of the outermost block level.
+    **/
+    //==================================================================================================================
     template<typename R, std::size_t J, std::size_t L, std::size_t Top> struct descent_at
     {
       static_assert(L < Top, "descent_at: level above the top");
@@ -158,8 +191,25 @@ namespace kwk
     // the region alone, so a sub-view keeps those of the collection it borrows.
     //================================================================================================================
 
-    // Whether the readout PACES the record's nesting against the shape's block levels : a nested
-    // record over a nested innermost group, and the interleaving walks at least one level.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_space
+      @brief Whether the block levels of a region follow the nesting of its record
+
+      A region is paced under three conditions:
+        - the record contains a record.
+        - the final extent of the shape is a shape whose own final extent is a shape.
+        - the interleaving groups the fields over a block level of the shape at least, which
+          `kwk::aos` never does.
+
+      Under `kwk::soa`, a paced region has a level per block level of the shape, without the
+      outermost level when the shape starts with an extent that is not a shape.
+
+      @tparam Record the record of the region.
+      @tparam Inter the interleaving of the storage order.
+      @tparam Shp the type of the shape.
+    **/
+    //==================================================================================================================
     template<typename Record, typename Inter, concepts::shape Shp>
     inline constexpr bool pacing_v =
         has_nested_element_v<Record> && innermost_nested_v<Shp> && Inter::template walk<Shp> > 0;
@@ -216,12 +266,19 @@ namespace kwk
     }
 
     /**
-      @brief The smallest stride that splits the axes into whole blocks of at least `count`
-    positions
+      @ingroup kiwaku_developer_space
+      @brief Finds the smallest step of a stride that divides a region into whole blocks
 
       \f$\ell = \min \{ s_b : \sum_{s_i < s_b} (e_i - 1) s_i < s_b, \, s_b \mid s_i \text{ for } s_i
-      \ge s_b, \, \prod_{s_i < s_b} e_i \ge \mathrm{count} \}\f$, 0 without any. An axis of extent 1
-      has one position and takes no part.
+      \ge s_b, \, \prod_{s_i < s_b} e_i \ge \mathrm{count} \}\f$: the axes with a smaller step stay
+      inside one block and count `count` positions at least together, and the step divides every
+      step that is not smaller. An axis of extent 1 has one position and takes no part.
+
+      @tparam M the number of flat axes.
+      @param extents the flat extents \f$e_i\f$, in the order of `strides`.
+      @param strides the flat steps \f$s_i\f$, in elements.
+      @param count the least number of positions of a block.
+      @return the step \f$\ell\f$, or 0 when no step satisfies the three conditions.
     **/
     template<std::size_t M>
     constexpr std::size_t block_boundary(std::array<std::size_t, M> const& extents,
@@ -262,10 +319,23 @@ namespace kwk
     }
 
     /**
-      @brief The flat span of the block level `L` : its boundary, or the whole region without any
+      @ingroup kiwaku_developer_space
+      @brief Computes one block level of a region, as a constant or as a stored value
 
-      It is a constant when the strides and the extents inside the block are static, and a stored
-      value otherwise.
+      The level is the step that `block_boundary` finds for the block level `L`. When it finds
+      none, the whole region is one block, and the level is the number of slots that the stride
+      spans over the shape, 1 at least.
+
+      The result is a `kwk::constant` in two cases, and a `kwk::config::size_type` otherwise:
+        - the stride and the shape are static.
+        - the stride is static, and `block_boundary` finds the level from the static extents alone.
+
+      @tparam Record the record of the region.
+      @tparam Inter the interleaving of the storage order.
+      @tparam L the index of the block level, innermost first.
+      @param shp the shape of the collection.
+      @param stride the stride of the collection.
+      @return the level, in elements.
     **/
     template<typename Record, typename Inter, std::size_t L, concepts::shape Shp, typename Stride>
     constexpr auto make_level([[maybe_unused]] Shp const&    shp,
@@ -287,7 +357,18 @@ namespace kwk
     }
 
     /**
-      @brief The block levels of a region, innermost first, in flat elements
+      @ingroup kiwaku_developer_space
+      @brief Computes the block levels of a region
+
+      A block level counts the elements after which the fields of a record alternate. The result
+      has the single constant level 1 when the fields alternate at each element, and no level when
+      each field is one run over the whole region.
+
+      @tparam Record the record of the region.
+      @tparam Inter the interleaving of the storage order.
+      @param shp the shape of the collection.
+      @param stride the stride of the collection.
+      @return a `compressed_tuple` of the levels, in elements, innermost first.
     **/
     template<typename Record, typename Inter, concepts::shape Shp, typename Stride>
     constexpr auto make_levels(Shp const& shp, Stride const& stride) noexcept
@@ -303,11 +384,19 @@ namespace kwk
     }
 
     /**
-      @brief Whether a window keeps each of its axes on one side of every block level
+      @ingroup kiwaku_developer_space
+      @brief Whether each axis of a view stays on one side of every block level of a region
 
       \f$(o \bmod \ell) + \sum_{s_i < \ell} (e_i - 1) s_i < \ell\f$ and \f$\ell \mid s_i\f$ for
-      \f$s_i \ge \ell\f$, for each level \f$\ell\f$ and the flat slot \f$o\f$ of the region at which
-      the window starts.
+      \f$s_i \ge \ell\f$, for each level \f$\ell\f$: the axes with a step smaller than a block stay
+      in the block where the view starts, and the other axes step by whole blocks. An axis of
+      extent 1 takes no part. An empty shape and a region without a level give `true`.
+
+      @param levels the block levels of the region.
+      @param shp the shape of the view, of flat extents \f$e_i\f$.
+      @param stride the stride of the view, of flat steps \f$s_i\f$ in elements of the region.
+      @param start the slot \f$o\f$ of the region where the view starts.
+      @return `true` when the view satisfies both conditions for every level.
     **/
     template<typename Levels, concepts::shape Shp, typename Stride>
     constexpr bool keeps_levels(Levels const& levels,
@@ -342,7 +431,8 @@ namespace kwk
     //================================================================================================================
 
     /**
-      @brief The aligned byte footprint of the record `R`'s sub-object at block level `L`
+      @ingroup kiwaku_developer_space
+      @brief Computes the number of bytes of one block of a record at a block level
 
       \f$u(R, L) = \begin{cases} \mathrm{ap}(R, \lvert R \rvert, \ell_L) & L = 0 \text{ or } R
       \text{ flat} \\ A_{a_R}(P_{\lvert R \rvert}(R, L)) & \text{nested} \end{cases}\f$
@@ -350,17 +440,31 @@ namespace kwk
       the flat leaves back-to-back at the finest level, the children's sub-blocks over that level
       otherwise, rounded up to the alignment \f$a_R\f$ of the record. A block of one element is the
       record in its C++ layout, each nested record with its own padding.
+
+      @tparam R the record.
+      @tparam L the index of the block level, innermost first.
+      @param levels the block levels of the region.
+      @return the number of bytes of the block.
     **/
     template<typename R, std::size_t L> constexpr std::size_t unit(auto const& levels) noexcept;
 
+    //! @ingroup kiwaku_developer_space
+    //! @brief The block levels of a single record
     using one_record =
         compressed_tuple<kwk::constant<std::size_t {1}>, kwk::constant<std::size_t {1}>>;
 
     /**
-      @brief The byte region of the record `R` over `W` elements, read at block level `L`
+      @ingroup kiwaku_developer_space
+      @brief Computes the number of bytes of a run of elements of a record at a block level
 
-      \f$r(R, W, L) = \lceil W / \ell_L \rceil \, u(R, L)\f$: the level's unit, repeated for every
-      \f$\ell_L\f$ elements of the `W`.
+      \f$r(R, W, L) = \lceil W / \ell_L \rceil \, u(R, L)\f$: the unit of the level, repeated for
+      every \f$\ell_L\f$ elements of `W`, the last block counted whole.
+
+      @tparam R the record.
+      @tparam L the index of the block level, innermost first.
+      @param W the number of elements.
+      @param levels the block levels of the region.
+      @return the number of bytes.
     **/
     template<typename R, std::size_t L>
     constexpr std::size_t region(std::size_t W, auto const& levels) noexcept
@@ -370,10 +474,17 @@ namespace kwk
     }
 
     /**
-      @brief The bytes of the first `G` elements of the nested record `R` in a block of level `L`
+      @ingroup kiwaku_developer_space
+      @brief Computes the bytes of the first fields of a nested record in a block
 
-      \f$P_0 = 0, \quad P_{G+1} = A_{a_G}(P_G) + r(R_G, \ell_L, L - 1)\f$, with \f$a_G\f$ the
-      alignment of the element \f$G\f$.
+      \f$P_0 = 0, \quad P_{G+1} = A_{a_G}(P_G) + r(R_G, \ell_L, L - 1)\f$, with \f$R_G\f$ the
+      top-level element \f$G\f$ of the record and \f$a_G\f$ its alignment.
+
+      @tparam R the record.
+      @tparam L the index of the block level, 1 at least.
+      @tparam G the number of top-level elements counted.
+      @param levels the block levels of the region.
+      @return the number of bytes \f$P_G\f$.
     **/
     template<typename R, std::size_t L, std::size_t G>
     constexpr std::size_t elements_prefix(auto const& levels) noexcept
@@ -428,10 +539,18 @@ namespace kwk
     //================================================================================================================
 
     /**
-      @brief The origin of leaf `J` in the region
+      @ingroup kiwaku_developer_space
+      @brief Computes the byte at which the values of a leaf start in a region
 
-      The aligned prefix of the leaf in the outermost block, or in the whole region of `span` flat
-      elements without any block level.
+      The origin is the aligned prefix of the leaf in the outermost block, or in the whole region
+      of `span` slots without any block level. It is a `kwk::constant` when the region has block
+      levels that are all constants.
+
+      @tparam Record the record of the region.
+      @tparam J the index of the flattened leaf.
+      @param levels the block levels of the region.
+      @param span the number of slots of the region, read without a block level alone.
+      @return the origin, in bytes from the start of the region.
     **/
     template<typename Record, std::size_t J, typename Levels>
     constexpr auto origin([[maybe_unused]] Levels const& levels,
@@ -445,13 +564,20 @@ namespace kwk
     }
 
     /**
-      @brief The byte step of leaf `J` from the start of the region to the flat slot `slot`
+      @ingroup kiwaku_developer_space
+      @brief Computes the byte step of a leaf from the start of a region to a slot
 
       \f$\mathrm{step}_J(k) = \sum_{L = p}^{T} q_L \, u_L + r \, \lvert J \rvert\f$, where \f$q_L\f$
       is the number of blocks of level \f$L\f$ in the rest of \f$k\f$ by the coarser levels,
       \f$u_L\f$ the footprint of one block of the sub-object of the leaf at that level, \f$p =
       \max (T - \mathrm{depth}(J), 0)\f$ the finest level that separates the leaf from its siblings,
       and \f$r\f$ the rest by the level \f$p\f$.
+
+      @tparam Record the record of the region.
+      @tparam J the index of the flattened leaf.
+      @param levels the block levels of the region.
+      @param slot the slot, in elements from the start of the region.
+      @return the byte step of the leaf.
     **/
     template<typename Record, std::size_t J, typename Levels>
     constexpr std::size_t step([[maybe_unused]] Levels const& levels,
@@ -478,9 +604,15 @@ namespace kwk
     }
 
     /**
-      @brief The flat slot whose first leaf is `bytes` bytes after the start of the region
+      @ingroup kiwaku_developer_space
+      @brief Computes the slot whose first leaf is a number of bytes after the start of a region
 
-      The inverse of the byte step of the first leaf.
+      The function is the inverse of the byte step of the first leaf.
+
+      @tparam Record the record of the region.
+      @param levels the block levels of the region.
+      @param bytes the byte step of the first leaf at the slot.
+      @return the slot.
     **/
     template<typename Record, typename Levels>
     constexpr std::size_t slot_at(Levels const& levels, std::size_t bytes) noexcept
@@ -503,10 +635,19 @@ namespace kwk
     }
 
     /**
-      @brief The byte step of leaf `J` to a position, axis by axis
+      @ingroup kiwaku_developer_space
+      @brief Computes the byte step of a leaf from the start of a region to a position, axis by
+             axis
 
       \f$\sum_i p_i \, \mathrm{step}_J(s_i)\f$, modulo \f$2^{64}\f$ so that a negative coordinate
       steps backward.
+
+      @tparam Record the record of the region.
+      @tparam J the index of the flattened leaf.
+      @param levels the block levels of the region.
+      @param position the coordinates \f$p_i\f$ of an element, counted from 0.
+      @param stride the step \f$s_i\f$ of each axis, in elements.
+      @return the byte step of the leaf.
     **/
     template<typename Record, std::size_t J, typename Levels, typename Position, typename Stride>
     constexpr std::size_t
@@ -544,15 +685,24 @@ namespace kwk
     }();
 
     /**
-      @brief The element stride of the view of leaf `J`
+      @ingroup kiwaku_developer_space
+      @brief Computes the stride of the view of one leaf of a collection of records
 
-      The byte step of the leaf along each axis over the size of the leaf, nested as the shape,
-      rounded down along an axis of extent 1. An empty domain has no position to place, so it takes
-      the canonical stride of the shape.
+      Each step is the byte step of the leaf along an axis over the size of the leaf, rounded down
+      along an axis of extent 1. The size of the leaf divides the byte step of every other axis,
+      which a `static_assert` checks over static types and a `KIWAKU_ASSUME` otherwise. An empty
+      shape has no position to place, so it takes the canonical stride of the shape.
 
-      It is fully static over a static shape, static strides and static block levels.
+      The stride is fully static over a static shape, static strides and static block levels.
 
+      @tparam Record the record of the collection.
+      @tparam J the index of the flattened leaf.
       @tparam Order the storage order of the view.
+      @param levels the block levels of the region.
+      @param shp the shape of the collection.
+      @param parent_stride the stride of the collection.
+      @param order the storage order of the view.
+      @return the stride, in elements of the leaf, nested as the shape.
     **/
     template<typename Record,
              std::size_t J,
@@ -600,10 +750,16 @@ namespace kwk
     }
 
     /**
-      @brief The byte size of a region of `span` flat elements
+      @ingroup kiwaku_developer_space
+      @brief Computes the number of bytes of a region of records
 
-      The footprint of its outermost blocks, the last one whole, or one run per leaf without any
-      block level.
+      The region takes the bytes of its outermost blocks, with the last one counted whole. Without
+      any block level, it takes one run per leaf.
+
+      @tparam Record the record of the region.
+      @param levels the block levels of the region.
+      @param span the number of slots of the region.
+      @return the number of bytes, 0 for a span of 0.
     **/
     template<typename Record, typename Levels>
     constexpr std::size_t region_bytes([[maybe_unused]] Levels const& levels,

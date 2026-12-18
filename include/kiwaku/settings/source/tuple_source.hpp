@@ -60,7 +60,8 @@ namespace kwk::__
   template<kwk::concepts::pointer... P>
   tuple_option(kumi::tuple<P...>) -> tuple_option<kumi::tuple<P...>>;
 
-  // Helper to retrieve the per-field source pointers of a tuple_option
+  //! @ingroup kiwaku_developer_builder
+  //! @brief Returns the pointers of a source with one pointer per field, as a `kumi::tuple`
   template<typename POINTERS> constexpr auto source_pointer(tuple_option<POINTERS> const& source)
   {
     return source.data();

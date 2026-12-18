@@ -43,8 +43,17 @@ namespace kwk::__
     return map;
   }
 
-  // Empty-product base, distinct per instantiation : a shared kumi::tuple<> base would block the
-  // EBO of two.
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_layout
+    @brief The empty base of a `compressed_tuple` whose types are all empty
+
+    The class is distinct for each list of types: two bases of one type, such as `kumi::tuple<>`,
+    cannot both take no storage in the same object.
+
+    @tparam Ts the types of the `compressed_tuple`.
+  **/
+  //====================================================================================================================
   template<typename... Ts> struct empty_product
   {
     template<typename... Us> constexpr empty_product(Us&&...) noexcept {}
@@ -56,6 +65,23 @@ namespace kwk::__
                                        decltype(kumi::filter_not<std::is_empty>(
                                            std::declval<kumi::tuple<Ts...>>()))>;
 
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_layout
+    @brief A tuple that stores its elements of non-empty type alone
+
+    A shape stores its extents in this tuple, and so do a stride for its steps and a region for
+    its block levels. A value known at compile time is an element of empty type, a `kwk::constant`
+    for instance, which takes no storage. For that element, `get<I>` returns a default-constructed
+    object. It returns the stored value for every other element.
+
+    The static member `mapping` gives each element its index among the stored elements, or -1
+    when its type is empty. The constructor converts each argument to the type of its stored
+    element. A `KIWAKU_ASSUME` checks that an integral argument fits in that type.
+
+    @tparam Ts the type of each element.
+  **/
+  //====================================================================================================================
   template<typename... Ts> struct compressed_tuple : mixed_type<Ts...>
   {
     using base_tuple                  = kumi::tuple<Ts...>;
@@ -196,6 +222,19 @@ namespace kwk::__
     else return kumi::index<t>;
   }
 
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_layout
+    @brief Nests the elements of a product type as another product type is nested
+
+    The elements of `t` are flattened and regrouped with the nesting of `Target`. The result has
+    the size of `T`, which a `static_assert` checks, and is `t` converted by `std::bit_cast`.
+
+    @tparam Target the product type that gives the nesting, with as many leaves as `T`.
+    @param t the product type to convert.
+    @return the elements of `t`, nested as `Target`.
+  **/
+  //====================================================================================================================
   template<kumi::concepts::product_type Target, kumi::concepts::product_type T>
   [[nodiscard]] KIWAKU_ABI constexpr decltype(auto) layout_cast(T&& t) noexcept
   {

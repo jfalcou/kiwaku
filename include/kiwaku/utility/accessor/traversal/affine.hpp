@@ -19,8 +19,17 @@ namespace kwk
 {
   namespace __
   {
-    // The default sink : the (flattened) position dotted with the (flattened) stride — always the
-    // plain 0-based dot (the base folds in via `resolve`).
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief The affine sink of a pipeline
+
+      The sink is the one of a collection built without `kwk::traversal`. Its call operator takes
+      a position with integral coordinates and a stride, and returns the slot: the sum of the
+      products of each flattened coordinate by the flattened step of its axis, each factor
+      converted to `kwk::config::position_type`. The sink never reads the shape.
+    **/
+    //==================================================================================================================
     struct affine_t
     {
       // The sink is its own value : it may travel in the option bag as the explicit

@@ -17,6 +17,16 @@
 
 namespace kwk::__
 {
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief The source option that stores a pointer
+
+    The member `data()` returns the pointer, and `value_type` is the type it points to.
+
+    @tparam P the type of the pointer.
+  **/
+  //====================================================================================================================
   template<kwk::concepts::pointer P> struct pointer_option : source_option<std::remove_pointer_t<P>>
   {
     using type        = P;
@@ -42,7 +52,8 @@ namespace kwk::__
   // Pointer option deduction guide
   template<kwk::concepts::pointer P> pointer_option(P p) -> pointer_option<P>;
 
-  // Helper to retrieve the pointer of a pointer_option
+  //! @ingroup kiwaku_developer_builder
+  //! @brief Returns the pointer that a pointer source stores
   template<typename P> constexpr auto source_pointer(pointer_option<P> const& source)
   {
     return source.data();

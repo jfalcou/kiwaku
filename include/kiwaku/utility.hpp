@@ -19,6 +19,14 @@ namespace kwk
       @defgroup meta-utility Meta-programming Utilities
       @brief    Meta-programming utilities
     @}
+
+    @defgroup kiwaku_developer_slicing Slicing
+    @brief Types and functions resolving a slicer against an extent
+
+    A slicer selects indices along an axis by a start, a stop, and a step. The functions resolve
+    it against the extent of the axis to a run, which has a first index, a count, and a step. The
+    subscript of a [layout](@ref kwk_dev_layout) calls them to compute the shape, the stride, and
+    the first position of a slice.
   **/
   //====================================================================================================================
 }

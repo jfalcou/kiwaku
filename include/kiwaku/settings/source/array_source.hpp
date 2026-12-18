@@ -70,7 +70,8 @@ namespace kwk::__
   template<kwk::concepts::contiguous_static_range R>
   inline constexpr bool expiring_source_v<array_option<R>> = !std::ranges::borrowed_range<R>;
 
-  // Helper to retrieve the pointer to the beginning of an array_option
+  //! @ingroup kiwaku_developer_builder
+  //! @brief Returns the pointer to the first element of an array source
   template<typename T> constexpr auto source_pointer(array_option<T> const& source)
   {
     return source.data();

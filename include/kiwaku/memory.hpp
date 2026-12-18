@@ -18,6 +18,17 @@ namespace kwk
   //! ## Example:
   //! @include doc/memory.cpp
   //====================================================================================================================
+
+  //====================================================================================================================
+  //! @defgroup kiwaku_developer_storage Storage
+  //! @brief Traits selecting the backend of a blob and describing the elements a collection writes
+  //!
+  //! The [storage](@ref kwk_dev_storage) of a collection is a blob, whose template argument selects
+  //! a backend. `as_storage_t` is that backend, and two traits tell whether a blob owns its region
+  //! and whether the region is inside the object. The remaining traits describe the elements that
+  //! `kwk::copy` and `kwk::fill` write: whether the collection accepts the assignment, and whether
+  //! the assignment is `noexcept`.
+  //====================================================================================================================
 }
 
 #include <kiwaku/detail/detail.hpp>

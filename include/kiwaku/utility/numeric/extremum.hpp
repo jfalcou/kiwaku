@@ -21,6 +21,18 @@ namespace kwk
 {
   namespace __
   {
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Converts a value to the signed 64-bit domain, clamped to a quarter of it
+
+      The result is between `-INT64_MAX / 4` and `INT64_MAX / 4`. The end of a run whose bounds and
+      step are such values is in the domain.
+
+      @param v the value, or a compile-time constant of that value.
+      @return the clamped value.
+    **/
+    //================================================================================================================
     template<typename T> constexpr std::int64_t to_int64(T v) noexcept
     {
       constexpr std::int64_t top = std::numeric_limits<std::int64_t>::max() / 4;
@@ -32,6 +44,9 @@ namespace kwk
       else return std::clamp(static_cast<std::int64_t>(v), -top, top);
     }
 
+    //! @ingroup kiwaku_developer_slicing
+    //! @brief Converts an unsigned operand of the arithmetic of an extremum to the signed 64-bit
+    //!        domain
     template<typename T> constexpr auto signed_operand(T v) noexcept
     {
       if constexpr(std::unsigned_integral<T>) return to_int64(v);

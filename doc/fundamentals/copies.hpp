@@ -3,15 +3,15 @@
 
 @page kwk_copies Copies and views
 
-KIWAKU makes the same borrow-vs-own distinction as NumPy at the type level: a collection either
-**borrows** caller-provided memory (`view`) or **owns** fresh storage (`table`). Every slice or
-tile of either is itself a *borrowing view* that aliases the parent.
+At the type level, **KIWAKU** makes the same distinction as NumPy between borrowing and owning:
+a collection either **borrows** caller-provided memory (`view`) or **owns** fresh storage
+(`table`). Every slice or tile of either is itself a *borrowing view* that aliases the parent.
 
 @section kwk_copies_none No copy at all
 
-**A `view` never copies and never allocates.** It wraps a caller-provided source (C array,
-`std::array`, contiguous range, or raw pointer) and adds shape, stride and accessor — its size
-is a couple of pointers, independent of the data:
+A `view` **never copies and never allocates**. It wraps a caller-provided source (C array,
+`std::array`, contiguous range, or raw pointer) and adds shape, stride and accessor. Its size is
+a couple of pointers, independent of the data:
 
 ```cpp
 #include <kiwaku/kiwaku.hpp>
@@ -23,13 +23,13 @@ auto  v        = kwk::view(kwk::source = buffer, kwk::shape{6_c});
 
 Reading and writing go straight to `buffer`.
 
-- Every indexed sub-view (slice, tile, per-field fibre) is also **no-copy**.
-- Slices and tiles alias the parent — modifying one is visible in all aliases.
+- Every indexed sub-view (slice, tile, per-field fiber) is also **no-copy**.
+- Slices and tiles alias the parent: modifying one is visible in all aliases.
 - There is no way to slice and get a copy unless you explicitly ask for an owning result.
 
 @section kwk_copies_shallow View or shallow copy
 
-Copying the **value** of a view is shallow — both objects share the same descriptor:
+Copying the **value** of a view is shallow, and both objects share the same descriptor:
 
 ```cpp
 auto v  = kwk::view(kwk::source = buffer, kwk::shape{6_c});
@@ -41,20 +41,24 @@ There is **no copy-on-write** ownership. Ownership is an either/or:
 - `view` borrows
 - `table` owns
 
-An owning `table` is **move-only** — copying the value does not compile:
+Copying a `table` copies its elements. The copy has a storage of its own and never aliases its
+source:
 
 ```cpp
-auto t = kwk::table(kwk::source = buffer, kwk::shape{n});
-// auto u = t;   // does NOT compile: owning handle is move-only
+auto t = kwk::table(kwk::source = buffer, kwk::shape{6_c});
+auto u = t;             // deep copy: u owns six elements of its own
+u[0] = 42;              // t[0] and buffer[0] keep their value
 ```
 
-Use a borrowed view to share owned data through a shareable handle.
+A view over a table shares its elements, where a copy of the table duplicates them.
 
 @section kwk_copies_deep Deep copy
 
-Two paths to an independent owning copy:
+Three paths to an independent owning copy:
 
-**At construction** — `kwk::table` with a source allocates and copies:
+The **copy of a table**, by its copy constructor or its copy assignment, copies every element.
+
+A table built **at construction** from a source allocates and copies:
 
 ```cpp
 float  buffer[4] = {1, 2, 3, 4};
@@ -68,7 +72,7 @@ static and its region spans at most `kwk::config::stack_limit()` bytes, and on t
 A table built with `kwk::allocator = kwk::heap` stores its elements on the heap and keeps its
 static shape. Each storage is a fresh, independent copy.
 
-**After construction** — `kwk::copy` copies every cell element-wise:
+`kwk::copy` copies every cell element-wise **after construction**:
 
 ```cpp
 auto src = kwk::view(kwk::source = buffer, kwk::shape{4_c});
@@ -82,16 +86,16 @@ kwk::copy(dst, src);                      // dst[i] = src[i] for every i
 
 | NumPy             | KIWAKU spelling                      | Semantics                        |
 |-------------------|--------------------------------------|----------------------------------|
-| `np.asarray(buf)` | `kwk::view(kwk::source = buf, ...)`  | borrow; **no copy**, no allocation |
-| slice / tile      | `v[sl]` / `v[i,...]`                 | borrow; aliasing sub-view, **no copy**
-| | value copy of a view | `auto w = v;`                     | shallow copy of the descriptor; both
-alias | | value copy of an owning table | *(not allowed)*        | owning handle is move-only | |
-`a.copy()`        | `kwk::table(kwk::source = a, ...)`   | owns a fresh, independent copy  | | `b[:]
-= a[:]`     | `kwk::copy(dst, src)`                | element-wise deep copy          | | const
-source      | `kwk::source = cref`                 | borrowed but compile-time read-only |
+| `np.asarray(buf)` | `kwk::view(kwk::source = buf, ...)`  | borrows, without a copy or an allocation |
+| slice or tile     | `v[sl]` or `v[i,...]`                | borrows, the sub-view aliases its parent |
+| `w = v.view()`    | `auto w = v;` on a view              | shallow copy of the descriptor, `w` aliases `v` |
+| `u = t.copy()`    | `auto u = t;` on a table             | deep copy, `u` owns its elements |
+| `a.copy()`        | `kwk::table(kwk::source = a, ...)`   | owns a fresh, independent copy |
+| `b[:] = a[:]`     | `kwk::copy(dst, src)`                | element-wise deep copy |
+| const source      | `kwk::source = cref`                 | borrowed and read-only at compile time |
 
-Rule of thumb: **construct with `view` to borrow, `table` to own, slice to borrow a region**.
-Deep copies happen only at `table` construction or through `kwk::copy` — never implicitly behind
-indexing.
+A `view` borrows, a `table` owns, and a slice borrows a region of either. A deep copy happens
+when a table is built from a source, when a table is copied, and through `kwk::copy`, never
+behind an index or a slice.
 
 **/

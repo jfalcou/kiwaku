@@ -24,7 +24,9 @@ namespace kwk::__
     static constexpr auto                  name() { return Name; }
   };
 
-  // Enumerated : a flag with a bitfield position (enumerated_value drives the bitmask).
+  //! @ingroup kiwaku_developer_builder
+  //! @brief The base class of an option that is a flag, stored as the bit `ID` of the flags of a
+  //!        bag
   template<kumi::str Name, typename T, int ID> struct enumerated : flag<Name, T>
   {
     static constexpr int enumerated_value = ID;
@@ -68,7 +70,6 @@ namespace kwk::__
     using element_type = typename std::remove_cvref_t<T>::element_type;
   };
 
-  // The Maybe monad : a kwk option lifted into it.
   template<typename T> struct maybe;
 
   // Detection of the `maybe` monad (the `or_else` fallback lift keys on it).
@@ -80,6 +81,26 @@ namespace kwk::__
   };
   template<typename T> inline constexpr bool is_maybe_v = is_maybe<T>::value;
 
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief The result of the lookup of an option in a bag, a value or nothing
+
+    `maybe<T>` stores the value of the option in its member `value`, whereas `maybe<void>` is
+    empty and stands for an absent option. The static member `has_value` distinguishes the two
+    cases at compile time, so that each member function instantiates the code of its own case:
+      - `value_or(u)` returns `value` when the option is present, and `u` otherwise.
+      - `or_else(f, args...)` returns a `maybe` around `value` when the option is present.
+        Otherwise it returns the result of `f(args...)`, wrapped in a `maybe` unless that result
+        already is a `maybe`.
+      - `transform(f)` returns a `maybe` around `f(value)` when the option is present, and a
+        `maybe<void>` otherwise.
+      - `as_tuple()` returns a tuple that contains `value` when the option is present, and an
+        empty tuple otherwise.
+
+    @tparam T the type of the value, `void` without a value.
+  **/
+  //====================================================================================================================
   template<typename T>
   struct KIWAKU_STRUCT_ABI maybe
       : maybe_binder_t<T>

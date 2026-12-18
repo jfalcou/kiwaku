@@ -21,8 +21,18 @@ namespace kwk
 {
   namespace __
   {
-    // Storage form per extent : product verbatim, wildcard → `size_type`, other constant. Declared,
-    // never defined (`decltype` only).
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief The declaration whose type is the stored form of one extent of a shape or of a stride
+
+      The variable template is declared and never defined: `kwk::as_normalized_dimension_t` reads
+      its type alone. A wildcard is stored as a `kwk::config::size_type`, a nested extent as
+      itself, and any other value as the `kwk::constant` of that value.
+
+      @tparam N the extent, as a template argument of a shape or of a stride.
+    **/
+    //==================================================================================================================
     template<auto N> extern constant<N>                              normalize_dimension;
 
     template<kumi::concepts::product_type auto N> extern decltype(N) normalize_dimension<N>;
@@ -64,8 +74,9 @@ namespace kwk
 
   namespace __
   {
-    // The `compressed_tuple` of the normalized forms of a pack of extents : a shape/stride's
-    // storage type (static ones EBO away).
+    //! @ingroup kiwaku_developer_layout
+    //! @brief The base class of a shape and of a stride: the `compressed_tuple` of the stored
+    //!        forms of a pack of extents
     template<kwk::concepts::deep_extent auto... Extents>
     using as_sequence_t =
         decltype(kwk::__::compressed_tuple(std::declval<as_normalized_dimension_t<Extents>>()...));

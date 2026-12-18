@@ -75,7 +75,9 @@ namespace kwk
 
   namespace __
   {
-    // The bag names a freshly-owned region : the builder's table-versus-view fact.
+    //! @ingroup kiwaku_developer_builder
+    //! @brief Whether a bag owns its region: it contains `kwk::allocator` or the mark that
+    //!        `kwk::table` appends
     template<typename Bag>
     inline constexpr bool owns_region_of =
         decltype(get<kwk::__::deduce_allocator>(std::declval<Bag const&>()))::has_value ||

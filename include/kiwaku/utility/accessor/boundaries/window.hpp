@@ -17,6 +17,19 @@ namespace kwk
 {
   namespace __
   {
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief The option that gives a boundary to a collection, which `kwk::bounds` returns
+
+      The class derives from the rule and is the boundary stage of the pipeline, with the call
+      operator and the member `domain` of the rule. `kwk::is_restriction_v` and
+      `kwk::is_extension_v` of the option are the traits `is_restriction_leaf_v` and
+      `is_extension_leaf_v` of the rule.
+
+      @tparam T the class of the rule.
+    **/
+    //==================================================================================================================
     template<typename T> struct boundary_option : T
     {
       using element_type    = T;
@@ -41,9 +54,12 @@ namespace kwk
       }
     };
 
-    // Leaf-role keys : false by default, specialized by the projection rules (restrictions.hpp) and
-    // the widening rules (extensions.hpp).
+    //! @ingroup kiwaku_developer_accessor
+    //! @brief Whether a rule given to `kwk::bounds` maps every position into the extents, `false`
+    //!        unless specialized
     template<typename T> inline constexpr bool is_restriction_leaf_v = false;
+    //! @ingroup kiwaku_developer_accessor
+    //! @brief Whether a rule given to `kwk::bounds` widens the extents, `false` unless specialized
     template<typename T> inline constexpr bool is_extension_leaf_v   = false;
   }
 
@@ -90,8 +106,19 @@ namespace kwk
 
   namespace __
   {
-    // Assemble a window from a base and per-leaf lengths : the unit stride keeps the box an *index*
-    // domain, not a physical memory layout.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Builds the window of the positions that a boundary accepts
+
+      The box of the window is a set of positions and describes no memory, so its stride has the
+      step 1 along every axis.
+
+      @param base the first accepted position, a coordinate per axis.
+      @param lengths the number of accepted positions along each axis.
+      @return a `kwk::window` of base `base`, whose box is a layout of shape `lengths`.
+    **/
+    //==================================================================================================================
     template<kumi::concepts::product_type Base, kumi::concepts::product_type Lengths>
     constexpr auto make_window(Base base, Lengths lengths)
     {
@@ -101,8 +128,19 @@ namespace kwk
       };
     }
 
-    // Assemble the identity window from per-leaf origin/length transforms : `origin` and
-    // `length` are leaf maps over the (possibly nested) shape.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Builds the window of a boundary from the extents of a shape
+
+      @param sh the shape.
+      @param origin the function that returns the first accepted position along an axis from the
+             extent of that axis.
+      @param length the function that returns the number of accepted positions along an axis from
+             the extent of that axis.
+      @return the `kwk::window` that `make_window` builds from both results, nested as the shape.
+    **/
+    //==================================================================================================================
     template<kwk::concepts::shape Shape, typename OriginF, typename LengthF>
     constexpr auto identity_window(Shape const& sh, OriginF origin, LengthF length)
     {

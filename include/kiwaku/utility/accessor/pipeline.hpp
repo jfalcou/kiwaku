@@ -30,8 +30,19 @@ namespace kwk
 {
   namespace __
   {
-    // The index origin : one static (NTTP, EBO'd away) or dynamic (`kwk::_`) extent per flat axis ;
-    // a single extent is uniform-broadcast, the empty carrier is the 0-based default.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief The base index that a pipeline subtracts from each coordinate
+
+      A base known at compile time is a template argument and takes no storage, and a base written
+      `kwk::_` is stored at run time. A pipeline without a base index has the empty `base_t<>`,
+      whose base is 0. The functions of the pipeline read the first base alone and apply it to
+      every axis.
+
+      @tparam Ns the base of each flat axis, or a single base.
+    **/
+    //==================================================================================================================
     template<concepts::deep_extent auto... Ns> struct base_t : __::as_sequence_t<Ns...>
     {
       using storage_type = __::as_sequence_t<Ns...>;

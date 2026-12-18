@@ -114,8 +114,18 @@ namespace kwk
       }
     }
 
-    // Rebuild the nested structure (tuple or labeled record) of `Parent` from the flat leaf
-    // reference tuple `refs`, starting at leaf index `Base`.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief Nests a flat tuple of references to leaves as a record is nested
+
+      @tparam Parent the record, a tuple or a labeled record.
+      @tparam Base the index, in `refs`, of the first leaf of the record.
+      @param refs the references to the leaves, depth first.
+      @return a `kumi::record` for a labeled record and a `kumi::tuple` otherwise, with one
+              reference per leaf, each nested record nested in turn.
+    **/
+    //==================================================================================================================
     template<typename Parent, std::size_t Base, typename RefTuple>
     constexpr auto build_nested(RefTuple const& refs)
     {

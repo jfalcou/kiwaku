@@ -32,6 +32,24 @@ namespace kwk
   **/
   //====================================================================================================================
 
+  //====================================================================================================================
+  /**
+    @defgroup kiwaku_developer_layout Layouts
+    @brief Classes of a layout and functions flattening a nested shape or a nested record
+
+    A [layout](@ref kwk_dev_layout) is the pair of the [shape and the stride](@ref kwk_dev_extents)
+    of a collection. Its axes and its storage order are components of the collection too.
+
+    The classes are the layout, the tuple that stores extents or steps, the axes, and the axis
+    mappings of a storage order.
+
+    The functions are of three kinds:
+    - the shape and the stride that a partial index leaves are computed from those of a collection.
+    - every step of a stride is multiplied or divided by a factor.
+    - a nested shape or a nested [record](@ref kwk_dev_record) is flattened to its leaves.
+  **/
+  //====================================================================================================================
+
   namespace __
   {
     // Drop K leaves from the front, preserving the nested structure of the remainder : the
@@ -100,6 +118,8 @@ namespace kwk
       }
     }
 
+    //! @ingroup kiwaku_developer_layout
+    //! @brief The number of flat axes before the dimension `I` of a nested shape
     template<typename T, std::size_t I>
     inline constexpr std::size_t leading_rank_v = []<std::size_t... J>(std::index_sequence<J...>)
     {
@@ -107,14 +127,45 @@ namespace kwk
               kumi::size_v<kumi::result::flatten_all_t<kumi::tuple<kumi::element_t<J, T>>>>);
     }(std::make_index_sequence<I> {});
 
-    // Compute the remaining inner shape / stride as well-formed kwk objects : the K == G remainder
-    // is passed through, since `as_shape` / `as_stride` would unwrap the sole wrapper.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief Computes the shape that a partial index of a collection leaves
+
+      The first `K` flat extents are removed. When the final top-level extent of `s` is nested, the
+      result depends on the extents that remain:
+        - with extents before the nested extent, the result keeps the nesting of `s`.
+        - with the whole nested extent alone, the result has it as its single top-level extent.
+        - with a part of the nested extent, the result is flat.
+
+      @tparam K the number of indices, each of which removes a flat extent.
+      @param s the shape of the collection.
+      @return the shape of the elements that the partial index selects.
+    **/
+    //==================================================================================================================
     template<std::size_t K, kwk::concepts::shape Shape> constexpr auto inner_shape(Shape const& s)
     {
       auto r = subview_renest<K, __::shape_t>(s);
       if constexpr(is_group_remainder<K, Shape>) return r;
       else return kwk::as_shape(r);
     }
+
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief Computes the stride that a partial index of a collection leaves
+
+      The first `K` flat steps are removed. When the final top-level step of `s` is nested, the
+      result depends on the steps that remain:
+        - with steps before the nested step, the result keeps the nesting of `s`.
+        - with the whole nested step alone, the result has it as its single top-level step.
+        - with a part of the nested step, the result is flat.
+
+      @tparam K the number of indices, each of which removes a flat step.
+      @param s the stride of the collection.
+      @return the stride of the elements that the partial index selects.
+    **/
+    //==================================================================================================================
     template<std::size_t K, kwk::concepts::stride Stride>
     constexpr auto inner_stride(Stride const& s)
     {
@@ -123,7 +174,16 @@ namespace kwk
       else return kwk::as_stride(r);
     }
 
-    // Recursively multiply every *leaf* stride by a factor, preserving the nesting structure.
+    //==================================================================================================================
+    /**
+      @var scale_stride
+      @ingroup kiwaku_developer_layout
+      @brief Multiplies every step of a stride by a factor and keeps its nesting
+
+      The tensor product `A * B` of two layouts calls `scale_stride(s, f)` with the stride of `A`
+      and the number of elements of `B`.
+    **/
+    //==================================================================================================================
     struct scale_stride_
     {
       template<typename V, typename F> static constexpr auto leaf(V const& v, F f)
@@ -144,8 +204,16 @@ namespace kwk
       }
     } inline constexpr scale_stride;
 
-    // Recursively divide every *leaf* stride by a factor, preserving the nesting structure (inverse
-    // of `scale_stride`, used by the tiled divide `operator/`).
+    //==================================================================================================================
+    /**
+      @var unscale_stride
+      @ingroup kiwaku_developer_layout
+      @brief Divides every step of a stride by a factor and keeps its nesting
+
+      The division `A / B` of two layouts calls `unscale_stride(s, f)` with the first block of the
+      stride of `A` and the number of elements of `B`.
+    **/
+    //==================================================================================================================
     struct unscale_stride_
     {
       template<typename V, typename F> static constexpr auto leaf(V const& v, F f)
@@ -199,8 +267,21 @@ namespace kwk
       kwk::config::size_type stride;
     };
 
-    // Whether a (shape, stride) pair is a compact mapping : a bijection onto `[0, size)` — the
-    // mixed-radix rule's stride-prefix test, no ordering needed.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief Whether a shape and a stride form a compact layout
+
+      A layout is compact when its positions map one to one onto the slots 0 to `size() - 1`. The
+      function tests two conditions on each flat axis whose extent is above 1:
+        - its step is the product of the extents above 1 of the axes with a smaller step.
+        - no other axis whose extent is above 1 has the same step.
+
+      @param shp the shape of the layout.
+      @param strd the stride of the layout.
+      @return `true` when every tested axis satisfies both conditions.
+    **/
+    //==================================================================================================================
     template<kwk::concepts::shape Shape, kwk::concepts::stride Stride>
     [[nodiscard]] constexpr bool compact_mapping(Shape const& shp, Stride const& strd) noexcept
     {
@@ -240,7 +321,7 @@ namespace kwk
     //====================================================================================================================
     /**
       @class layout_t
-      @ingroup layout-utility
+      @ingroup layout-utility kiwaku_developer_layout
       @brief A pair of a shape and the stride that lays it out
 
       A layout places elements in flat storage, strided per-axis; its cosize is the span both imply.

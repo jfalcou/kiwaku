@@ -14,6 +14,9 @@
 
 namespace kwk::__
 {
+  //! @ingroup kiwaku_developer_builder
+  //! @brief The class of the mark that `kwk::table` appends to its bag, which makes the bag own a
+  //!        region
   struct default_allocator
   {
     using element_type    = void;
@@ -33,6 +36,8 @@ namespace kwk::__
     }
   };
 
+  //! @ingroup kiwaku_developer_builder
+  //! @brief Option that makes a bag own its region, with an allocator that the builder selects
   inline constexpr default_allocator deduce_allocator {};
 
   // These free functions are what makes `default_allocator` pass the allocator concept.

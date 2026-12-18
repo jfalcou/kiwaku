@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 1010 130" width="1010" height="130" role="img" aria-label="The storage of the table t and of the view v. t has 24 bytes, a blob_t&lt;stack_allocator&lt;24, 4&gt;&gt; with the six elements 0 to 5. v has 8 bytes, a blob_t&lt;shallow_blob&lt;true&gt;&gt; with one pointer to the elements of t." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-collection-view-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <text x="60" y="26"><tspan class="code">t</tspan>, 24 bytes</text>
+  <text class="code" x="60" y="50">blob_t&lt;stack_allocator&lt;24, 4&gt;&gt;</text>
+  <rect class="s1" x="60" y="68" width="60" height="40"/>
+  <text class="mid" x="90" y="93">0</text>
+  <rect class="s1" x="120" y="68" width="60" height="40"/>
+  <text class="mid" x="150" y="93">1</text>
+  <rect class="s1" x="180" y="68" width="60" height="40"/>
+  <text class="mid" x="210" y="93">2</text>
+  <rect class="s1" x="240" y="68" width="60" height="40"/>
+  <text class="mid" x="270" y="93">3</text>
+  <rect class="s1" x="300" y="68" width="60" height="40"/>
+  <text class="mid" x="330" y="93">4</text>
+  <rect class="s1" x="360" y="68" width="60" height="40"/>
+  <text class="mid" x="390" y="93">5</text>
+  <text x="640" y="26"><tspan class="code">v</tspan>, 8 bytes</text>
+  <text class="code" x="640" y="50">blob_t&lt;shallow_blob&lt;true&gt;&gt;</text>
+  <rect class="cell" x="640" y="68" width="130" height="40"/>
+  <text class="mid" x="705" y="93">one pointer</text>
+  <line class="flow" x1="640" y1="88" x2="424" y2="88" marker-end="url(#kwk-collection-view-head)"/>
+</svg>

@@ -182,8 +182,16 @@ namespace kwk
       }
     };
 
-    // Removes the fields whose identifier is in `Ids` in one walk, Flags untouched (stripped fields
-    // are value fields).
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Removes from a bag the options that a list of identifiers names
+
+      @tparam Ids the classes of the identifiers of the options to remove.
+      @param bag the bag.
+      @return a bag with the other options, in their order, and with the flags of `bag`.
+    **/
+    //==================================================================================================================
     template<typename... Ids, typename Bag>
     [[nodiscard]] constexpr auto strip_fields(Bag const& bag)
     {

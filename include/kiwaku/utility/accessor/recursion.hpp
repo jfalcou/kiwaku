@@ -26,8 +26,17 @@ namespace kwk
       else return fn(KIWAKU_FWD(p));
     }
 
-    // Like map_position over the `(index leaf, extent leaf)` pair : the recursion behind every
-    // boundary rule.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Applies a function to each coordinate of a position and to the extent of its axis
+
+      @param p the position.
+      @param sh the shape, nested as the position.
+      @param fn the function, called as `fn(t, n)` with a coordinate and an extent.
+      @return a tuple of the results, nested as the position.
+    **/
+    //==================================================================================================================
     template<typename Pos, typename Shape, typename F>
     constexpr auto map_zipped(Pos&& p, Shape&& sh, F fn)
     {
