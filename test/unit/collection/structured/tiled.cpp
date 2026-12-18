@@ -109,7 +109,7 @@ TTS_CASE("Product kind : a tile sub-view reads flat, the axes identity only")
       (vaxt),
       (kwk::__::
            axes_t<kwk::__::axis_<0>, kwk::__::axis_<1>, kwk::__::axis_<2>, kwk::__::axis_<3>>));
-  auto const& levels = v->topology().levels();
+  auto const& levels = v->region().levels();
   TTS_CONSTEXPR_EQUAL((kumi::size_v<std::remove_cvref_t<decltype(levels)>>), std::size_t {0});
   // The shape's own tiling fact (independent of the arrangement) : the innermost tiling level is
   // the 2x2 tile (4 elements) — the aosoa interleaving's block length.
@@ -128,7 +128,7 @@ TTS_CASE("Product kind : a tile sub-view reads flat, the axes identity only")
 
   TTS_TYPE_IS((std::remove_cvref_t<decltype(tile->axes())>), (taxt));
   TTS_TYPE_IS((taxt), (kwk::__::axes_t<kwk::__::axis_<0>, kwk::__::axis_<1>>));
-  TTS_EQUAL((kwk::__::step<K, 0>(tile->topology().levels(), std::size_t {1})), std::size_t {4});
+  TTS_EQUAL((kwk::__::step<K, 0>(tile->region().levels(), std::size_t {1})), std::size_t {4});
 
   // The re-derived axes read the tile contiguously (the flat walk), so the values are
   // unchanged.

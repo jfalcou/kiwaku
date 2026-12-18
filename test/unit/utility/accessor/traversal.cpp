@@ -440,9 +440,8 @@ TTS_CASE("traversal : a floating index reads a parametric table through a gate o
   TTS_EQUAL((tg[ 1.6, 0.6 ]), 10.f); // snaps to (2, 1) -> code 9
 };
 
-TTS_CASE("traversal : a parametric table cannot be sliced")
-{ // The sub-view re-bases the curve into a row-major block over the sub-shape — not the
-  // parent's curve on the slice, so slicing is refused ; a field view keeps the full shape.
+TTS_CASE("traversal : a parametric table refuses a partial index")
+{
   std::array<float, 16> ref {};
   for(std::size_t k = 0; k != 16; ++k) ref[ k ] = static_cast<float>(k + 1);
 
@@ -450,8 +449,6 @@ TTS_CASE("traversal : a parametric table cannot be sliced")
 
   TTS_EXPECT_NOT_COMPILES(t, { t[ 1 ]; });
   TTS_EXPECT_NOT_COMPILES(t, { t[ 1.4 ]; });
-
-  TTS_EXPECT_NOT_COMPILES(t, { (t[ kwk::slicer {1, 2, 1}, kwk::slicer {0, 4, 1} ]); });
 };
 
 TTS_CASE("traversal : a uniform parametric table keeps the storage-order source semantics")

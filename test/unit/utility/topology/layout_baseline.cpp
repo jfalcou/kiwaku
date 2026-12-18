@@ -179,7 +179,11 @@ namespace
 
     for(std::size_t i = 0; i < Count; ++i)
     {
-      auto const& r = topo(base, i);
+      auto const& r = [ & ]() -> decltype(auto)
+      {
+        if constexpr(IsBundle) return topo(base, v->region(), i);
+        else return topo(base, i);
+      }();
       if constexpr(IsBundle)
       {
         (

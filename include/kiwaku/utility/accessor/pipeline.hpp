@@ -210,7 +210,7 @@ namespace kwk
     // Sink rules : at most one, terminal (a sinkless chain stays composable until the builder
     // terminates it) ; the continuous stages form a front-gate prefix.
     static constexpr bool sink_is_last    = sink_count != 0 && kwk::is_traversal_v<last_stage_t>;
-    // A parametric sink reads the shape : the builder refuses slicing / product fill on it.
+    //! Whether the sink reads the shape in place of the stride, as a space-filling curve does.
     static constexpr bool parametric_sink = kwk::is_parametric_v<last_stage_t>;
     // Base fold paths : a sole affine sink folds the base into its constant (one dot, a scalar
     // subtraction); any other chain applies it per leaf to the first physical-coordinate stage.
@@ -332,6 +332,23 @@ namespace kwk
           return static_cast<kwk::config::position_type>(sink(place, shape));
         else return static_cast<kwk::config::position_type>(sink(place, stride));
       }
+    }
+
+    //================================================================================================================
+    /**
+      @brief The flat element offset of a position of the global space, along the curve of the sink
+
+      @param place the 0-based coordinates of the element in the global space.
+      @param extents the shape the curve covers.
+      @return the flat element offset of `place`.
+    **/
+    //================================================================================================================
+    template<typename Place, typename Extents>
+      requires(parametric_sink)
+    constexpr kwk::config::position_type curve(Place const& place, Extents const& extents) const
+    {
+      return static_cast<kwk::config::position_type>(
+          kumi::get<core_size - 1>(stages())(place, extents));
     }
 
     //================================================================================================================

@@ -81,7 +81,7 @@ TTS_CASE("Blocks : a padded stride gives a block of its own length")
   auto const check = [ & ](auto shp, auto strd)
   {
     auto t = kwk::table(kwk::source = src, kwk::of_shape = shp, kwk::of_stride = strd, blocked);
-    TTS_EQUAL(static_cast<std::size_t>(get<0>(t->topology().levels())), std::size_t {5});
+    TTS_EQUAL(static_cast<std::size_t>(get<0>(t->region().levels())), std::size_t {5});
     TTS_EQUAL(misreads(t, src), std::size_t {0});
 
     // Two blocks of 5 int and 5 long long.
@@ -104,7 +104,7 @@ TTS_CASE("Blocks : a stride without a whole block of the last axis takes the nex
                               kwk::of_shape  = shp,
                               kwk::of_stride = kwk::stride {20_c, 6_c, 1_c},
                               blocked);
-  TTS_CONSTEXPR_EQUAL((get<0>(t->topology().levels())), 20);
+  TTS_CONSTEXPR_EQUAL((get<0>(t->region().levels())), 20);
   TTS_EQUAL(misreads(t, src), std::size_t {0});
 
   // The last axis runs across the rows : one block for the whole region.
@@ -113,7 +113,7 @@ TTS_CASE("Blocks : a stride without a whole block of the last axis takes the nex
                                kwk::of_stride = kwk::stride {1_c, 2_c},
                                blocked);
   auto const half = records<pair_t>(8);
-  TTS_CONSTEXPR_EQUAL((get<0>(p->topology().levels())), 8);
+  TTS_CONSTEXPR_EQUAL((get<0>(p->region().levels())), 8);
   TTS_EQUAL(misreads(p, half), std::size_t {0});
 };
 
@@ -121,12 +121,12 @@ TTS_CASE("Blocks : the block of a dynamic shape is static when its last axis is"
 {
   auto const src = records<pair_t>(8);
   auto       t   = kwk::table(kwk::source = src, kwk::of_shape = kwk::shape {2, 4_c}, blocked);
-  TTS_TYPE_IS((typename std::remove_cvref_t<decltype(t->topology())>::levels_type),
+  TTS_TYPE_IS((typename std::remove_cvref_t<decltype(t->region())>::levels_type),
               (kwk::__::compressed_tuple<kwk::constant<std::size_t {4}>>));
   TTS_EQUAL(misreads(t, src), std::size_t {0});
 
   auto d = kwk::table(kwk::source = src, kwk::of_shape = kwk::shape {2, 4}, blocked);
-  TTS_TYPE_IS((typename std::remove_cvref_t<decltype(d->topology())>::levels_type),
+  TTS_TYPE_IS((typename std::remove_cvref_t<decltype(d->region())>::levels_type),
               (kwk::__::compressed_tuple<kwk::config::size_type>));
   TTS_EQUAL(misreads(d, src), std::size_t {0});
 };
@@ -385,7 +385,7 @@ TTS_CASE("Blocks : every leaf of a paced record is aligned")
       [ & ](auto... i)
       {
         auto const at = topo.template offset<2>() +
-                        kwk::__::step<kind_t, 2>(topo.levels(), kumi::tuple {i...}, t->stride());
+                        t->region().template step<kind_t, 2>(kumi::tuple {i...}, t->stride());
         TTS_EQUAL(at % alignof(double), std::size_t {0});
         tail = at;
       },

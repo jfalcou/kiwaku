@@ -67,6 +67,9 @@
       </tab>
       <tab type="user" url="@ref kwk" title="Kiwaku Namespace"/>
     </tab>
+    <tab type="usergroup" visible="yes" title="Developer Documentation" url="@ref kwk_developer">
+      <tab type="user" url="@ref kiwaku_developer_space" title="Base space"/>
+    </tab>
   </navindex>
 
   <!-- Layout definition for a class page -->

@@ -47,11 +47,12 @@ namespace kwk
 
     The components are exposed through the `operator->` properties interface : `shape()`,
     `stride()`, `order()`, `layout()`, `kind()`, `topology()`, `accessor()`, `storage()`,
-    `axes()`, plus the derived `size()` (element count), `cosize()` (flat extent) and
-    `indexes(dim)` (the valid positions of one dimension). `ndim` and `itemsize` are static members
-  of the collection itself. Positions are read and written through the `operator[]` overloads
-  (see below), and a product (SoA) kind's fields are reached through `kwk::get<I>` ; the byte
-  facts live in the topology (the record and its interleaving), not in the spatial axes.
+    `axes()`, `region()` and `placement()` when the collection has them, plus the derived `size()`
+  (element count), `cosize()` (flat extent) and `indexes(dim)` (the valid positions of one
+  dimension). `ndim` and `itemsize` are static members of the collection itself. Positions are read
+  and written through the `operator[]` overloads (see below), and a product (SoA) kind's fields are
+  reached through `kwk::get<I>`. The byte facts are in the topology (the record and its
+  interleaving), not in the spatial axes.
     @tparam Opts the (decayed) component types of the assembled pack.
 
     ## Example:
@@ -152,7 +153,7 @@ namespace kwk
 
     // A slice and a partial index are nothrow when the window guard of a blocked region cannot
     // fire either.
-    static constexpr bool rebase_nothrow = path_nothrow && __::linear_v<topology_t<collection>>;
+    static constexpr bool rebase_nothrow = path_nothrow && (... && __::linear_v<Opts>);
 
   public:
     using impl_type                     = properties_t;
@@ -386,8 +387,6 @@ namespace kwk
     **/
     //==================================================================================================================
     template<typename Self, kwk::concepts::arithmetic_value... Is>
-    // A parametric traversal cannot be re-based onto a sub-shape (the sub-curve is not the parent
-    // curve restricted), so a partial index is refused ; a full index is unaffected.
       requires(sizeof...(Is) >= 1 && (... && __::is_index_v<Is>) &&
                !(accessor_t<Self>::parametric_sink && sizeof...(Is) < ndim) &&
                ((... && __::integral_position<Is>) || accessor_t<Self>::continuous ||
@@ -421,32 +420,69 @@ namespace kwk
     **/
     //==================================================================================================================
     template<typename Self, typename... S>
-    // A slice is a re-base ; a parametric traversal cannot be re-based, so the slice is refused.
-      requires(!accessor_t<Self>::parametric_sink && sizeof...(S) == kumi::size_v<shape_t<Self>> &&
-               !(... && __::is_index_v<S>) &&
+      requires((!accessor_t<Self>::parametric_sink ||
+                (!kumi::concepts::product_type<value_type> &&
+                 !__::collection_associative_v<collection> && __::borrowable<Self>)) &&
+               sizeof...(S) == kumi::size_v<shape_t<Self>> && !(... && __::is_index_v<S>) &&
                (... &&
                 (kwk::concepts::slicer<S> || (accessor_t<Self>::continuous && __::is_index_v<S>))))
     constexpr auto operator[](this Self&& self, S&&... s) noexcept(
         rebase_nothrow && (... && (__::is_index_v<S> || __::is_nothrow_slicer_v<S>)))
     {
-      auto const [ position, subl ] = kumi::apply(
-          [ & ](auto const&... slc) { return self->layout()[ slc... ]; }, self.slicers(s...));
-      // Start coords widen to the flat domain before the fold : a per-term `start * stride`
-      // must not run in the size domain.
-      auto offset_elements = kwk::empty_domain(subl.shape())
-                                 ? kwk::config::position_type {0}
-                                 : kwk::__::positioned_dot(position, self->stride());
-      // Rebase : the parent rides as a COLLECTION SOURCE (`kwk::source = self`), the shape /
-      // stride explicit, the sliced offset anchoring the flat element domain.
-      auto sliced          = kwk::builder(kwk::options {kwk::source    = self,
-                                                        kwk::of_shape  = subl.shape(),
-                                                        kwk::of_stride = subl.stride(),
-                                                        kwk::offset    = offset_elements});
-      if constexpr(__::borrowable<Self>) return sliced;
-      else return __::expiring_view {std::move(sliced)};
+      if constexpr(accessor_t<Self>::parametric_sink) return self.placed_view(s...);
+      else
+      {
+        auto const [ position, subl ] = kumi::apply(
+            [ & ](auto const&... slc) { return self->layout()[ slc... ]; }, self.slicers(s...));
+        // Start coords widen to the flat domain before the fold : a per-term `start * stride`
+        // must not run in the size domain.
+        auto offset_elements = kwk::empty_domain(subl.shape())
+                                   ? kwk::config::position_type {0}
+                                   : kwk::__::positioned_dot(position, self->stride());
+        // Rebase : the parent rides as a COLLECTION SOURCE (`kwk::source = self`), the shape /
+        // stride explicit, the sliced offset anchoring the flat element domain.
+        auto sliced          = kwk::builder(kwk::options {kwk::source    = self,
+                                                          kwk::of_shape  = subl.shape(),
+                                                          kwk::of_stride = subl.stride(),
+                                                          kwk::offset    = offset_elements});
+        if constexpr(__::borrowable<Self>) return sliced;
+        else return __::expiring_view {std::move(sliced)};
+      }
     }
 
   private:
+    template<typename Self, typename... S>
+    constexpr auto placed_view(this Self&& self, S const&... s)
+    {
+      auto const slicers = self.slicers(s...);
+      auto const [ position, subl ] =
+          kumi::apply([ & ](auto const&... slc) { return self->layout()[ slc... ]; }, slicers);
+      auto const steps = kumi::map(
+          [](auto const& sl, auto const& dim)
+          {
+            if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(dim)>>)
+              return kumi::map([](auto const&) { return kwk::fixed<1>; }, kumi::flatten_all(dim));
+            else return kwk::slice_stride(kwk::fixed<1>, sl);
+          },
+          __::stepped(self->shape(), slicers),
+          self->shape());
+      auto const slice = __::make_placement(kumi::flatten_all(position), kumi::flatten_all(steps));
+      if constexpr(requires { self->placement(); })
+        return kwk::builder(
+            kwk::options {kwk::source    = self,
+                          kwk::of_shape  = subl.shape(),
+                          kwk::of_stride = kwk::to_stride(subl.shape(), self->order()),
+                          __::placed     = self->placement().then(slice)});
+      else
+        return kwk::builder(kwk::options {
+            kwk::source    = self,
+            kwk::of_shape  = subl.shape(),
+            kwk::of_stride = kwk::to_stride(subl.shape(), self->order()),
+            __::of_region  = __::region_t {__::compressed_tuple<> {}, self->shape()},
+            __::placed     = slice
+        });
+    }
+
     template<typename Self, typename... S> constexpr auto slicers(this Self&& self, S const&... s)
     {
       if constexpr((... && !__::is_index_v<S>)) return kumi::tuple {kwk::to_slicer(s)...};
@@ -497,6 +533,11 @@ namespace kwk
       // a finder, an indexable one does not (the member is simply absent).
       if constexpr(kwk::__::collection_associative_v<Self>)
         return self->finder().resolve(kumi::get<0>(kumi::flatten_all(KIWAKU_FWD(p))));
+      else if constexpr(requires { self->placement(); })
+      {
+        auto const at = self->accessor().locate(KIWAKU_FWD(p), self->shape());
+        return self->accessor().curve(self->placement().global(at), self->region().extents());
+      }
       else return self->accessor().resolve(KIWAKU_FWD(p), self->shape(), self->stride());
     }
 
@@ -505,7 +546,7 @@ namespace kwk
     static constexpr bool reads_by_axis = !kwk::__::collection_function_backed_v<collection> &&
                                           !kwk::__::collection_associative_v<collection> &&
                                           !accessor_t<collection>::parametric_sink &&
-                                          !__::linear_v<topology_t<collection>>;
+                                          !(... && __::linear_v<Opts>);
 
     // The read wiring : the resolved offset selects the generator terminal on a function-backed
     // space, or the topology over the blob on a memory-backed one.
@@ -518,8 +559,12 @@ namespace kwk
         return self->generator()(self.resolve_index(KIWAKU_FWD(p)));
       else if constexpr(reads_by_axis)
         return self->topology()(self->storage().data(),
+                                self->region(),
                                 self->accessor().locate(KIWAKU_FWD(p), self->shape()),
                                 self->stride());
+      else if constexpr(kumi::concepts::product_type<value_type>)
+        return self->topology()(
+            self->storage().data(), self->region(), self.resolve_index(KIWAKU_FWD(p)));
       else return self->topology()(self->storage().data(), self.resolve_index(KIWAKU_FWD(p)));
     }
 
@@ -602,7 +647,7 @@ namespace kwk
         kwk::source    = base ? base + off : base,
         kwk::of_shape  = collec->shape(),
         kwk::of_stride = kwk::__::projected_stride<record_t, I>(
-            collec->topology().levels(), collec->shape(), collec->stride(), collec->order()),
+            collec->region().levels(), collec->shape(), collec->stride(), collec->order()),
         kwk::kind          = kwk::as<field_t>(),
         kwk::storage_order = collec->order(),
         topology           = kwk::__::fiber_t<field_t, 0> {},

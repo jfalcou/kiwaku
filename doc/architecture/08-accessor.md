@@ -56,7 +56,7 @@ The accessor is the **topology / section machinery**: how the *abstract index do
 base space.
 
 - **Continuous** stage (the front gate): `kwk::continuous = kwk::floor | kwk::round |
-  kwk::nearest` snaps each real leaf onto the lattice before anything else sees it; without the
+  kwk::nearest` snaps each real leaf onto the lattice before anything else sees it. Without the
   setting the space is the implicit finite one, integral positions only.
 - **Base**: `kwk::base_index` supplies the origin as a property of the pipeline's frame (a
   trailing carrier on the accessor chain). It is applied before the first physical-coordinate
@@ -68,8 +68,9 @@ base space.
 - **Sink**: the stage that turns the coordinate into the flat index. The affine sink is the
   standard lattice form \f$\operatorname{affine}(p,\ \mathsf{stride}) = \sum_k p_k\,\mathsf{stride}_k.\f$
   The parametric sinks (`kwk::morton`, `kwk::hilbert`) order the coordinates along a
-  space-filling curve of the shape and never read the stride.
-- **Finder**: the *associative* map \f$\mathsf{Key} \to \text{index}\f$; the functor on keys
+  space-filling curve of the shape and never read the stride. A slice of such a collection reads
+  the curve of the table it comes from, at the positions its placement gives.
+- **Finder**: the *associative* map \f$\mathsf{Key} \to \text{index}\f$, the functor on keys
   instead of positions.
 
 The accessor is the continuous/logical-to-discrete *descent*: it guarantees every requested
