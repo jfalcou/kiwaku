@@ -42,30 +42,7 @@
 //! is the type of one field with the byte where its values start, and the topology of `t` is a
 //! bundle, which has one fiber per field.
 //!
-//! ```{.unparsed}
-//!  t[1, 2]
-//!     |
-//!     |  position (1, 2)
-//!     v
-//!  +----------+   kwk::pipeline<affine_t>
-//!  | accessor |   slot = 1 * 4 + 2 * 1 = 6
-//!  +----------+   with the shape (2, 4) and the stride (4, 1) of the layout
-//!     |
-//!     |  slot 6
-//!     v
-//!  +----------+   bundle of two fibers, the float from byte 0 and the double from byte 32
-//!  | topology |   byte of the float  =  0 + 6 * 4 = 24
-//!  +----------+   byte of the double = 32 + 6 * 8 = 80
-//!     |
-//!     |  bytes 24 and 80
-//!     v
-//!  +----------+   0      4        24     28     32     40        80     88     96
-//!  | storage  |   +------+-- // --+------+------+------+-- // --+------+------+
-//!  +----------+   |  f   |        |  f   |  f   |  d   |        |  d   |  d   |
-//!     |           +------+-- // --+------+------+------+-- // --+------+------+
-//!     v                            slot 6                        slot 6
-//!  kumi::tuple<float&, double&>
-//! ```
+//! @htmlinclude[block] developer/read-path.svg
 //!
 //! @section kwk_dev_map_components Components
 //!

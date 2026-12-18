@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-read-path" viewBox="0 0 1010 490" width="1010" height="490" role="img" aria-label="Read of t[1, 2]. The accessor maps the position (1, 2) to the slot 6. The topology maps the slot 6 to the byte 24 of the float and to the byte 80 of the double. The storage has eight float values from byte 0 and eight double values from byte 32, and the read returns a tuple of two references." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-read-path-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-read-path text { fill: currentColor }
+    .kwk-read-path .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-read-path .tick { font-size: 13px; text-anchor: middle }
+    .kwk-read-path .mid { text-anchor: middle }
+    .kwk-read-path .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-read-path .flow { stroke: currentColor; stroke-width: 1.5 }
+    .kwk-read-path .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-read-path .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-read-path .f { fill: #2a7fff }
+    .kwk-read-path .d { fill: #d9480f }
+    .kwk-read-path .fcell { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-read-path .dcell { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+  </style>
+
+  <text class="code mid" x="100" y="26">t[1, 2]</text>
+  <line class="flow" x1="100" y1="38" x2="100" y2="94" marker-end="url(#kwk-read-path-head)"/>
+  <text x="118" y="71">position (1, 2)</text>
+
+  <rect class="box" x="30" y="96" width="140" height="52" rx="4"/>
+  <text class="mid" x="100" y="127">accessor</text>
+  <text class="code" x="220" y="102">kwk::pipeline&lt;affine_t&gt;</text>
+  <text x="220" y="127">slot = 1 × 4 + 2 × 1 = 6</text>
+  <text x="220" y="152">with the shape (2, 4) and the stride (4, 1) of the layout</text>
+
+  <line class="flow" x1="100" y1="148" x2="100" y2="208" marker-end="url(#kwk-read-path-head)"/>
+  <text x="118" y="184">slot 6</text>
+
+  <rect class="box" x="30" y="210" width="140" height="52" rx="4"/>
+  <text class="mid" x="100" y="241">topology</text>
+  <text x="220" y="216">bundle of two fibers, the float from byte 0 and the double from byte 32</text>
+  <text class="f" x="220" y="241">byte of the float = 0 + 6 × 4 = 24</text>
+  <text class="d" x="220" y="266">byte of the double = 32 + 6 × 8 = 80</text>
+
+  <line class="flow" x1="100" y1="262" x2="100" y2="326" marker-end="url(#kwk-read-path-head)"/>
+  <text x="118" y="300">bytes 24 and 80</text>
+
+  <rect class="box" x="30" y="328" width="140" height="52" rx="4"/>
+  <text class="mid" x="100" y="359">storage</text>
+
+  <text class="tick" x="220" y="326">0</text>
+  <text class="tick f" x="412" y="326">24</text>
+  <text class="tick" x="444" y="326">28</text>
+  <text class="tick" x="476" y="326">32</text>
+  <text class="tick d" x="860" y="326">80</text>
+  <text class="tick" x="924" y="326">88</text>
+  <text class="tick" x="988" y="326">96</text>
+
+  <rect class="cell" x="220" y="336" width="32" height="36"/>
+  <rect class="cell" x="252" y="336" width="32" height="36"/>
+  <rect class="cell" x="284" y="336" width="32" height="36"/>
+  <rect class="cell" x="316" y="336" width="32" height="36"/>
+  <rect class="cell" x="348" y="336" width="32" height="36"/>
+  <rect class="cell" x="380" y="336" width="32" height="36"/>
+  <rect class="cell" x="444" y="336" width="32" height="36"/>
+  <rect class="cell" x="476" y="336" width="64" height="36"/>
+  <rect class="cell" x="540" y="336" width="64" height="36"/>
+  <rect class="cell" x="604" y="336" width="64" height="36"/>
+  <rect class="cell" x="668" y="336" width="64" height="36"/>
+  <rect class="cell" x="732" y="336" width="64" height="36"/>
+  <rect class="cell" x="796" y="336" width="64" height="36"/>
+  <rect class="cell" x="924" y="336" width="64" height="36"/>
+  <rect class="fcell" x="412" y="336" width="32" height="36"/>
+  <rect class="dcell" x="860" y="336" width="64" height="36"/>
+
+  <text class="mid f" x="428" y="394">slot 6</text>
+  <text class="mid d" x="892" y="394">slot 6</text>
+  <path class="brace" d="M220.5 406 v8 H473 v-8"/>
+  <path class="brace" d="M479 406 v8 H987.5 v-8"/>
+  <text class="mid" x="347" y="438">eight float values, 4 bytes each</text>
+  <text class="mid" x="733" y="438">eight double values, 8 bytes each</text>
+
+  <line class="flow" x1="100" y1="380" x2="100" y2="452" marker-end="url(#kwk-read-path-head)"/>
+  <text class="code" x="30" y="474">kumi::tuple&lt;float&amp;, double&amp;&gt;</text>
+</svg>
