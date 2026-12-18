@@ -12,11 +12,15 @@
   @defgroup topology Topology
   @ingroup utility
   @brief Position and fiber machinery : the fiber and bundle backends.
+
+  @defgroup kiwaku_developer_space Base Space
+  @brief Components describing the memory of a collection and the place of a view in it
 **/
 //======================================================================================================================
 
 #include <kiwaku/utility/topology/fiber.hpp>
 #include <kiwaku/utility/topology/bundle.hpp>
+#include <kiwaku/utility/topology/region.hpp>
 #include <kiwaku/utility/topology/trivialization.hpp>
 
 #include <kumi/kumi.hpp>

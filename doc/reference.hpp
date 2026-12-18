@@ -51,3 +51,11 @@
   - @ref meta-utility
 
 **/
+
+//! @page kwk_developer Developer Documentation
+//!
+//! The components a collection is assembled from, which no user code names.
+//!
+//! ### Base space
+//!
+//! - @ref kiwaku_developer_space

@@ -294,14 +294,10 @@ namespace kwk
     // The flat slot of the region at which a product collection starts.
     template<kwk::__::collection_like Col> constexpr std::size_t first_slot(Col const& col)
     {
-      auto const& topo = col->topology();
-      return kwk::__::slot_at<typename source_components<Col>::kind_t>(topo.levels(),
-                                                                       topo.template offset<0>());
+      return kwk::__::slot_at<typename source_components<Col>::kind_t>(
+          col->region().levels(), col->topology().template offset<0>());
     }
 
-    // The bundle of a product view. The region is the source's, so the view keeps its block levels,
-    // whatever its own shape and strides, and its origins, moved to the rebase offset. A table
-    // re-derives its own bundle, so it carries nothing.
     template<bool Rebase, bool OwnsRegion, typename ColRef>
       requires kwk::__::collection_like<std::remove_cvref_t<ColRef>>
     [[nodiscard]] constexpr auto rebased_product_bundle(ColRef&&                   col,
@@ -321,22 +317,40 @@ namespace kwk
         auto const  shift = [ & ]<std::size_t I>(kumi::index_t<I>)
         {
           auto const to = [ & ](std::size_t slot)
-          { return kwk::__::step<kind_t, I>(topo.levels(), slot); };
-          if constexpr(kwk::__::linear_v<topo_t>) return to(off);
+          { return col->region().template step<kind_t, I>(slot); };
+          if constexpr(kwk::__::linear_region_v<Col>) return to(off);
           else return to(first_slot(col) + off) - to(first_slot(col));
         };
         return [ & ]<std::size_t... I>(std::index_sequence<I...>)
         {
           using view_t = kwk::bundle<kind_t,
                                      kwk::interleaving_t<topo_t>,
-                                     typename topo_t::levels_type,
                                      __::fiber_t<kumi::element_t<I, kwk::leaves_t<kind_t>>>...>;
-          return kumi::tuple {
-              topology =
-                  view_t {topo.levels(), (topo.template offset<I>() + shift(kumi::index<I>))...}
-          };
+          return kumi::tuple {topology =
+                                  view_t {(topo.template offset<I>() + shift(kumi::index<I>))...}};
         }(std::make_index_sequence<kwk::__::leaf_count_v<kind_t>> {});
       }
+    }
+
+    template<bool OwnsRegion, typename ColRef, typename Merged>
+      requires kwk::__::collection_like<std::remove_cvref_t<ColRef>>
+    [[nodiscard]] constexpr auto carried_space(ColRef&& col, Merged const&)
+    {
+      constexpr bool has_region = !OwnsRegion && requires { col->region(); };
+      constexpr bool has_place  = !OwnsRegion && requires {
+        col->placement();
+      } && !decltype(get<kwk::__::placed>(std::declval<Merged const&>()))::has_value;
+      auto const space = [ & ]
+      {
+        if constexpr(has_region) return kumi::tuple {kwk::__::of_region = col->region()};
+        else return kumi::tuple<> {};
+      }();
+      auto const place = [ & ]
+      {
+        if constexpr(has_place) return kumi::tuple {kwk::__::placed = col->placement()};
+        else return kumi::tuple<> {};
+      }();
+      return kumi::cat(space, place);
     }
 
     // The post-merge rebase transform. The carried collection facts (kind, shape, pipeline,
@@ -359,7 +373,8 @@ namespace kwk
       auto const replaced =
           kumi::apply([](auto&&... f) { return kwk::options {KIWAKU_FWD(f)...}; },
                       kumi::cat(rebased_value_source<rebase>(col, off),
-                                rebased_product_bundle<rebase, owns_region>(col, off)));
+                                rebased_product_bundle<rebase, owns_region>(col, off),
+                                carried_space<owns_region>(col, merged)));
       auto           out = right_merge(merged, replaced);
 
       // The stride drop : the user reshaped (a merged of_shape of a different type) without an
@@ -382,9 +397,9 @@ namespace kwk
                                 kwk::config::position_type off)
     {
       if constexpr(!OwnsRegion && !kwk::__::collection_function_backed_v<Col> &&
-                   !kwk::__::linear_v<typename source_components<Col>::topo_t>)
+                   !kwk::__::linear_region_v<Col>)
         KIWAKU_ASSUME(
-            kwk::__::keeps_levels(col->topology().levels(), shp, stride, first_slot(col) + off),
+            kwk::__::keeps_levels(col->region().levels(), shp, stride, first_slot(col) + off),
             "[KIWAKU] - a view over a blocked (AoSoA / tiled) source must keep the source's block "
             "structure : an axis of the view runs from one block to the next");
     }
@@ -448,6 +463,16 @@ namespace kwk
           !(rebase && kwk::__::collection_associative_v<Col>),
           "[KIWAKU] - a key-addressed source cannot be re-based : the finder maps keys into "
           "the source's full flat space, not the re-based window");
+
+      constexpr bool placed_source = requires { col->placement(); };
+      static_assert(!(owns_region && placed_source),
+                    "[KIWAKU] - a slice of a collection read along a curve is not a source of a "
+                    "table");
+      static_assert(!(placed_source &&
+                      decltype(get<kwk::of_shape>(std::declval<User const&>()))::has_value &&
+                      !decltype(get<kwk::__::placed>(std::declval<User const&>()))::has_value),
+                    "[KIWAKU] - a view of a slice of a collection read along a curve keeps the "
+                    "shape of the slice");
 
       // (c) The kind is the collection's : a user `kwk::as<...>` must name the source's element.
       if constexpr(decltype(get<kwk::kind>(std::declval<User const&>()))::has_value)
@@ -976,6 +1001,30 @@ namespace kwk
         }
       }
 
+      template<typename Element, typename Ordert, typename Bag, typename Shp, typename Stride>
+      static constexpr auto region_part(Bag const& bag, Shp const& shp, Stride const& stride)
+      {
+        constexpr bool product = kumi::concepts::product_type<Element>;
+        if constexpr(decltype(get<__::of_region>(bag))::has_value)
+          return kumi::tuple {get<__::of_region>(bag).value};
+        else if constexpr(!product) return kumi::tuple<> {};
+        else
+        {
+          using interleaving_t = typename __::interleaving_of<Ordert>::type;
+          return kumi::tuple {
+              __::region_t {__::make_levels<Element, interleaving_t>(shp, stride),
+                            kumi::tuple<> {}}
+          };
+        }
+      }
+
+      template<typename Bag> static constexpr auto placement_part(Bag const& bag)
+      {
+        if constexpr(decltype(get<__::placed>(bag))::has_value)
+          return kumi::tuple {get<__::placed>(bag).value};
+        else return kumi::tuple<> {};
+      }
+
       // The layout slots : the (layout, topology, axes, accessor) quartet the pack assembles.
       // The three carry-or-derive components resolve the same way : a carried slot (a
       // sub-view / field view carries its parent's pipeline, and the topology of its region)
@@ -1044,14 +1093,18 @@ namespace kwk
         auto layout      = layout_part<element_e, shapetype, order_t>(bag, shp, stride, order);
         auto storage     = storage_part<element_e, shapetype, stridetype, order_t>(
             bag, shp, stride, kumi::get<1>(layout));
-        auto const finder = get<kwk::finder>(bag).as_tuple();
+        auto       base_space = region_part<element_e, order_t>(bag, shp, stride);
+        auto       placement  = placement_part(bag);
+        auto const finder     = get<kwk::finder>(bag).as_tuple();
         kumi::for_each([ & ](auto const& f) { check_finder(f, shp); }, finder);
         auto const gen      = generator_part(bag);
         // One assembly for every space : the parts are forwarded so the owning region moves into
         // the pack's bases (a heap blob is move-only ; the const finder / callable parts carry
         // copyable components).
         auto       pack     = kumi::cat(KIWAKU_FWD(storage),
+                                        KIWAKU_FWD(base_space),
                                         KIWAKU_FWD(layout),
+                                        KIWAKU_FWD(placement),
                                         KIWAKU_FWD(finder),
                                         KIWAKU_FWD(gen),
                                         kumi::tuple {kind},
@@ -1203,12 +1256,26 @@ namespace kwk
                   auto const& col    = src.value.collection();
                   auto const  topo   = col->topology();
                   auto* const s_base = source_pointer(src.value);
-                  auto const  reader = [ topo, s_base, off, canon ](auto const& pos)
+                  using source_t     = std::remove_cvref_t<decltype(col)>;
+                  if constexpr(kumi::concepts::product_type<typename source_t::value_type>)
                   {
-                    auto const r = off + __::positioned_dot(pos, canon);
-                    return topo(s_base, r);
-                  };
-                  return face_of(reader);
+                    auto const space  = col->region();
+                    auto const reader = [ topo, space, s_base, off, canon ](auto const& pos)
+                    {
+                      auto const r = off + __::positioned_dot(pos, canon);
+                      return topo(s_base, space, r);
+                    };
+                    return face_of(reader);
+                  }
+                  else
+                  {
+                    auto const reader = [ topo, s_base, off, canon ](auto const& pos)
+                    {
+                      auto const r = off + __::positioned_dot(pos, canon);
+                      return topo(s_base, r);
+                    };
+                    return face_of(reader);
+                  }
                 }
                 else
                 {

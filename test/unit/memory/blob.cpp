@@ -64,10 +64,9 @@ TTS_CASE("bundle : product mode, one SoA fiber per field, the byte world is the 
   // Wildcard origins: a flat SoA origin depends on the runtime element count (a stored origin).
   // The bundle paces its record under the SoA interleaving, named on the bundle itself : the
   // fibers carry only their origins.
-  using levels_t = kwk::__::compressed_tuple<>;
-  using product_t =
-      bundle<record, kwk::soa, levels_t, kwk::fiber<int, kwk::_>, kwk::fiber<double, kwk::_>>;
-  product_t product {levels_t {}, 0u, 64u};
+  using product_t = bundle<record, kwk::soa, kwk::fiber<int, kwk::_>, kwk::fiber<double, kwk::_>>;
+  product_t                 product {0u, 64u};
+  kwk::__::region_t<> const region {};
 
   TTS_CONSTEXPR_EQUAL((kumi::concepts::product_type<product_t::kind_type>), true);
   TTS_CONSTEXPR_EQUAL(kumi::size_v<product_t>, 2u);
@@ -91,8 +90,8 @@ TTS_CASE("bundle : product mode, one SoA fiber per field, the byte world is the 
               static_cast<std::byte*>(kumi::get<1>(fibers)));
 
   // A flat slot and a position with its strides name the same element.
-  auto r0 = product(base, 0u);
-  auto r1 = product(base, kumi::tuple {1}, kwk::stride {1u});
+  auto r0 = product(base, region, 0u);
+  auto r1 = product(base, region, kumi::tuple {1}, kwk::stride {1u});
   TTS_EQUAL(kumi::get<0>(r0), 7);
   TTS_EQUAL(kumi::get<1>(r0), 1.25);
   TTS_EQUAL(kumi::get<0>(r1), 9);
@@ -111,11 +110,10 @@ TTS_CASE("bundle : field views are bare fibers over the parent's axes kept whole
   using levels_t  = kwk::__::compressed_tuple<>;
   using product_t = bundle<record,
                            kwk::soa,
-                           levels_t,
                            kwk::fiber<int, kwk::_>,
                            kwk::fiber<long long, kwk::_>,
                            kwk::fiber<double, kwk::_>>;
-  product_t product {levels_t {}, 0u, 24u, 72u};
+  product_t product {0u, 24u, 72u};
 
   // get<I>(topology) pulls the I-th self-describing fiber (element type, offset) — the fiber
   // carries only its origin : the index-dependent byte world is the trivialization's step.
@@ -134,13 +132,12 @@ TTS_CASE("bundle : field views are bare fibers over the parent's axes kept whole
   using unit_t = kwk::__::compressed_tuple<kwk::constant<std::size_t {1}>>;
   using aosp   = bundle<record,
                         kwk::aos,
-                        unit_t,
                         kwk::__::fiber_t<int, 0>,
                         kwk::__::fiber_t<long long, 8>,
                         kwk::__::fiber_t<double, 16>>;
   TTS_TYPE_IS((aosp::interleaving), (kwk::aos));
   // Constructible with (redundant) origins — the absorbed static origins validate them.
-  [[maybe_unused]] aosp aos {unit_t {}, kwk::_, kwk::_, kwk::_};
+  [[maybe_unused]] aosp aos {kwk::_, kwk::_, kwk::_};
   TTS_EQUAL((kwk::__::step<record, 0>(unit_t {}, std::size_t {2})),
             std::size_t {48}); // 2 · R, R = 24
   TTS_EQUAL((kwk::__::step<record, 2>(unit_t {}, std::size_t {2})),

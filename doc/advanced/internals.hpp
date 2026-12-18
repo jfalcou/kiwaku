@@ -3,10 +3,11 @@
 
 @page kwk_internals Under the hood
 
-A KIWAKU collection is a small concrete object composed from **seven components** (value backend,
-layout, topology, axes, accessor, kind, storage order) — plus a finder slot when the space is
-key-addressed — assembled by the builder from the options you pass. A function-backed space
-swaps the storage component for a callable component.
+A **KIWAKU** collection is a small concrete object composed of components, which the builder
+assembles from the options of the call. A collection of records has a region among them. A slice
+of a collection read along a curve has a region and a placement, and an associative collection a
+finder. A function-backed collection has a callable in place of the storage. The
+[Developer Documentation](@ref kwk_developer) is the reference of these components.
 
 @section kwk_internals_layout Memory layout
 
@@ -16,11 +17,13 @@ than member-stores) its components so that empty ones collapse via the empty-bas
 | Component | Role |
 |-----------|------|
 | `Storage` (or `Callable`) | raw bytes (a **blob**) — or the callable of a function-backed space |
+| `Region` | the block levels of a table of records, or the extents of the table a slice of a curve comes from |
 | `Layout` | shape + stride coupled into one component |
 | `Topology` | per-field origins: a **bundle** of fibres (product) or one bare fibre (scalar) |
-| `Axes` | type-level byte facts (record size, block pitch, per-index step, region span) |
+| `Axes` | the identifier of each axis, as a type |
 | `Accessor` | addressing pipeline (continuous → boundary → sink, the base a frame property) |
 | `Kind` | element type (`kwk::as<T>()`) |
+| `Placement` | the first position and the step of a slice in the table of a curve |
 | `Order` | the folded storage order, stored once and read back through `->order()` |
 
 In the simple cases only storage and any dynamic shape occupy per-object state (a sliced

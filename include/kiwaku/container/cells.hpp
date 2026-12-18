@@ -65,7 +65,8 @@ namespace kwk::__
     using value_t    = typename std::remove_cvref_t<Coll>::value_type;
     auto const& topo = c->topology();
     auto* const base = c->storage().data();
-    if constexpr(kumi::concepts::product_type<value_t>) return topo.leaf_refs(base, slot);
+    if constexpr(kumi::concepts::product_type<value_t>)
+      return topo.leaf_refs(base, c->region(), slot);
     else return kumi::forward_as_tuple(topo(base, slot));
   }
 

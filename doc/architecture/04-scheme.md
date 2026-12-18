@@ -11,12 +11,13 @@
 
 ## What it is
 
-`kwk::bundle<Kind, Interleaving, Levels, Fibers...>` **carves a shared**
+`kwk::bundle<Kind, Interleaving, Fibers...>` **carves a shared**
 \ref kwk_arch_blob "blob" **into typed points.** Where a blob is "there is memory of this size,"
 the bundle is "and here is *how* that memory is carved into per-leaf typed points." The
 `Interleaving` names the arrangement the bundle paces the record under (a fact of the sheaf,
-never of its leaves). The `Levels` are the block levels of the region, innermost first: the
-numbers of flat elements at which its leaves alternate. The region of a flat record has none as a
+never of its leaves). The block levels of the region, innermost first, are the numbers of flat
+elements at which its leaves alternate. The collection stores them beside the bundle, in its
+`kwk::__::region_t`. The region of a flat record has none as a
 structure of arrays, the level 1 as an array of structures, and its block in a blocked arrangement.
 In an array of structures, each record has the layout of a C++ structure with the same fields in the
 same order, its nested records and their padding included. A nested record over a nested shape has
@@ -67,11 +68,11 @@ category / Grothendieck construction.
     byte step.
   A collection with blocks reads by coordinates, and by slot when a finder or a curve gives the
   slot.
-- Keeps the block levels of the region in a view over a part of it, whatever the shape and the
-  stride of the view. The axes shorter than a block stay in the block the view starts in, and the
+- Reads a view over a part of the region with the block levels of the region, whatever the shape
+  and the stride of the view. The axes shorter than a block stay in the block the view starts in, and the
   others step whole blocks: any other view is refused.
-- **Uniform mode**: the topology is the bare `fiber`; `data(base)` returns the region pointer.
-- **Product mode**: `data(base)` returns a per-leaf byte-pointer tuple; `get<I>(topology)` hands
+- **Uniform mode**: the topology is the bare `fiber`, and `data(base)` returns the region pointer.
+- **Product mode**: `data(base)` returns a per-leaf byte-pointer tuple, `get<I>(topology)` hands
   back the `I`-th fiber, and the per-leaf read resolves a leaf reference.
 - Supplies the tuple / record protocol (`get<I>`, `operator<<`).
 
@@ -82,18 +83,19 @@ bundle as a `kumi::tuple` product of its per-leaf fibers (a `kumi` record when t
 flat labeled record: one fiber per top-level field, a tuple otherwise):
 
 ```cpp
-template<typename Kind, typename Interleaving, typename Levels, typename... Fibers>
+template<typename Kind, typename Interleaving, typename... Fibers>
 struct bundle_t : /* ... */, kumi::tuple<Fibers...> { /* ... */ };
 
-template<typename Kind, typename Interleaving, typename Levels, typename... Fibers>
-using bundle = bundle_t<Kind, Interleaving, Levels, Fibers...>;
+template<typename Kind, typename Interleaving, typename... Fibers>
+using bundle = bundle_t<Kind, Interleaving, Fibers...>;
 ```
 
-- Lives in `kwk` (public); `get<I>(topology)` hands back the `I`-th fiber, whose `offset()` is
+- Lives in `kwk` (public). `get<I>(topology)` hands back the `I`-th fiber, whose `offset()` is
   the leaf's origin, and the per-leaf read launders the address in the fiber's `resolve`.
-- A blob is an opaque byte region; the **bundle** is the layer that carves it into typed points.
-- The bundle is built by the single `make_bundle<E, Order>(shape, stride)` factory: the block
-  levels of the region, and one fiber per flattened leaf, each placed at its `origin`. A uniform
+- A blob is an opaque byte region, and the **bundle** is the layer that carves it into typed points.
+- The bundle is built by the single `make_bundle<E, Order>(shape, stride)` factory: one fiber per
+  flattened leaf, each placed at its `origin`. `make_levels` computes the block levels of the
+  region. A uniform
   (scalar) kind is the bare fiber `as_fiber_t<E>` at origin 0, never a bundle. The region's byte
   size is the trivialization's `region_bytes<E, Order>(shape, stride)` sizing fact, not part of the
   topology.

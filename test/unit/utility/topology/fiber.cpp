@@ -146,7 +146,9 @@ TTS_CASE("Bundle : the origins and the byte steps past 2^31 are exact")
     auto const b    = kwk::make_topology<kind_t, order_t>(shp, strd);
     TTS_EQUAL(b.template offset<1>(), origin);
     TTS_EQUAL((kwk::region_bytes<kind_t, order_t>(shp, strd)), std::size_t {4'800'000'000});
-    TTS_EQUAL((kwk::__::step<kind_t, 1>(b.levels(), kumi::tuple {1, 299'999'999}, strd)), last);
+    kwk::__::region_t const r {
+        kwk::__::make_levels<kind_t, typename order_t::interleaving>(shp, strd), kumi::tuple<> {}};
+    TTS_EQUAL((r.template step<kind_t, 1>(kumi::tuple {1, 299'999'999}, strd)), last);
   };
   auto const shp = kwk::shape {2, 300'000'000};
   check(kwk::order::soa, shp, 2'400'000'000, 2'399'999'996);
@@ -159,11 +161,20 @@ TTS_CASE("Fiber : a run-time origin is a number of bytes, whatever the size type
               (kwk::__::compressed_tuple<std::size_t>));
 };
 
-TTS_CASE("Bundle : the levels of a default bundle are those of an empty region")
+TTS_CASE("Region : the levels of a default region are those of an empty one")
 {
-  using kind_t = kumi::tuple<int, double>;
-  constexpr kwk::as_bundle_t<kind_t, kwk::__::aosoa_order_t, kwk::shape<kwk::_, kwk::_>> b {};
-  TTS_CONSTEXPR_EQUAL(get<0>(b.levels()), 1);
+  constexpr kwk::__::region_t<kwk::__::compressed_tuple<kwk::config::size_type>> r {};
+  TTS_CONSTEXPR_EQUAL(get<0>(r.levels()), 1);
+};
+
+TTS_CASE("Bundle : a bundle of one fiber is copied from an lvalue")
+{
+  using record_t = kumi::tuple<int>;
+  record_t         recs[ 4 ] {};
+  auto             v      = kwk::view(kwk::source = recs, kwk::of_shape = kwk::shape {4});
+  auto             bundle = v->topology();
+  decltype(bundle) copy(bundle);
+  TTS_EQUAL(copy.template offset<0>(), bundle.template offset<0>());
 };
 
 TTS_CASE("Bundle : a record kind yields a record bundle (the record-vs-tuple nature falls out of "
@@ -208,11 +219,7 @@ TTS_CASE("Topology : as_topology_t is the product/scalar entry point, nameable f
   // The bundle names its interleaving once : its fibers are bare (element, origin) and carry no
   // arrangement fact. The flat SoA origins are runtime values (wildcard), stored per fiber.
   TTS_TYPE_IS((as_topology_t<K, kwk::__::soa_order_t, kwk::shape<4u>>),
-              (bundle<K,
-                      kwk::soa,
-                      kwk::__::compressed_tuple<>,
-                      fiber<int, kwk::_>,
-                      fiber<double, kwk::_>>));
+              (bundle<K, kwk::soa, fiber<int, kwk::_>, fiber<double, kwk::_>>));
 
   TTS_TYPE_IS((as_topology_t<double, kwk::__::soa_order_t, kwk::shape<4u>>), (fiber<double, 0>));
 };

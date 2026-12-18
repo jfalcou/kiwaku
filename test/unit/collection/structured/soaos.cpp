@@ -229,7 +229,7 @@ TTS_CASE("Product kind : 3-deep nested shape with interleaved (AoS) order — fi
   TTS_EQUAL((kwk::__::aligned_prefix<K, kwk::__::leaf_count_v<K>>(std::size_t {1})),
             std::size_t {16}); // R
   // The record run has the block level 1, and its step is the same for every leaf.
-  auto const& levels = v->topology().levels();
+  auto const& levels = v->region().levels();
   TTS_EQUAL((get<0>(levels)), 1);
   TTS_EQUAL((kwk::__::step<K, 0>(levels, std::size_t {1})), std::size_t {16});
   TTS_EQUAL((kwk::__::step<K, 1>(levels, std::size_t {1})), std::size_t {16});
