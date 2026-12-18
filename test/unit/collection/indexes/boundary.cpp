@@ -41,25 +41,43 @@ TTS_CASE("Indexes : clamp / tile / mirror keep the plain extent as the identity 
   scan(kwk::mirror);
 };
 
-TTS_CASE("Indexes : extend<N> widens the range to E + 2N enumerating the halo")
+TTS_CASE("Indexes : extend<N> widens the range to the halo, from -N to E + N")
 {
   using namespace kwk::literals;
 
-  // shape 5 but a 9-element buffer : extend<2> admits indices -2..6 (E + 2N = 9 positions).
-  // The base -N shift is a windowing detail, not part of the enumerated domain.
-  float       halo[ 9 ] = {0.f, 1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f};
-  auto        v         = kwk::view(kwk::source = halo, kwk::shape {5_c}, kwk::extend<2>);
+  float                   halo[ 9 ] = {0.f, 1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f};
+  auto                    v = kwk::view(kwk::source = halo + 2, kwk::shape {5_c}, kwk::extend<2>);
 
-  // positions 0..6 read the underlying element (5, 6 are the ghost cells), 7..8 clamp onto the
-  // nearest halo cell at sp - 1 + N = 6.
-  std::size_t count     = 0;
+  kwk::config::index_type expected = -2;
   for(auto i: v->indexes(0))
   {
-    float const expected = (static_cast<std::ptrdiff_t>(i) < 7) ? halo[ i ] : halo[ 6 ];
-    TTS_EQUAL(v[ i ], expected);
-    ++count;
+    TTS_EQUAL(i, expected);
+    TTS_EQUAL(v[ i ], halo[ i + 2 ]);
+    ++expected;
   }
-  TTS_EQUAL(count, 9u);
+  TTS_EQUAL(expected, 7);
+
+  expected = -2;
+  for(auto i: v->indexes(0)[ kwk::first(2) ]) TTS_EQUAL(i, expected++);
+  TTS_EQUAL(expected, 0);
+};
+
+TTS_CASE("Indexes : a halo per axis starts each range at its own lower corner")
+{
+  using namespace kwk::literals;
+
+  std::vector<int> region(28);
+  for(std::size_t k = 0; k < region.size(); ++k) region[ k ] = static_cast<int>(k);
+
+  auto v = kwk::view(kwk::source    = region.data() + 9,
+                     kwk::of_shape  = kwk::shape {2_c, 3_c},
+                     kwk::of_stride = kwk::stride {7_c, 1_c},
+                     kwk::extend<1, 2>);
+
+  int  k = 0;
+  for(auto i: v->indexes(0))
+    for(auto j: v->indexes(1)) TTS_EQUAL((v[ i, j ]), k++);
+  TTS_EQUAL(k, 28);
 };
 
 TTS_CASE("Indexes : a 2D boundary keeps the per-dimension identity extents")

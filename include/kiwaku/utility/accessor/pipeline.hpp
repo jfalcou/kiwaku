@@ -417,8 +417,8 @@ namespace kwk
     /**
       @brief The enumerable index range of one dimension.
 
-      The box of the domain window, enumerated from the base origin : a base-1 space enumerates
-      `[1, E + 1)`, so the scan walks the logical index space directly.
+      The box of the domain window, enumerated from its lower corner : a base-1 space enumerates
+      `[1, E + 1)`, and a halo of width `N` `[-N, E + N)`.
 
       @tparam Dim the (integral) dimension descriptor.
       @tparam Shape the shape the domain is reported over.
@@ -431,24 +431,24 @@ namespace kwk
     constexpr auto indexes(Dim dim, Shape const& shape) const
       requires std::integral<Dim>
     {
-      auto const dom  = domain(shape);
-      auto const src  = dom.box.shape();
-      auto const flat = kumi::flatten_all(src);
-      // The extent is read in the signed size domain so the slicer composes with `kwk::extremum`
-      // offsets without friction.
-      auto       len  = kwk::config::size_type {0};
-      kumi::for_each_index(
-          [ & ](auto const& idx, auto const& e)
-          {
-            if(static_cast<kwk::config::size_type>(idx) == static_cast<kwk::config::size_type>(dim))
-              len = static_cast<kwk::config::size_type>(e);
-          },
-          flat);
       // The enumeration runs in the signed 64-bit domain : a base-anchored stop can sit one past
       // the index domain.
-      auto const b    = base_origin();
-      auto const stop = b + static_cast<std::int64_t>(len);
-      return kwk::slicer {b, stop, kwk::fixed<1>};
+      auto const at_dim = [ dim ](auto const& values)
+      {
+        std::int64_t found = 0;
+        kumi::for_each_index(
+            [ & ](auto const& idx, auto const& v)
+            {
+              if(static_cast<kwk::config::size_type>(idx) ==
+                 static_cast<kwk::config::size_type>(dim))
+                found = static_cast<std::int64_t>(v);
+            },
+            kumi::flatten_all(values));
+        return found;
+      };
+      auto const dom   = domain(shape);
+      auto const start = at_dim(kumi::to_tuple(dom.base));
+      return kwk::slicer {start, start + at_dim(dom.box.shape()), kwk::fixed<1>};
     }
 
   private:

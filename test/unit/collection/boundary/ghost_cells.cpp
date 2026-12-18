@@ -39,14 +39,8 @@ TTS_CASE("Ghost cells : a 1-D rank reads its halo from the neighbour tables")
   TTS_EQUAL(v[ -3 ], 103.f);
   TTS_EQUAL(v[ 6 ], 202.f);
 
-  // The widened identity window enumerates E + 2N positions per axis: 0..5 read the buffer
-  // directly, 6..7 clamp onto the halo edge.
   std::size_t count = 0;
-  for(auto i: v->indexes(0))
-  {
-    if(static_cast<std::ptrdiff_t>(i) >= 6) TTS_EQUAL(v[ i ], 202.f); // clamps onto the halo edge
-    ++count;
-  }
+  for(auto i: v->indexes(0)) TTS_EQUAL(v[ i ], buf[ count++ ]);
   TTS_EQUAL(count, std::size_t {8});
 };
 
