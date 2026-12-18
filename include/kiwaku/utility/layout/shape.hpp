@@ -396,10 +396,10 @@ namespace kwk
   }
 
   template<kwk::concepts::shape Shape, concepts::slicer... S>
-  constexpr auto reshape(Shape&& shp, S const&... sl) noexcept
+  constexpr auto reshape(Shape&& shp, S const&... sl) noexcept((... && __::is_nothrow_slicer_v<S>))
     requires(kumi::size_v<Shape> == sizeof...(S))
   {
-    return reshape(shp, kumi::make_tuple(to_slicer(sl)...));
+    return reshape(shp, kumi::make_tuple(kwk::to_slicer(sl)...));
   }
 
   namespace __

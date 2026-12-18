@@ -274,10 +274,11 @@ namespace kwk
   }
 
   template<kwk::concepts::stride Stride, concepts::slicer... S>
-  constexpr auto restride(Stride&& strd, S const&... sl) noexcept
+  constexpr auto restride(Stride&& strd,
+                          S const&... sl) noexcept((... && __::is_nothrow_slicer_v<S>))
     requires(kumi::size_v<Stride> == sizeof...(S))
   {
-    return restride(strd, kumi::make_tuple(to_slicer(sl)...));
+    return restride(strd, kumi::make_tuple(kwk::to_slicer(sl)...));
   }
 }
 

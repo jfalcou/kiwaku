@@ -8,7 +8,6 @@
 //======================================================================================================================
 #pragma once
 
-#include <kiwaku/configuration.hpp>
 #include <kiwaku/detail/detail.hpp>
 
 namespace kwk::concepts
@@ -18,13 +17,15 @@ namespace kwk::concepts
     @ingroup concepts
     @brief Concept specifying a type represents an extremum.
 
-    Has a callable returning a value convertible to `kwk::config::index_type`.
+    Has the members `offset()` and `ratio()` of an affine mapping of the extent.
 
     @see @ref numeric-utility
   **/
   //====================================================================================================================
   template<typename T>
-  concept extremum = requires(T x, kwk::config::index_type I) {
-    { x(I) } -> std::convertible_to<kwk::config::index_type>;
+  concept extremum = requires(T const& x) {
+    x.offset();
+    x.ratio().num();
+    x.ratio().denom();
   };
 }

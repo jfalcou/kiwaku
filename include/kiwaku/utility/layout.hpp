@@ -100,6 +100,13 @@ namespace kwk
       }
     }
 
+    template<typename T, std::size_t I>
+    inline constexpr std::size_t leading_rank_v = []<std::size_t... J>(std::index_sequence<J...>)
+    {
+      return (std::size_t {0} + ... +
+              kumi::size_v<kumi::result::flatten_all_t<kumi::tuple<kumi::element_t<J, T>>>>);
+    }(std::make_index_sequence<I> {});
+
     // Compute the remaining inner shape / stride as well-formed kwk objects : the K == G remainder
     // is passed through, since `as_shape` / `as_stride` would unwrap the sole wrapper.
     template<std::size_t K, kwk::concepts::shape Shape> constexpr auto inner_shape(Shape const& s)
@@ -325,12 +332,14 @@ namespace kwk
       **/
       //================================================================================================================
       template<typename Self, kwk::concepts::slicer... S>
-      constexpr auto operator[](this Self&& self, S&&... s) noexcept
+        requires(!(... && __::is_index_v<S>))
+      constexpr auto operator[](this Self&& self,
+                                S&&... s) noexcept((... && __::is_nothrow_slicer_v<S>))
       {
-        auto       slicer   = kumi::tuple {to_slicer(s)...};
+        auto       slicer   = kumi::tuple {kwk::to_slicer(s)...};
 
         auto const shp      = kwk::reshape(self.shape(), slicer);
-        auto const strd     = kwk::restride(self.stride(), slicer);
+        auto const strd     = kwk::restride(self.stride(), __::stepped(self.shape(), slicer));
         auto       position = kwk::origin(self.shape(), slicer);
 
         return kumi::tuple {
@@ -366,6 +375,7 @@ namespace kwk
       **/
       //================================================================================================================
       template<typename Self, kwk::concepts::integral_arithmetic_value... Idxs>
+        requires(... && __::is_index_v<Idxs>)
       constexpr auto operator[](this Self&& self, Idxs...) noexcept
       {
         constexpr auto N     = kumi::index<sizeof...(Idxs)>;

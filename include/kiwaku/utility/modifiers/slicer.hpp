@@ -9,57 +9,84 @@
 #pragma once
 
 #include <kiwaku/concepts/extremum.hpp>
+#include <kiwaku/concepts/slicer.hpp>
 #include <kiwaku/utility/numeric/extremum.hpp>
 #include <kiwaku/utility/numeric/fixed.hpp>
 
 #include <kumi/kumi.hpp>
 
+#include <algorithm>
+#include <concepts>
 #include <cstdint>
+#include <limits>
 #include <type_traits>
 
 namespace kwk
 {
   namespace __
   {
-    template<typename S, typename D> constexpr auto handle(S const& s, D dim, auto def)
+    template<typename T>
+    inline constexpr bool static_bound_v =
+        is_wildcard_v<T> || kwk::concepts::static_constant<T> ||
+        (kwk::concepts::extremum<T> && std::is_empty_v<T> && std::is_default_constructible_v<T>);
+
+    template<typename T>
+    inline constexpr bool integral_bound_v =
+        is_wildcard_v<T> || kwk::concepts::integral_arithmetic_value<T>;
+    template<kwk::concepts::extremum T>
+    inline constexpr bool integral_bound_v<T> =
+        kwk::concepts::integral_arithmetic_value<decltype(std::declval<T>().offset())> &&
+        kwk::concepts::integral_arithmetic_value<decltype(std::declval<T>().ratio().num())> &&
+        kwk::concepts::integral_arithmetic_value<decltype(std::declval<T>().ratio().denom())>;
+
+    template<typename T> inline constexpr bool static_slicer_v = false;
+    template<typename B, typename E, typename S>
+    inline constexpr bool static_slicer_v<slicer<B, E, S>> =
+        static_bound_v<B> && static_bound_v<E> && static_bound_v<S>;
+    template<typename O, typename I>
+    inline constexpr bool static_slicer_v<sub_slicer<O, I>> =
+        static_slicer_v<O> && static_slicer_v<I>;
+
+    struct run
     {
-      if constexpr(std::is_invocable_v<S, D>) return s(dim);
-      else if constexpr(kwk::concepts::integral_arithmetic_value<S>) return s;
-      else return def;
+      std::int64_t first, count, step;
+    };
+
+    constexpr run run_between(std::int64_t b, std::int64_t e, std::int64_t s) noexcept
+    {
+      std::int64_t const n =
+          (s > 0) ? (b < e ? (e - b - 1) / s + 1 : 0) : (b > e ? (e - b + 1) / s + 1 : 0);
+      return {n > 0 ? b : 0, n, n > 1 ? s : 1};
     }
 
-    // The sign of a possibly-constant value : a `fixed<...>` is read through its value_type (the
-    // wrapper carries no signedness) and an unsigned type never compares negative (-Wtype-limits).
-    template<typename T> constexpr bool step_down(T v) noexcept
+    constexpr run run_within(run out, run in) noexcept
     {
-      if constexpr(concepts::static_constant<T>) return static_cast<typename T::value_type>(v) < 0;
-      else if constexpr(std::is_signed_v<T>) return v < 0;
-      else return false;
+      return {in.count > 0 ? out.first + in.first * out.step : 0,
+              in.count,
+              in.count > 1 ? out.step * in.step : 1};
     }
 
-    template<typename T> constexpr auto mag(T v) noexcept
+    template<typename B>
+    constexpr std::int64_t bound_at(B const& b, std::int64_t n, std::int64_t open) noexcept
     {
-      if constexpr(concepts::static_constant<T>) return mag(static_cast<typename T::value_type>(v));
-      else if constexpr(std::is_signed_v<T>) return (v < 0) ? -v : v;
-      else return v;
-    }
-
-    // The ceil-division of `span` by `s` : static operands are read through their value_type so
-    // the `fixed<...>` quotient stays constant-expression-fed, dynamic ones a runtime value.
-    template<typename Span, typename Step> constexpr auto ceil_div(Span span, Step s) noexcept
-    {
-      if constexpr(concepts::static_constant<std::remove_cvref_t<Span>> &&
-                   concepts::static_constant<std::remove_cvref_t<Step>>)
-        return fixed<ceil_div(static_cast<typename std::remove_cvref_t<Span>::value_type>(span),
-                              static_cast<typename std::remove_cvref_t<Step>::value_type>(s))>;
-      else
+      if constexpr(is_wildcard_v<B>) return open;
+      else if constexpr(kwk::concepts::extremum<B>)
       {
-        auto const sp = mag(span);
-        auto const w  = mag(s);
-        return (w == 0) ? 0 : ((sp % w != 0) + sp / w);
+        std::int64_t const num = n * to_int64(b.ratio().num()) + to_int64(b.offset());
+        std::int64_t const den = to_int64(b.ratio().denom());
+        return num / den - ((num % den != 0 && (num < 0) != (den < 0)) ? 1 : 0);
       }
+      else return to_int64(b);
     }
 
+    template<typename B, typename E, typename S>
+    constexpr run run_over(slicer<B, E, S> const& slc, std::int64_t n) noexcept;
+    template<typename O, typename I>
+    constexpr run run_over(sub_slicer<O, I> const& slc, std::int64_t n) noexcept;
+
+    template<typename B, typename E, typename S>
+    constexpr run                                  run_alone(slicer<B, E, S> const& slc) noexcept;
+    template<typename O, typename I> constexpr run run_alone(sub_slicer<O, I> const& slc) noexcept;
   }
 
   //====================================================================================================================
@@ -68,10 +95,20 @@ namespace kwk
     @ingroup meta-utility
     @brief Sub-range selector : `slicer{start, stop, step}` selects a strided run of indices.
 
-    An iterable range, `kwk::_` defaulting start/stop/step to `0`/`kwk::end`/`1`.
+    The selected indices are `start`, `start + step`, and the next ones at the same distance, before
+    the stop, which is excluded. A bound past the dimension is clamped to it, and a range without an
+    index gives an empty slice, as in NumPy.
 
-    @tparam Start the start type (an integral value, an `kwk::extremum`, or the `kwk::_` wildcard).
-    @tparam Stop  the stop type (an integral value, an `kwk::extremum`, or the `kwk::_` wildcard).
+    If the step is negative, the indices decrease from the start to the stop. If a bound is
+    `kwk::_`, the slice extends to the end of the dimension in the direction of the step. `kwk::end`
+    is the extent of the dimension. A negative bound is a position before the first index, since
+    `kwk::end - i` already counts from the end.
+
+    A slicer is an iterable range if no bound depends on the extent. The step is different from
+    zero.
+
+    @tparam Start the start type (an integral value, a `kwk::extremum`, or the `kwk::_` wildcard).
+    @tparam Stop  the stop type (an integral value, a `kwk::extremum`, or the `kwk::_` wildcard).
     @tparam Step  the step type (an integral value or the `kwk::_` wildcard).
 
     ## Example:
@@ -81,45 +118,31 @@ namespace kwk
   template<typename Start, typename Stop, typename Step>
   struct slicer : private __::compressed_tuple<Start, Stop, Step>
   {
+    static_assert(__::integral_bound_v<Start> && __::integral_bound_v<Stop> &&
+                      __::integral_bound_v<Step>,
+                  "[KIWAKU] - the bounds and the step of a slicer are integral values");
+
     using parent = __::compressed_tuple<Start, Stop, Step>;
+
+    constexpr slicer()
+      requires(__::static_slicer_v<slicer>)
+        : parent {Start {}, Stop {}, Step {}}
+    {
+    }
 
     constexpr slicer(Start b, Stop e, Step s)
         : parent {b, e, s}
     {
-    }
-
-    constexpr slicer(Start b, kwk::wildcard_t const&, Step s)
-        : parent {b, kwk::end, s}
-    {
+      if constexpr(kwk::concepts::static_constant<Step>)
+        static_assert(Step::value != 0, "[KIWAKU] - the step of a slicer is not zero");
+      else
+      {
+        KIWAKU_ASSUME(s != 0, "[KIWAKU] - the step of a slicer is not zero");
+      }
     }
 
     constexpr slicer(Start b, Stop e, kwk::wildcard_t const&)
         : parent {b, e, fixed<1>}
-    {
-    }
-
-    constexpr slicer(kwk::wildcard_t const&, Stop e, Step s)
-        : parent {fixed<0>, e, s}
-    {
-    }
-
-    constexpr slicer(Start b, kwk::wildcard_t const&, kwk::wildcard_t const&)
-        : parent {b, kwk::end, fixed<1>}
-    {
-    }
-
-    constexpr slicer(kwk::wildcard_t const&, Stop e, kwk::wildcard_t const&)
-        : parent {fixed<0>, e, fixed<1>}
-    {
-    }
-
-    constexpr slicer(kwk::wildcard_t const&, kwk::wildcard_t const&, Step s)
-        : parent {fixed<0>, kwk::end, s}
-    {
-    }
-
-    constexpr slicer(kwk::wildcard_t const&, kwk::wildcard_t const&, kwk::wildcard_t const&)
-        : parent {fixed<0>, kwk::end, fixed<1>}
     {
     }
 
@@ -245,145 +268,45 @@ namespace kwk
     /**
       @brief The iterator at the first selected index
 
-      @param self the slicer.
       @return an iterator at the first selected index.
     **/
     //================================================================================================================
-    constexpr iterator begin(this auto&& self) noexcept
+    constexpr iterator begin() const noexcept
     {
-      return {.i = static_cast<iterator::value_type>(self.process_start()),
-              .s = static_cast<iterator::value_type>(self.step())};
+      auto const r = __::run_alone(*this);
+      return {.i = r.first, .s = r.step};
     }
 
     //================================================================================================================
     /**
-      @brief The iterator at the (one-past-the-end) stop index
+      @brief The iterator past the last selected index
 
-      @param self the slicer.
-      @return an iterator at the one-past-the-end stop index.
+      @return an iterator past the last selected index.
     **/
     //================================================================================================================
-    constexpr iterator end(this auto&& self) noexcept
+    constexpr iterator end() const noexcept
     {
-      static_assert(!kwk::concepts::extremum<Stop>,
-                    "[KIWAKU] - Can't iterate over a slicer with non-finite upper bound");
-      return {.i = static_cast<iterator::value_type>(self.stop()),
-              .s = static_cast<iterator::value_type>(self.step())};
+      auto const r = __::run_alone(*this);
+      return {.i = r.first + r.count * r.step, .s = r.step};
     }
 
     //================================================================================================================
     /**
-      @brief The concrete start index, resolving an `extremum` start against the space
+      @brief Selects among the indices of this slicer with another slicer
 
-      @tparam Self the slicer's own type.
-      @param self the slicer.
-      @return the concrete start index.
-    **/
-    //================================================================================================================
-    template<typename Self> constexpr auto process_start(this Self&& self) noexcept
-    {
-      if constexpr(kwk::concepts::extremum<Start>) return self.start()(0);
-      else return self.start();
-    }
+      On a dimension, `a[b]` selects what `b` selects in the slice of `a`, so `v[a[b]]` and
+      `v[a][b]` have the same elements. The result has no start, stop, or step, since they depend on
+      the extent it is applied to.
 
-    //================================================================================================================
-    /**
-      @brief The concrete stop index, resolved against the space extent `e`
-
-      A concrete stop is clamped to `e` ; an `extremum` stop is evaluated against it. Both
-      extrema : the composed slicer keeps the (inner) extremum stop for the next resolution.
-
-      @tparam Self the self type.
-      @tparam E the space extent type.
-      @param e the space extent.
-      @return the concrete stop index.
-    **/
-    //================================================================================================================
-    template<typename Self, typename E> constexpr auto process_end(this Self&& self, E e) noexcept
-    {
-      // Signed-domain comparison : an unsigned extent compares as make_signed_t<E> (-Wsign-compare
-      // clean).
-      bool cond;
-      if constexpr(std::integral<E>) cond = self.stop() < static_cast<std::make_signed_t<E>>(e);
-      else cond = self.stop() < e;
-      if constexpr(!kwk::concepts::extremum<Stop> && kwk::concepts::extremum<E>)
-        return e(self.stop() - self.process_start() / self.step());
-      else if constexpr(kwk::concepts::extremum<Stop> && kwk::concepts::extremum<E>) return e;
-      else return self.stop() * cond + e * (1 - cond);
-    }
-
-    //================================================================================================================
-    /**
-      @brief Selects a sub-run of this slicer with another slicer
-
-      @tparam Slc the selecting slicer type.
+      @tparam S the selecting slicer type.
       @param s the selecting slicer.
-      @return the composed sub-run slicer.
+      @return a slicer for the slice of a slice.
     **/
     //================================================================================================================
-    template<typename Self, kwk::concepts::slicer Slc>
-    constexpr auto operator[](this Self&& self, Slc s) noexcept
+    template<kwk::concepts::slicer S>
+    constexpr auto operator[](S const& s) const noexcept(__::is_nothrow_slicer_v<S>)
     {
-      return self[ to_slicer(s) ];
-    }
-
-    template<typename Self, typename B, typename E, typename S>
-    constexpr auto operator[](this Self&& self, slicer<B, E, S> const& slc) noexcept
-    {
-      // Slot descriptors resolve against the composed run : concrete = outer-index domain, extremum
-      // = emit-count domain.
-      if constexpr(kwk::concepts::extremum<decltype(self.stop())>)
-      {
-        return kwk::slicer {self.process_start() + slc.process_start() * self.step(),
-                            self.process_end(slc.stop()),
-                            self.step() * slc.step()};
-      }
-      else
-      {
-        auto const step    = self.step();
-        auto const sstep   = step * slc.step();
-
-        // Slot domain in the signed 64-bit widened domain : outer bounds may sit one past the
-        // narrow index domain.
-        auto const slot    = [](auto v) { return static_cast<std::int64_t>(v); };
-        auto const p0      = slot(self.process_start());
-        auto const upper   = slot(self.stop());
-
-        // Inner bounds in the slot domain : a concrete descriptor is a slot index, an extremum one
-        // resolves against the slot count.
-        auto const resolve = [ & ](auto slots)
-        {
-          auto const lo  = slot(__::handle(slc.start(), slots, fixed<0>));
-          auto const hi  = slot(__::handle(slc.stop(), slots, slots));
-          auto const clo = (lo < 0) ? 0 : ((kwk::concepts::extremum<B> && lo > slots) ? slots : lo);
-          // A negative stop : clamped to the start when the composed step ascends, kept as the
-          // floor of the run when it descends.
-          auto const chi = (hi < 0) ? (__::step_down(sstep) ? hi : 0)
-                                    : ((kwk::concepts::extremum<E> && hi > slots) ? slots : hi);
-          // Slot -> spatial index : an extremum descriptor maps by the composed step, a concrete
-          // one by the outer step.
-          auto const start = p0 + clo * (kwk::concepts::extremum<B> ? slot(sstep) : slot(step));
-          auto const stop  = p0 + chi * (kwk::concepts::extremum<E> ? slot(sstep) : slot(step));
-          return kumi::tuple {start, stop};
-        };
-
-        if(__::step_down(step))
-        {
-          // Descending : slots count the descent to 0 from the head, and the clamp bound lands one
-          // composed step under the outer stop.
-          auto const slots           = slot(__::ceil_div(p0 + 1, slot(sstep)));
-          auto const [ start, stop ] = resolve(slots);
-          auto const bound           = upper - __::mag(slot(sstep));
-          return kwk::slicer {start, (stop < bound ? bound : stop), sstep};
-        }
-        else
-        {
-          // Ascending : slots count [p0, upper).
-          auto const slots           = slot(__::ceil_div(upper - p0, slot(sstep)));
-          auto const [ start, stop ] = resolve(slots);
-          return kwk::slicer {start, (stop > upper ? upper : stop), sstep};
-        }
-      }
+      return __::sub_slicer<slicer, decltype(kwk::to_slicer(s))> {*this, kwk::to_slicer(s)};
     }
 
     template<std::size_t I>
@@ -416,84 +339,139 @@ namespace kwk
   };
 
   template<typename B, typename E, typename S> slicer(B, E, S) -> slicer<B, E, S>;
-
-  template<typename B, typename S>
-  slicer(B, kwk::wildcard_t const&, S) -> slicer<B, decltype(kwk::end), S>;
   template<typename B, typename E>
   slicer(B, E, kwk::wildcard_t const&) -> slicer<B, E, constant<1>>;
-  template<typename E, typename S>
-  slicer(kwk::wildcard_t const&, E, S) -> slicer<constant<0>, E, S>;
-
-  template<typename B>
-  slicer(B, kwk::wildcard_t const&, kwk::wildcard_t const&)
-      -> slicer<B, decltype(kwk::end), constant<1>>;
-  template<typename E>
-  slicer(kwk::wildcard_t const&, E, kwk::wildcard_t const&) -> slicer<constant<0>, E, constant<1>>;
-  template<typename S>
-  slicer(kwk::wildcard_t const&, kwk::wildcard_t const&, S)
-      -> slicer<constant<0>, decltype(kwk::end), S>;
-
-  slicer(kwk::wildcard_t const&, kwk::wildcard_t const&, kwk::wildcard_t const&)
-      -> slicer<constant<0>, decltype(kwk::end), constant<1>>;
 
   namespace __
   {
-    // The canonical whole-axis spelling : the wildcard `kwk::slicer {kwk::_, kwk::_, kwk::_}` — the
-    // only selection legal over a nested (product) axis. The stop's cv is ignored : the wildcard
-    // CTAD stores `decltype(kwk::end)` (a constexpr object is const), a spelled `kwk::end` the
-    // non-cv type.
-    template<typename S> inline constexpr bool canonical_slicer_v = false;
+    template<typename Outer, typename Inner> struct sub_slicer
+    {
+      using iterator = typename Outer::iterator;
+
+      Outer              outer;
+      Inner              inner;
+
+      constexpr iterator begin() const noexcept
+      {
+        auto const r = run_alone(*this);
+        return {.i = r.first, .s = r.step};
+      }
+
+      constexpr iterator end() const noexcept
+      {
+        auto const r = run_alone(*this);
+        return {.i = r.first + r.count * r.step, .s = r.step};
+      }
+
+      template<kwk::concepts::slicer S>
+      constexpr auto operator[](S const& s) const noexcept(is_nothrow_slicer_v<S>)
+      {
+        return sub_slicer<sub_slicer, decltype(kwk::to_slicer(s))> {*this, kwk::to_slicer(s)};
+      }
+
+      template<typename CharT, typename Traits>
+      friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
+                                                           sub_slicer const& s) noexcept
+      {
+        return os << s.outer << '[' << s.inner << ']';
+      }
+    };
+
+    template<typename Index> struct index_slicer
+    {
+      Index index;
+    };
+
+    template<typename I> index_slicer(I) -> index_slicer<I>;
+
+    template<typename B, typename E, typename S>
+    constexpr run run_over(slicer<B, E, S> const& slc, std::int64_t n) noexcept
+    {
+      auto const         s    = to_int64(slc.step());
+      bool const         down = s < 0;
+      std::int64_t const low  = down ? -1 : 0;
+      std::int64_t const high = down ? n - 1 : n;
+      return run_between(std::clamp(bound_at(slc.start(), n, down ? high : low), low, high),
+                         std::clamp(bound_at(slc.stop(), n, down ? low : high), low, high),
+                         s);
+    }
+
+    template<typename O, typename I>
+    constexpr run run_over(sub_slicer<O, I> const& slc, std::int64_t n) noexcept
+    {
+      auto const out = run_over(slc.outer, n);
+      return run_within(out, run_over(slc.inner, out.count));
+    }
+
+    template<typename B, typename E, typename S>
+    constexpr run run_alone(slicer<B, E, S> const& slc) noexcept
+    {
+      static_assert(!kwk::concepts::extremum<B> && !kwk::concepts::extremum<E>,
+                    "[KIWAKU] - the indices of this slicer depend on the extent it is applied to");
+      if constexpr(kwk::concepts::static_constant<S>)
+        static_assert(
+            (!is_wildcard_v<B> || S::value > 0) && (!is_wildcard_v<E> || S::value < 0),
+            "[KIWAKU] - the indices of this slicer depend on the extent it is applied to");
+      else
+      {
+        KIWAKU_ASSUME(
+            (!is_wildcard_v<B> || to_int64(slc.step()) > 0) &&
+                (!is_wildcard_v<E> || to_int64(slc.step()) < 0),
+            "[KIWAKU] - the indices of this slicer depend on the extent it is applied to");
+      }
+      return run_between(
+          bound_at(slc.start(), 0, 0), bound_at(slc.stop(), 0, -1), to_int64(slc.step()));
+    }
+
+    template<typename O, typename I> constexpr run run_alone(sub_slicer<O, I> const& slc) noexcept
+    {
+      auto const out = run_alone(slc.outer);
+      return run_within(out, run_over(slc.inner, out.count));
+    }
+
+    template<typename T, auto N> inline constexpr bool constant_equal_v = false;
+    template<kwk::concepts::static_constant T, auto N>
+    inline constexpr bool                      constant_equal_v<T, N> = T::value == N;
+
+    template<typename S> inline constexpr bool canonical_slicer_v     = false;
     template<typename B, typename E, typename S>
     inline constexpr bool canonical_slicer_v<slicer<B, E, S>> =
-        std::is_same_v<B, constant<0>> &&
-        std::is_same_v<std::remove_cv_t<E>, std::remove_cv_t<decltype(end)>> &&
-        std::is_same_v<S, constant<1>>;
+        (is_wildcard_v<B> || constant_equal_v<B, 0>) &&
+        (is_wildcard_v<E> || std::same_as<E, std::remove_cv_t<decltype(kwk::end)>>) &&
+        constant_equal_v<S, 1>;
 
-    // An axis's origin : the slicer's start for a flat axis, an all-zero mirror for a nested
-    // (product) axis selected as a whole.
-    template<typename Dim, typename B, typename E, typename S>
-    constexpr auto axis_origin(Dim const& dim, slicer<B, E, S> const& slc)
+    template<typename S> inline constexpr bool static_step_v = true;
+    template<typename B, typename E, typename S>
+    inline constexpr bool static_step_v<slicer<B, E, S>> = kwk::concepts::static_constant<S>;
+    template<typename O, typename I>
+    inline constexpr bool static_step_v<sub_slicer<O, I>> = static_step_v<O> && static_step_v<I>;
+
+    template<typename Dim, typename S> constexpr auto axis_step(Dim const& dim, S const& slc)
+    {
+      if constexpr(kumi::concepts::product_type<Dim> || static_step_v<S>) return slc;
+      else return slicer {kwk::_, kwk::_, run_over(slc, to_int64(dim)).step};
+    }
+
+    template<typename Shape, typename Slicers>
+    constexpr auto stepped(Shape const& shp, Slicers const& slicers)
+    {
+      return kumi::map(
+          [](auto const& slc, auto const& dim) { return axis_step(dim, slc); }, slicers, shp);
+    }
+
+    template<typename Dim, typename S> constexpr auto axis_origin(Dim const& dim, S const& slc)
     {
       if constexpr(kumi::concepts::product_type<Dim>) return kumi::map([](auto) { return 0; }, dim);
-      else return handle(slc.start(), dim, fixed<0>);
+      else if constexpr(static_slicer_v<S> && kwk::concepts::static_constant<Dim>)
+        return fixed<run_over(S {}, to_int64(Dim {})).first>;
+      else return static_cast<kwk::config::index_type>(run_over(slc, to_int64(dim)).first);
     }
-  }
 
-  //====================================================================================================================
-  /**
-    @ingroup meta-utility
-    @brief Builds a `kwk::slicer` from a type
-
-    A `slicer` is returned as-is ; an integral value picks that index, an `extremum` keeps its
-    offset/ratio, and the `kwk::_` wildcard selects the whole range.
-
-    @param s the value to convert.
-    @return the `kwk::slicer` describing `s`.
-  **/
-  //====================================================================================================================
-  template<typename B, typename E, typename S>
-  KIWAKU_ABI constexpr auto to_slicer(slicer<B, E, S> const& s) noexcept
-  {
-    return s;
-  }
-
-  template<kwk::concepts::integral_arithmetic_value T>
-    requires(!is_wildcard_v<T>)
-  constexpr auto to_slicer(T const& t) noexcept
-  {
-    return slicer {t, t + fixed<1>, fixed<1>};
-  }
-
-  template<kwk::concepts::extremum T> constexpr auto to_slicer(T const& t) noexcept
-  {
-    return slicer {t.offset(), t.ratio(), fixed<1>};
-  }
-
-  template<typename T>
-  constexpr auto to_slicer(T const&) noexcept
-    requires(is_wildcard_v<std::remove_cvref_t<T>>)
-  {
-    return slicer {fixed<0>, kwk::end, fixed<1>};
+    template<typename Dim, typename I>
+    constexpr auto axis_origin(Dim const&, index_slicer<I> const& slc)
+    {
+      return slc.index;
+    }
   }
 
   //====================================================================================================================
@@ -501,35 +479,40 @@ namespace kwk
     @ingroup meta-utility
     @brief The number of indices a slicer selects along dimension `dim`
 
-    The sliced extent : the ceil-division of the selected range by the step (for a non-negative
-    step), evaluated at compile time whenever the slicer's bounds are static.
+    The extent of the slice, a compile-time constant when `dim` and the bounds of the slicer are.
 
     @param dim the (integral or nested) dimension descriptor.
     @param slc the slicer.
     @return the number of selected indices.
   **/
   //====================================================================================================================
-  template<typename B, typename E, typename S>
-  constexpr auto slice_extent(auto dim, slicer<B, E, S> const& slc)
+  template<typename S>
+    requires(__::is_slicer_v<S>)
+  constexpr auto slice_extent(auto dim, S const& slc)
   {
-    // A nested (product) dim is selected as a whole axis ; the flat arithmetic below is discarded
-    // by if constexpr over an integral dim.
-    if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(dim)>>)
+    using dim_t = decltype(dim);
+    if constexpr(kumi::concepts::product_type<dim_t>)
     {
-      static_assert(__::canonical_slicer_v<slicer<B, E, S>>,
+      static_assert(__::canonical_slicer_v<S>,
                     "[KIWAKU] - a nested (product) axis must be selected as a whole axis : use the "
-                    "wildcard spelling (kwk::slicer {kwk::_, kwk::_, kwk::_}) for it, partial "
-                    "nested slicing is not supported");
+                    "wildcard kwk::_ for it, partial nested slicing is not supported");
       return dim;
     }
+    else if constexpr(__::static_slicer_v<S> && kwk::concepts::static_constant<dim_t>)
+      return fixed<__::run_over(S {}, __::to_int64(dim_t {})).count>;
     else
     {
-      auto b = __::handle(slc.start(), dim, fixed<0>);
-      auto e = __::handle(slc.stop(), dim, dim);
-      auto s = __::handle(slc.step(), dim, fixed<1>);
-
-      return (s >= 0) ? __::ceil_div(e - b, s) : __::ceil_div(b + 1_c, s);
+      using extent_t = __::conditional_t<std::integral<dim_t>, dim_t, kwk::config::size_type>;
+      return static_cast<extent_t>(__::run_over(slc, __::to_int64(dim)).count);
     }
+  }
+
+  template<typename I> constexpr auto slice_extent(auto dim, __::index_slicer<I> const&)
+  {
+    static_assert(!kumi::concepts::product_type<decltype(dim)>,
+                  "[KIWAKU] - a nested (product) axis must be selected as a whole axis : use the "
+                  "wildcard kwk::_ for it, partial nested slicing is not supported");
+    return fixed<1>;
   }
 
   //====================================================================================================================
@@ -537,7 +520,7 @@ namespace kwk
     @ingroup meta-utility
     @brief The stride of a dimension sliced by `slc`
 
-    The dimension's stride multiplied by the slicer's step (unchanged for a wildcard step).
+    The dimension's stride multiplied by the slicer's step (unchanged for a nested axis).
 
     @param strd the dimension's stride.
     @param slc the slicer.
@@ -549,9 +532,19 @@ namespace kwk
   {
     // A nested (product) stride belongs to a whole axis : passed through unmultiplied.
     if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(strd)>>) return strd;
-    else if constexpr(is_wildcard_v<std::remove_cvref_t<S>>) return strd;
     else if constexpr(concepts::static_constant<S>) return slc.step() * strd;
     else return static_cast<kwk::config::size_type>(slc.step()) * strd;
+  }
+
+  template<typename O, typename I>
+  constexpr auto slice_stride(auto strd, __::sub_slicer<O, I> const& slc)
+  {
+    return slice_stride(slice_stride(strd, slc.outer), slc.inner);
+  }
+
+  template<typename I> constexpr auto slice_stride(auto strd, __::index_slicer<I> const&)
+  {
+    return strd;
   }
 
   //====================================================================================================================
@@ -583,10 +576,10 @@ namespace kwk
   }
 
   template<kwk::concepts::shape Shape, concepts::slicer... S>
-  constexpr auto origin(Shape&& shp, S const&... sl) noexcept
+  constexpr auto origin(Shape&& shp, S const&... sl) noexcept((... && __::is_nothrow_slicer_v<S>))
     requires(kumi::size_v<Shape> == sizeof...(S))
   {
-    return origin(shp, kumi::make_tuple(to_slicer(sl)...));
+    return origin(shp, kumi::make_tuple(kwk::to_slicer(sl)...));
   }
 
   //====================================================================================================================
@@ -598,18 +591,18 @@ namespace kwk
     @return the slicer selecting only `i`.
   **/
   //====================================================================================================================
-  constexpr auto at(std::integral auto i) { return kwk::slicer {i, i + 1, fixed<1>}; }
+  constexpr auto at(std::integral auto i) { return kwk::to_slicer(i); }
 
   //====================================================================================================================
   /**
     @ingroup meta-utility
-    @brief Every `s`-th index from the start
+    @brief Every `s`-th index, from the last one down for a negative `s`
 
     @param s the step between selected indices.
     @return the slicer selecting every `s`-th index.
   **/
   //====================================================================================================================
-  constexpr auto every(std::integral auto s) { return kwk::slicer {fixed<0>, kwk::end, s}; }
+  constexpr auto every(std::integral auto s) { return kwk::slicer {kwk::_, kwk::_, s}; }
 
   //====================================================================================================================
   /**
