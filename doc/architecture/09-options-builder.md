@@ -62,7 +62,8 @@ The `options` bag carries the *local data* (specifications). The `builder` perfo
 
 - **`options`**: stores named values, tracks flags in a bitfield, rejects malformed bags.
 - **`builder<collection>`**: default-completes, deduces, congruence-checks, *glues* a
-  `collection`; synthesizes storage (stack vs heap from static-vs-dynamic shape).
+  `collection`, and synthesizes storage (inline when the shape and the stride are static and the
+  region spans at most `kwk::config::stack_limit()` bytes, heap otherwise).
 - Establishes the invariant: same option *content* → same type, regardless of order.
 
 ## How to implement it
@@ -80,6 +81,7 @@ The `options` bag carries the *local data* (specifications). The `builder` perfo
 4. **`storage_order`/`coordinate` congruence.** `canonical` is wired; `morton`/`hilbert`
    are deferred zero-cost tags.
 5. **Backend selection** (`parse_allocator`) returns `stack` only when `shape` and `stride`
-   are fully static, the exact condition under which `cosize` is constant.
+   are fully static and the region spans at most `kwk::config::stack_limit()` bytes. A fully
+   static geometry is the exact condition under which `cosize` is constant.
 
 Continue to \ref kwk_arch_collection "the containers".

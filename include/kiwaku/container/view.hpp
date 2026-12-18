@@ -18,7 +18,8 @@ namespace kwk
     @brief View factory : builds a borrowed (non-owning, zero-copy) collection.
 
     `kwk::source` borrows a C array, vector, pointer, or range via a deduced layout/accessor chain.
-    A temporary owning range or collection as `kwk::source` does not compile.
+    A temporary owning range or collection as `kwk::source` does not compile. A call without a
+    `kwk::source` or a `kwk::callable` does not compile either.
 
     ## Example:
     @include doc/container.cpp
@@ -27,7 +28,7 @@ namespace kwk
   struct view_type
   {
     template<kumi::concepts::field Source, kumi::concepts::field... Options>
-      requires(!__::expiring_source_v<std::remove_cvref_t<Source>>)
+      requires(__::viewable_v<Source, Options...>)
     KIWAKU_ABI constexpr auto operator()(Source&& s, Options&&... opts) const
     {
       return builder(kwk::options {KIWAKU_FWD(s), KIWAKU_FWD(opts)...});

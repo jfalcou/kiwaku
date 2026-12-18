@@ -10,30 +10,40 @@
 
 #include <kiwaku/configuration.hpp>
 
+#include <type_traits>
+#include <utility>
+
 namespace kwk
 {
   namespace __
   {
-    struct iterator
+    template<std::size_t> using walk_index_t = kwk::config::index_type;
+
+    template<typename Func, typename Dimensions>
+    inline constexpr bool nothrow_walk_v = []<std::size_t... I>(std::index_sequence<I...>)
+    { return std::is_nothrow_invocable_v<Func&, walk_index_t<I>...>; }(
+        std::make_index_sequence<
+            kumi::size_v<decltype(kumi::flatten_all(std::declval<Dimensions>()))>> {});
+
+    template<std::size_t I, typename Func, typename Extents, typename... Is>
+    constexpr void walk(Func& f, Extents const& extents, Is... is)
     {
-      template<typename Dimension, typename Func, typename... Is>
-      constexpr auto operator()(Func f, Dimension d, Is... is) const noexcept
-      {
-        for(kwk::config::index_type i = 0; i < d; ++i) f(is..., i);
-      }
-    } inline constexpr iteration;
+      if constexpr(I == kumi::size_v<Extents>) f(is...);
+      else
+        for(kwk::config::index_type i = 0; i < kumi::get<I>(extents); ++i)
+          __::walk<I + 1>(f, extents, is..., i);
+    }
 
     struct for_each_t
     {
       template<typename Func, typename Dimensions>
-      constexpr auto operator()(Func f, Dimensions&& d) const noexcept
+      constexpr void operator()(Func f, Dimensions&& d) const
+          noexcept(nothrow_walk_v<Func, Dimensions>)
       {
         // Flat leaf extents, row-major : one coordinate per flat dimension (matching `c[idxs...]`).
-        auto leaf_extents = kumi::flatten_all(KIWAKU_FWD(d));
-        return kumi::fold_right([](auto m, auto acc)
-                                { return kumi::bind_front(iteration, acc, m); },
-                                leaf_extents,
-                                KIWAKU_FWD(f))();
+        auto const extents = kumi::apply([](auto... e) { return kumi::tuple {e...}; },
+                                         kumi::flatten_all(KIWAKU_FWD(d)));
+        __::walk<0>(f, extents);
       }
     } inline constexpr for_each;
   }

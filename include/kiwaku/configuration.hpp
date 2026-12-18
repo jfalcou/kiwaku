@@ -76,6 +76,12 @@ namespace kwk::__
   {
     using type = typename O::position_type;
   };
+
+  template<typename O> constexpr std::size_t stack_limit_of() noexcept
+  {
+    if constexpr(requires { O::stack_limit(); }) return O::stack_limit();
+    else return 4096;
+  }
 }
 
 //======================================================================================================================
@@ -119,6 +125,24 @@ namespace kwk::config
   //! @include doc/configuration.cpp
   //====================================================================================================================
   using position_type = typename __::position_override<overrides>::type;
+
+  //====================================================================================================================
+  //! @ingroup configuration
+  //! @brief Largest region, in bytes, that a table stores inline
+  //!
+  //! Returns 4096 by default. A static `constexpr` function `stack_limit()` of
+  //! `kwk::config::overrides` replaces it.
+  //!
+  //! A table built without an allocator stores its elements inline when its shape and its strides
+  //! are static and its region spans at most `stack_limit()` bytes, and on the heap otherwise.
+  //!
+  //! ## Example:
+  //! @include doc/configuration.cpp
+  //====================================================================================================================
+  [[nodiscard]] constexpr std::size_t stack_limit() noexcept
+  {
+    return __::stack_limit_of<overrides>();
+  }
 }
 
 namespace kwk::__

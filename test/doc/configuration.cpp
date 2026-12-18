@@ -23,6 +23,9 @@ int main()
   static_assert(std::is_same_v<kwk::config::index_type, int>);
   static_assert(std::is_same_v<kwk::config::position_type, std::size_t>);
 
+  // A static table of at most stack_limit() bytes stores its elements inline.
+  static_assert(kwk::config::stack_limit() == 4096);
+
   // A shape reports its size in the size type.
   auto shp = kwk::shape {3_c, 4_c};
   static_assert(std::is_same_v<decltype(shp.size()), kwk::config::size_type>);

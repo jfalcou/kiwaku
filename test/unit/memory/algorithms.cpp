@@ -10,6 +10,27 @@
 
 using namespace kwk::literals;
 
+namespace
+{
+  struct throwing_cell
+  {
+    float v                             = 0;
+
+    throwing_cell()                     = default;
+    throwing_cell(throwing_cell const&) = default;
+    throwing_cell& operator=(throwing_cell const& o) noexcept(false)
+    {
+      v = o.v;
+      return *this;
+    }
+    throwing_cell& operator=(float x) noexcept(false)
+    {
+      v = x;
+      return *this;
+    }
+  };
+}
+
 TTS_CASE("memory.copy : element-wise copy across backed views")
 {
   float src[ 8 ] = {0, 1, 2, 3, 4, 5, 6, 7};
@@ -82,4 +103,39 @@ TTS_CASE("memory.fill / copy : an output with read-only cells does not compile")
   TTS_EXPECT_NOT_COMPILES(in, { kwk::fill(in, 1.f); });
   TTS_EXPECT_NOT_COMPILES(owned, out, { kwk::copy(owned, out); });
   TTS_EXPECT_NOT_COMPILES(owned, { kwk::fill(owned, 1.f); });
+};
+
+TTS_CASE("memory.fill / copy : noexcept when no cell assignment can throw")
+{
+  float          buf[ 4 ] = {};
+  float          src[ 4 ] = {};
+  throwing_cell  tbuf[ 4 ];
+  throwing_cell  tsrc[ 4 ];
+  auto           v          = kwk::view(kwk::source = buf, kwk::shape {4_c});
+  auto           s          = kwk::view(kwk::source = src, kwk::shape {4_c});
+  auto           tv         = kwk::view(kwk::source = tbuf, kwk::shape {4_c});
+  auto           ts         = kwk::view(kwk::source = tsrc, kwk::shape {4_c});
+
+  constexpr bool fill_quiet = noexcept(kwk::fill(v, 1.f));
+  constexpr bool copy_quiet = noexcept(kwk::copy(v, s));
+  constexpr bool fill_loud  = noexcept(kwk::fill(tv, 1.f));
+  constexpr bool copy_loud  = noexcept(kwk::copy(tv, ts));
+
+  TTS_EXPECT(fill_quiet);
+  TTS_EXPECT(copy_quiet);
+  TTS_EXPECT_NOT(fill_loud);
+  TTS_EXPECT_NOT(copy_loud);
+};
+
+TTS_CASE("memory.fill / copy : noexcept on a product kind whose leaves assign without throwing")
+{
+  using K                   = kumi::tuple<float, double>;
+  auto           out        = kwk::table(kwk::shape {2_c}, kwk::as<K>());
+  auto           in         = kwk::table(kwk::shape {2_c}, kwk::as<K>());
+
+  constexpr bool fill_quiet = noexcept(kwk::fill(out, K {1.f, 2.}));
+  constexpr bool copy_quiet = noexcept(kwk::copy(out, in));
+
+  TTS_EXPECT(fill_quiet);
+  TTS_EXPECT(copy_quiet);
 };

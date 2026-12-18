@@ -186,6 +186,14 @@ namespace kwk
     {
     }
 
+    template<typename Populate, typename... Args>
+      requires(sizeof...(Args) == sizeof...(Opts))
+    constexpr collection(__::populate_t, Populate&& populate, Args&&... args)
+        : properties(KIWAKU_FWD(args)...)
+    {
+      KIWAKU_FWD(populate)(*this);
+    }
+
   private:
     using lifetime = __::cell_lifetime<value_type, Opts...>;
 
@@ -202,11 +210,6 @@ namespace kwk
                     __::kind_alignment_v<value_type>};
       }
       else return static_cast<Opt const&>(o.properties);
-    }
-
-    constexpr collection(__::uninitialized_t, collection const& o)
-        : properties(uninitialized_option<Opts>(o)...)
-    {
     }
 
   public:
@@ -226,7 +229,7 @@ namespace kwk
 
     constexpr collection(collection const& o)
       requires(!lifetime::default_copy)
-        : collection(__::uninitialized_t {}, o)
+        : properties(uninitialized_option<Opts>(o)...)
     {
       __::construct_cells(*this, o);
     }
@@ -237,7 +240,7 @@ namespace kwk
 
     constexpr collection(collection&& o)
       requires(!lifetime::default_move)
-        : collection(__::uninitialized_t {}, o)
+        : properties(uninitialized_option<Opts>(o)...)
     {
       __::construct_cells(*this, std::move(o));
     }
@@ -385,26 +388,6 @@ namespace kwk
 
     //==================================================================================================================
     /**
-      @brief Write a value at a scalar integral position
-
-      Enabled only for writable storage + accessor (a generator-backed accessor has nothing to write
-    to).
-
-      @param is the indices the value is written at.
-      @param value the value to write.
-    **/
-    //==================================================================================================================
-    template<typename Self, std::integral... Is, typename Value>
-      requires(sizeof...(Is) >= 1 && concepts::writable_storage<Self> &&
-               !std::is_same_v<std::remove_cvref_t<Value>, Self> &&
-               !std::is_same_v<std::remove_cvref_t<Value>, std::remove_cvref_t<Self>>)
-    constexpr void operator[](this Self&& self, Is... is, Value const& value) noexcept(path_nothrow)
-    {
-      self.set((kumi::tuple {is...}), value);
-    }
-
-    //==================================================================================================================
-    /**
       @brief Slice the collection with one or more slicers
 
       A slicer yields a sub-collection re-pointed to the sliced offset, reduced shape and stride. A
@@ -437,19 +420,6 @@ namespace kwk
     }
 
   private:
-    // Write helper : resolve the position (view+traversal, or finder), then assign through the
-    // topology ; only reachable under `writable_storage`.
-    template<typename Self, typename Position, typename Value>
-      requires(concepts::writable_storage<Self>)
-    constexpr void set(this Self&& self, Position&& p, Value const& value) noexcept(path_nothrow)
-    {
-      // Typed write-through : uniform gives a `value_type&`, product the record-of-references
-      // proxy forwarding into every per-leaf fiber — no const_cast needed.
-      self->topology()(
-          self->storage().data(), self.resolve_index(KIWAKU_FWD(p)), self->axes(), self->shape()) =
-          value;
-    }
-
     // Resolve a position to a flat element offset : view's transform + traversal, or the finder
     // (key -> storage index) for an associative space.
     template<typename Self, typename Position>
@@ -549,9 +519,10 @@ namespace kwk
     using record_t       = value_type<std::remove_cvref_t<C>>;
     using field_t        = kumi::element_t<I, kwk::leaves_t<record_t>>;
     using parent_inter_t = interleaving_t<std::remove_cvref_t<decltype(collec->topology())>>;
-    auto       off       = static_cast<std::size_t>(kwk::get<I>(collec->topology()).offset());
-    auto const opts =
-        kwk::options {kwk::source    = collec->storage().data() + off,
+    auto        off      = static_cast<std::size_t>(kwk::get<I>(collec->topology()).offset());
+    auto* const base     = collec->storage().data();
+    auto const  opts =
+        kwk::options {kwk::source    = base ? base + off : base,
                       kwk::of_shape  = collec->shape(),
                       kwk::of_stride = kwk::__::projected_stride<record_t, I, parent_inter_t>(
                           collec->shape(), collec->stride(), collec->order()),

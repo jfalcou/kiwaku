@@ -17,6 +17,17 @@ TTS_CASE("kwk_config.hpp replaces the numeric types")
   TTS_TYPE_IS(kwk::config::position_type, std::uint32_t);
 };
 
+TTS_CASE("kwk_config.hpp replaces the inline storage limit")
+{
+  using namespace kwk::literals;
+  auto inline_table = kwk::table(kwk::shape {2_c, 4_c}, kwk::as<double>());
+  auto heap_table   = kwk::table(kwk::shape {3_c, 3_c}, kwk::as<double>());
+
+  TTS_CONSTEXPR_EQUAL(kwk::config::stack_limit(), std::size_t {64});
+  TTS_CONSTEXPR_EXPECT(sizeof(inline_table) >= 64);
+  TTS_CONSTEXPR_EXPECT(sizeof(heap_table) < 72);
+};
+
 TTS_CASE("KIWAKU_ASSERT reports a false condition to overrides::assertion_failed")
 {
   std::uint32_t const expected = __LINE__ + 4;

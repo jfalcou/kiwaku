@@ -25,6 +25,9 @@ namespace kwk
     behavior. A call whose `out` has read-only cells does not compile: a view over const data, or a
     table of a const kind.
 
+    The call is `noexcept` when both shapes are static and neither the access to a cell nor the
+    assignment of a cell of `in` to a cell of `out` can throw.
+
     ## Example:
     @include doc/memory.cpp
   **/
@@ -34,7 +37,8 @@ namespace kwk
     template<kwk::concepts::collection Out, kwk::concepts::collection In>
       requires(kwk::__::writable_cells<Out>)
     constexpr void operator()(Out& o, In const& in) const
-        noexcept(kwk::__::static_shape_v<Out> && kwk::__::static_shape_v<In>)
+        noexcept(kwk::__::static_shape_v<Out> && kwk::__::static_shape_v<In> &&
+                 kwk::__::nothrow_cell_copy_v<Out, In>)
     {
       using out_shape = std::remove_cvref_t<decltype(o->shape())>;
       using in_shape  = std::remove_cvref_t<decltype(in->shape())>;

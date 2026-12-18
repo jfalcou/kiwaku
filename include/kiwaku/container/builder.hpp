@@ -64,8 +64,22 @@ namespace kwk
           "bundle offset (separated allocations need an owning table)");
     }
 
+    template<typename E, typename Shp, typename Stride, typename Order>
+    inline constexpr std::size_t static_region_bytes_v = kwk::region_bytes<E, Order, Shp>(
+        Shp {},
+        static_cast<kwk::config::position_type>(Stride {}.cosize(Shp {})));
+
+    template<typename E, typename Shp, typename Stride, typename Order>
+    inline constexpr bool inline_region_v = []
+    {
+      if constexpr(kwk::concepts::fully_static<Stride> && kwk::concepts::fully_static<Shp>)
+        return static_region_bytes_v<E, Shp, Stride, Order> <= kwk::config::stack_limit();
+      else return false;
+    }();
+
     // Storage backend: an explicit allocator gives a new owning region, a memory-backed source a
-    // borrowed blob, and neither a new owning region (stack when fully static, heap otherwise). A
+    // borrowed blob, and an owning bag without an allocator a new owning region (inline when
+    // fully static and at most `kwk::config::stack_limit()` bytes, heap otherwise). A
     // function-backed space never reaches here. The branches are `if constexpr` :
     // only the taken side instantiates, so a borrowed view never materializes a heap allocation
     // (the laziness the old `or_else`-over-`value_or` chains guaranteed).
@@ -89,15 +103,14 @@ namespace kwk
         }
         else
         {
-          // Owning region without an allocator : stack when the geometry is fully static (sized
+          // Owning region without an allocator : inline when the geometry is fully static (sized
           // by the stride's cosize over the shape - a free embedding spans the cosize flat
-          // elements, not the shape's count), heap otherwise.
-          if constexpr(kwk::concepts::fully_static<Stride> && kwk::concepts::fully_static<Shp>)
+          // elements, not the shape's count) and the region fits `kwk::config::stack_limit()`,
+          // heap otherwise.
+          if constexpr(inline_region_v<E, Shp, Stride, Order>)
           {
-            using A = kwk::stack_allocator<
-                kwk::region_bytes<E, Order, Shp>(
-                    Shp {}, static_cast<kwk::config::position_type>(Stride {}.cosize(Shp {}))),
-                __::kind_alignment_v<E>>;
+            using A = kwk::stack_allocator<static_region_bytes_v<E, Shp, Stride, Order>,
+                                           __::kind_alignment_v<E>>;
             return kwk::blob<A> {};
           }
           else
@@ -109,26 +122,18 @@ namespace kwk
       {
         // Borrowed region : a `shallow_blob` at the source's pointer — a product anchors at its
         // first field, the pointee's constness selects the writability.
-        constexpr bool has_source =
-            decltype(get<kwk::source>(std::declval<Bag const&>()))::has_value;
-        if constexpr(has_source)
+        auto const pointers = source_pointer(get<kwk::source>(bag).value);
+        // The pointee's constness selects the writability (one mapping for the product's first
+        // field and the bare pointer alike).
+        auto const borrowed = [ & ]<typename P>(P* p)
         {
-          auto const pointers = source_pointer(get<kwk::source>(bag).value);
-          // The pointee's constness selects the writability (one mapping for the product's first
-          // field and the bare pointer alike).
-          auto const borrowed = [ & ]<typename P>(P* p)
-          {
-            if constexpr(std::is_const_v<std::remove_pointer_t<P>>)
-              return kwk::blob<kwk::shallow_blob<false>> {reinterpret_cast<std::byte const*>(p)};
-            else return kwk::blob<kwk::shallow_blob<true>> {reinterpret_cast<std::byte*>(p)};
-          };
-          if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(pointers)>>)
-            return borrowed(kumi::get<0>(pointers)); // a product anchors at its first field
-          else return borrowed(pointers);
-        }
-        else
-          return kwk::blob<kwk::heap_allocator> {
-              kwk::heap_allocator {}, byte_size, __::kind_alignment_v<E>};
+          if constexpr(std::is_const_v<std::remove_pointer_t<P>>)
+            return kwk::blob<kwk::shallow_blob<false>> {reinterpret_cast<std::byte const*>(p)};
+          else return kwk::blob<kwk::shallow_blob<true>> {reinterpret_cast<std::byte*>(p)};
+        };
+        if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(pointers)>>)
+          return borrowed(kumi::get<0>(pointers)); // a product anchors at its first field
+        else return borrowed(pointers);
       }
     }
 
@@ -555,28 +560,19 @@ namespace kwk
     template<typename Coll, typename Face, typename Canon>
     constexpr void flat_fill(Coll& coll, Face const& face, Canon const& canon)
     {
-      auto const& topo = coll->topology();
-      auto const& ax   = coll->axes();
-      auto const& shp  = coll->shape();
-      __::for_each(
-          [ & ](auto... idxs)
-          {
-            auto const pos       = kumi::tuple {idxs...};
-            auto const slot      = __::positioned_dot(pos, canon);
-            auto const in_p      = face[ idxs... ];
-            auto const fill_cell = [](auto& d, auto const& s) { __::construct_cell(d, s); };
-            if constexpr(kumi::concepts::product_type<typename Coll::value_type>)
-            {
-              auto const out_refs = topo.leaf_refs(coll->storage().data(), slot, ax, shp);
-              auto const in_refs  = kwk::__::leaf_refs_of<typename Coll::value_type>(in_p);
-              kumi::for_each(fill_cell, out_refs, in_refs);
-            }
-            else
-            {
-              fill_cell(topo(coll->storage().data(), slot, ax, shp), in_p);
-            }
-          },
-          shp);
+      __::build_cells(coll,
+                      canon,
+                      [ & ](auto const& make, auto slot, auto... idxs)
+                      {
+                        auto const in_p = face[ idxs... ];
+                        if constexpr(kumi::concepts::product_type<typename Coll::value_type>)
+                          kumi::for_each([ & ](auto& d, auto const& s) { make(d, s); },
+                                         __::cell_refs(coll, slot),
+                                         kwk::__::leaf_refs_of<typename Coll::value_type>(in_p));
+                        else
+                          kumi::for_each([ & ](auto& d) { make(d, in_p); },
+                                         __::cell_refs(coll, slot));
+                      });
     }
 
     // The source's raw pointer type (void when the family has no `source_pointer` overload — an
@@ -600,6 +596,19 @@ namespace kwk
     template<typename Bag>
     inline constexpr bool expiring_borrow_v = expiring_source_v<Bag> && !owns_region_of<Bag>;
 
+    template<typename Bag>
+    inline constexpr bool sourced_bag_v =
+        decltype(get<kwk::source>(std::declval<Bag const&>()))::has_value ||
+        decltype(get<kwk::callable>(std::declval<Bag const&>()))::has_value;
+
+    template<typename Bag>
+    inline constexpr bool backed_bag_v = owns_region_of<Bag> || sourced_bag_v<Bag>;
+
+    template<typename Source, typename... Options>
+    inline constexpr bool viewable_v =
+        !expiring_source_v<std::remove_cvref_t<Source>> &&
+        sourced_bag_v<decltype(kwk::options {std::declval<Source>(), std::declval<Options>()...})>;
+
     struct builder_t
     {
       // One option bag -> one collection, in steps :
@@ -612,7 +621,7 @@ namespace kwk
       //   + derive   : the kind / shape / order / stride folds, once ;
       //   + assemble : `make_collection`.
       template<typename Bag>
-        requires(!expiring_borrow_v<Bag>)
+        requires(!expiring_borrow_v<Bag> && backed_bag_v<Bag>)
       static constexpr auto operator()(Bag const& bag)
       {
         constexpr bool has_source =
@@ -797,8 +806,8 @@ namespace kwk
                   seen, "[KIWAKU] - the embedding's occupancy check could not allocate its buffer");
               std::memset(seen, 0, bytes);
               bool collision = false;
-              // The walk is noexcept (`for_each`) : the lambda flags a collision, the check runs
-              // outside it. Every slot lands in [0, cosize) by the gates above.
+              // The lambda flags a collision, and the check runs after the walk. Every slot lands
+              // in [0, cosize) by the gates above.
               for_each(
                   [ & ](auto... idxs)
                   {
@@ -1002,25 +1011,35 @@ namespace kwk
         auto layout      = layout_part<element_e, shapetype, order_t>(bag, shp, stride, order);
         auto storage     = storage_part<element_e, shapetype, stridetype, order_t>(
             bag, shp, stride, kumi::get<1>(layout));
-        auto const finder = get<kwk::finder>(bag).as_tuple();
-        auto const gen    = generator_part(bag);
+        auto const finder   = get<kwk::finder>(bag).as_tuple();
+        auto const gen      = generator_part(bag);
         // One assembly for every space : the parts are forwarded so the owning region moves into
         // the pack's bases (a heap blob is move-only ; the const finder / callable parts carry
         // copyable components).
-        auto       pack   = kumi::cat(KIWAKU_FWD(storage),
-                                      KIWAKU_FWD(layout),
-                                      KIWAKU_FWD(finder),
-                                      KIWAKU_FWD(gen),
-                                      kumi::tuple {kind},
-                                      kumi::tuple {order});
-        auto coll = kumi::apply([](auto&&... c) { return kwk::collection {KIWAKU_FWD(c)...}; },
-                                KIWAKU_FWD(pack));
+        auto       pack     = kumi::cat(KIWAKU_FWD(storage),
+                                        KIWAKU_FWD(layout),
+                                        KIWAKU_FWD(finder),
+                                        KIWAKU_FWD(gen),
+                                        kumi::tuple {kind},
+                                        kumi::tuple {order});
+        auto const assemble = [](auto&&... c) { return kwk::collection {KIWAKU_FWD(c)...}; };
 
-        // The populate of the new region runs after the assembly : the placement honors the space's
-        // embedding the same way every read does.
+        // The populate of the new region runs in the constructor of the collection : the placement
+        // honors the space's embedding the same way every read does, and a populate that throws
+        // leaves no collection whose destructor would run on the cells it did not build.
         if constexpr(owns_region_of<Bag>)
-          populate_region<element_e, shapetype, stridetype, order_t>(bag, shp, stride, order, coll);
-        return coll;
+        {
+          using coll_t        = decltype(kumi::apply(assemble, KIWAKU_FWD(pack)));
+          auto const populate = [ & ](coll_t& coll)
+          {
+            populate_region<element_e, shapetype, stridetype, order_t>(
+                bag, shp, stride, order, coll);
+          };
+          return kumi::apply([ & ](auto&&... c)
+                             { return coll_t {__::populate_t {}, populate, KIWAKU_FWD(c)...}; },
+                             KIWAKU_FWD(pack));
+        }
+        else return kumi::apply(assemble, KIWAKU_FWD(pack));
       }
       template<typename Element,
                typename Shapetype,

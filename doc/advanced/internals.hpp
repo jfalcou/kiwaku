@@ -35,8 +35,8 @@ dynamic stride stores stride values in the layout):
 | Blob | Usage |
 |------|-------|
 | `blob<shallow_blob>` | borrowed pointer (`view`) — never owns |
-| `blob<stack_allocator>` | inline storage for fully-static `table` — no heap |
-| `blob<heap_allocator>` | heap region for runtime-shaped `table` |
+| `blob<stack_allocator>` | inline storage for a fully static `table` of at most `kwk::config::stack_limit()` bytes |
+| `blob<heap_allocator>` | heap region for any other `table` built without an allocator, or with `kwk::heap` |
 
 A function-backed `kwk::generator` space is **not** a blob: the pack carries no storage component
 at all. The `kwk::callable` bag option supplies the callable, and every read is produced on
