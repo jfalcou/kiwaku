@@ -384,6 +384,25 @@ namespace kwk
             "structure : an axis of the view runs from one block to the next");
     }
 
+    template<typename Finder, kwk::concepts::shape Shp>
+    constexpr void check_finder(Finder const&, Shp const&)
+    {
+    }
+
+    template<typename Key, std::size_t N, kwk::concepts::shape Shp>
+    constexpr void check_finder(associative_option<lookup<Key, N>> const& finder, Shp const& shp)
+    {
+      auto const size = static_cast<std::size_t>(shp.size());
+      if constexpr(kwk::concepts::fully_static<Shp>)
+        static_assert(N <= static_cast<std::size_t>(Shp {}.size()),
+                      "[KIWAKU] - a finder has more keys than its collection has elements");
+      else
+        KIWAKU_ASSUME(N <= size,
+                      "[KIWAKU] - a finder has more keys than its collection has elements");
+      KIWAKU_ASSUME(static_cast<std::size_t>(finder.fallback) < size || size == 0,
+                    "[KIWAKU] - the fallback of a finder is below the size of its collection");
+    }
+
     // The collection source's init validation : the option compatibility the old type-level gate
     // used to decide (now a construction error) + the region fit. Against the (transformed)
     // merged bag and the user's own settings.
@@ -1014,7 +1033,8 @@ namespace kwk
         auto layout      = layout_part<element_e, shapetype, order_t>(bag, shp, stride, order);
         auto storage     = storage_part<element_e, shapetype, stridetype, order_t>(
             bag, shp, stride, kumi::get<1>(layout));
-        auto const finder   = get<kwk::finder>(bag).as_tuple();
+        auto const finder = get<kwk::finder>(bag).as_tuple();
+        kumi::for_each([ & ](auto const& f) { check_finder(f, shp); }, finder);
         auto const gen      = generator_part(bag);
         // One assembly for every space : the parts are forwarded so the owning region moves into
         // the pack's bases (a heap blob is move-only ; the const finder / callable parts carry
