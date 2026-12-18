@@ -30,6 +30,7 @@ namespace kwk
 
     //====================================================================================================================
     /**
+      @ingroup kiwaku_developer_builder
       @brief A view taken out of a temporary owning collection
 
       Its one use is the source of a table, as an rvalue : it has no element access, and an
@@ -98,10 +99,15 @@ namespace kwk
   {
     //====================================================================================================================
     /**
-      @brief The by-pointer hold of a collection source.
+      @ingroup kiwaku_developer_builder
+      @brief The source option that refers to a collection by a pointer
 
-      No own lifetime (owning, deleted-copy collections stay valid sources) ; `C` carries
-      constness — a const option still borrows a writable region if `C` is mutable.
+      The option stores a pointer to the collection and does not extend its lifetime. Whether the
+      elements are writable depends on `C` alone: a `const` option over a `C` that is not `const`
+      still gives a writable region.
+
+      @tparam C the type of the collection.
+      @tparam Expiring `true` for a temporary collection that owns its elements.
     **/
     //====================================================================================================================
     template<kwk::__::collection_like C, bool Expiring> struct collection_source_option
@@ -124,9 +130,15 @@ namespace kwk
       C*           col_;
     };
 
-    // A source option that also names `collection()` : byte-region sources name `source_id` too, so
-    // the accessor is the discriminator. Function form : a payload without an `identifier_type`
-    // (a bag) answers false instead of ill-forming the read in a non-dependent context.
+    //====================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Whether a type is a source option that refers to a collection
+
+      A source option of a memory region has the same identifier and no member `collection()`. A
+      type without an identifier, such as a bag of options, gives `false`.
+    **/
+    //====================================================================================================================
     template<typename T> constexpr bool is_collection_source_option_of()
     {
       using t_t = std::remove_cvref_t<T>;
@@ -158,8 +170,9 @@ namespace kwk
       using type = T;
     };
 
-    // The value a (maybe) source slot carries (void when the slot is absent) : the `maybe`
-    // binder's `.value`, unnamed when absent.
+    //! @ingroup kiwaku_developer_builder
+    //! @brief Returns the type of the value of an optional source option, as a `type_value`,
+    //!        `void` when the option is absent
     template<typename M> constexpr auto slot_value_of()
     {
       if constexpr(requires(M const& m) { m.value; })
@@ -189,7 +202,8 @@ namespace kwk
     // A collection stores the folded storage order as a pack member (derived once at
     // construction) : a view / table reads it off the held collection, never re-derived.
 
-    // The components a managed view / table reads off a held collection, at the type level.
+    //! @ingroup kiwaku_developer_builder
+    //! @brief The types of the components that a view or a table reads from a collection source
     template<kwk::__::collection_like C> struct source_components
     {
       using kind_t   = std::remove_cvref_t<C>::value_type;
@@ -201,8 +215,8 @@ namespace kwk
       using acc_t    = std::remove_cvref_t<decltype(std::declval<C const&>()->accessor())>;
     };
 
-    // The rebase offset a bag carries (0 when absent) : the `kwk::offset` payload is an
-    // `offset_option`, read as a flat `position_type`.
+    //! @ingroup kiwaku_developer_builder
+    //! @brief Reads the offset option of a bag as a flat position, 0 without the option
     template<typename Bag> constexpr auto rebase_offset_of(Bag const& bag)
     {
       return static_cast<kwk::config::position_type>(

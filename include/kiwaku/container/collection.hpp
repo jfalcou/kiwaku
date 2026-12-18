@@ -451,6 +451,8 @@ namespace kwk
     }
 
   private:
+    //! @brief Builds the slice of a collection read along a curve, a view of the same region with
+    //!        the placement of the slice
     template<typename Self, typename... S>
     constexpr auto placed_view(this Self&& self, S const&... s)
     {
@@ -483,6 +485,8 @@ namespace kwk
         });
     }
 
+    //! @brief Converts each subscript to a slicer, an index to the `index_slicer` of the 0-based
+    //!        coordinate the stages of the pipeline compute for it
     template<typename Self, typename... S> constexpr auto slicers(this Self&& self, S const&... s)
     {
       if constexpr((... && !__::is_index_v<S>)) return kumi::tuple {kwk::to_slicer(s)...};

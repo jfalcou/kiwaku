@@ -22,6 +22,8 @@
 
 namespace kwk::__
 {
+  //! @ingroup kiwaku_developer_builder
+  //! @brief Tag of the constructor of a collection that constructs the elements of a new table
   struct populate_t
   {
   };
@@ -60,6 +62,18 @@ namespace kwk::__
     if constexpr(!std::is_trivially_destructible_v<T>) const_cast<T*>(std::addressof(c))->~T();
   }
 
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief Returns references to the leaves of the element at a slot of a collection
+
+    The element is read through the topology of the collection, and its accessor is not called.
+
+    @param c the collection, which has a storage.
+    @param slot the slot of the element.
+    @return a tuple of one reference per leaf, a single reference for a scalar kind.
+  **/
+  //====================================================================================================================
   template<typename Coll> constexpr auto cell_refs(Coll& c, kwk::config::position_type slot)
   {
     using value_t    = typename std::remove_cvref_t<Coll>::value_type;
@@ -70,6 +84,9 @@ namespace kwk::__
     else return kumi::forward_as_tuple(topo(base, slot));
   }
 
+  //! @ingroup kiwaku_developer_builder
+  //! @brief Returns the stride of the walks over the elements of a collection: the canonical
+  //!        stride of the shape for an associative collection, its stride otherwise
   template<typename Coll> constexpr auto cell_stride(Coll const& c)
   {
     if constexpr(collection_associative_v<std::remove_cvref_t<Coll>>)
@@ -77,6 +94,19 @@ namespace kwk::__
     else return c->stride();
   }
 
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief Calls a function with the slot and the coordinates of each element of a collection
+
+    The coordinates start at 0, the first axis is the outermost loop, and the slot is the sum of
+    the products of each coordinate by the step of its axis.
+
+    @param c the collection.
+    @param stride the stride that gives the slot of a position.
+    @param f the function, called as `f(slot, i...)`.
+  **/
+  //====================================================================================================================
   template<typename Coll, typename Stride, typename F>
   constexpr void for_each_cell(Coll& c, Stride const& stride, F f)
   {
@@ -108,6 +138,23 @@ namespace kwk::__
                   });
   }
 
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief Constructs the leaves of every element of a table, and destroys them when a constructor
+           throws
+
+    `build` is called for each element as `build(make, slot, i...)`, and calls
+    `make(leaf, args...)` to construct a leaf in place from `args`. When a constructor throws, the
+    leaves already constructed are destroyed in the order of their construction, and the exception
+    is thrown again. This handler is compiled only when exceptions are enabled,
+    `KIWAKU_DEVICE_PASS` is not defined, and a leaf is not trivially destructible.
+
+    @param c the table, whose elements are not constructed yet.
+    @param stride the stride that gives the slot of a position.
+    @param build the function that constructs the leaves of one element.
+  **/
+  //====================================================================================================================
   template<typename Coll, typename Stride, typename Build>
   constexpr void build_cells(Coll& c, Stride const& stride, Build build)
   {
@@ -139,6 +186,9 @@ namespace kwk::__
 #endif
   }
 
+  //! @ingroup kiwaku_developer_builder
+  //! @brief Value-initializes each leaf of a table, unless every leaf is trivially default
+  //!        constructible
   template<typename Coll> constexpr void default_construct_cells(Coll& c)
   {
     using value_t = typename std::remove_cvref_t<Coll>::value_type;
@@ -149,6 +199,9 @@ namespace kwk::__
                   { kumi::for_each(make, cell_refs(c, slot)); });
   }
 
+  //! @ingroup kiwaku_developer_builder
+  //! @brief Destroys each leaf of a table, unless every leaf is trivially destructible or the
+  //!        pointer of its storage is null
   template<typename Coll> constexpr void destroy_cells(Coll& c) noexcept
   {
     using value_t = typename std::remove_cvref_t<Coll>::value_type;
@@ -160,6 +213,16 @@ namespace kwk::__
                       { kumi::for_each([](auto& r) { destroy_cell(r); }, cell_refs(c, slot)); });
   }
 
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief Constructs each leaf of a table from the leaf of another collection at the same slot
+
+    @param out the table, whose elements are not constructed yet.
+    @param in the collection to read, whose leaves are copied when it is an lvalue and moved when
+           it is an rvalue.
+  **/
+  //====================================================================================================================
   template<typename Out, typename In> constexpr void construct_cells(Out& out, In&& in)
   {
     build_cells(out,
@@ -172,6 +235,16 @@ namespace kwk::__
                 });
   }
 
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief Assigns to each leaf of a collection the leaf of another collection at the same slot
+
+    @param out the collection to write.
+    @param in the collection to read, whose leaves are copied when it is an lvalue and moved when
+           it is an rvalue.
+  **/
+  //====================================================================================================================
   template<typename Out, typename In> constexpr void assign_cells(Out& out, In&& in)
   {
     for_each_cell(out,
@@ -184,6 +257,24 @@ namespace kwk::__
                   });
   }
 
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief The facts that select how a collection copies, moves, and destroys its elements
+
+    The static constants `owning` and `stack` are true for a pack with a blob that owns its region,
+    and for a region stored inside the collection. `trivial` is true for a kind whose leaves are
+    all trivially copyable, and `destroy` for an owning collection with a leaf that is not
+    trivially destructible.
+
+    The class of a collection reads the three remaining constants to default its special members:
+    `default_copy` for the copy constructor and the copy assignment, `default_move` for the move
+    constructor, and `default_move_assign` for the move assignment.
+
+    @tparam T the kind of the collection.
+    @tparam Opts the types of the components of the collection.
+  **/
+  //====================================================================================================================
   template<typename T, typename... Opts> struct cell_lifetime
   {
     static constexpr bool owning       = (owning_blob_v<Opts> || ...);

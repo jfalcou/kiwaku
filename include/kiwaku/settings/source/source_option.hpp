@@ -32,6 +32,16 @@ namespace kwk
   //====================================================================================================================
   namespace __
   {
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Identifier of the option that names the source of a collection
+
+      `kwk::source = data` calls `kwk::config::preprocess_source<T>::from(data)` and stores the
+      result as the value of the option. The assignment is deleted for a type without that
+      specialization.
+    **/
+    //==================================================================================================================
     struct source_id : kumi::identifier<source_id>
     {
       // The source's base bag (the `kwk::options` a `preprocess_source<T>::from` returns — a
@@ -85,6 +95,8 @@ namespace kwk
 
   namespace __
   {
+    //! @ingroup kiwaku_developer_builder
+    //! @brief Whether a source is a temporary that owns its elements, which a table alone accepts
     template<typename T> inline constexpr bool expiring_source_v = false;
   }
 }

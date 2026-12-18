@@ -34,12 +34,16 @@ namespace kwk
     inline constexpr bool collection_indexable_v =
         collection_like<T> && !collection_associative_v<T>;
 
-    // Value-sink mode : function-backed iff the pack carries a generator option (its
-    // `operator->()->generator()` yields the packed callable); memory-backed otherwise.
+    //! @ingroup kiwaku_developer_builder
+    //! @brief Whether a collection computes its elements with a generator, which is the case when
+    //!        `t->generator()` is a valid expression
     template<typename T>
     inline constexpr bool collection_function_backed_v =
         requires(T const& t) { t.operator->()->generator(); };
 
+    //! @ingroup kiwaku_developer_builder
+    //! @brief Whether a collection owns its elements: the member `owning` of the type of its
+    //!        storage, `false` without a storage
     template<typename T> inline constexpr bool owning_collection_v = false;
 
     template<typename T>
@@ -47,6 +51,9 @@ namespace kwk
     inline constexpr bool owning_collection_v<T> =
         std::remove_cvref_t<decltype(std::declval<T const&>()->storage())>::owning;
 
+    //! @ingroup kiwaku_developer_builder
+    //! @brief Whether a view may borrow the elements of a collection: the type is an lvalue
+    //!        reference, or the collection does not own its elements
     template<typename T>
     concept borrowable =
         std::is_lvalue_reference_v<T> || !owning_collection_v<std::remove_cvref_t<T>>;

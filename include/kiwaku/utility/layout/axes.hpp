@@ -35,10 +35,18 @@ namespace kwk
       friend constexpr auto               to_str(axes_id) { return kwk::str {"Axes"}; }
     };
 
-    //================================================================================================================
-    // The AXES : a kumi product of axis types, templated on the axes themselves, never on the
-    // (order, kind, shape) triple. Stateless, so `get<I>` returns an empty value (EBO-able).
-    //================================================================================================================
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief The axes of a collection, a list of one axis type per flat axis
+
+      The class is empty and is a product type for `kumi`: `get<I>` returns a default-constructed
+      object of the type of the axis `I`. Its member `axes()` returns the object itself.
+      `kwk::axes` is the public alias of the class.
+
+      @tparam Axes the type of each axis.
+    **/
+    //==================================================================================================================
     template<typename... Axes> struct axes_t : self_property<axes_t<Axes...>, axes_id>
     {
       using type                         = axes_t;
@@ -84,8 +92,8 @@ namespace kwk
       using type = axes_t<axis_<static_cast<std::int32_t>(I)>...>;
     };
 
-    // The axes of a space over `Shape` : spatial axes, slowest to fastest. A 0-D space has no
-    // extent : its axes are the empty product.
+    //! @ingroup kiwaku_developer_layout
+    //! @brief The axes of a shape, an indexed axis per flat extent, identified from 0
     template<concepts::shape Shp>
     using as_axes_t = typename as_axes_of<std::make_index_sequence<Shp::flat_ndim>>::type;
 

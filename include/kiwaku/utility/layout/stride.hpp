@@ -19,8 +19,17 @@ namespace kwk
 {
   namespace __
   {
-    // The memory position of flat axis I under Order's generator over [0, N) : the unique p with
-    // generator(p, N) == I ; N when the generator is not a permutation.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief Finds the rank in memory that an axis mapping gives to a flat axis
+
+      @tparam I the index of the flat axis.
+      @tparam N the number of flat axes.
+      @tparam Order the axis mapping, called as `Order {}(p, N)` with a rank `p`.
+      @return the first rank `p` for which the mapping returns `I`, or `N` when no rank does.
+    **/
+    //==================================================================================================================
     template<std::size_t I, std::size_t N, typename Order> consteval std::size_t slot_of()
     {
       for(std::size_t p = 0; p < N; ++p)

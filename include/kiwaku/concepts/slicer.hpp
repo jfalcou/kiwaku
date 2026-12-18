@@ -30,6 +30,8 @@ namespace kwk
     template<typename Outer, typename Inner> struct sub_slicer;
     template<typename Index> struct index_slicer;
 
+    //! @ingroup kiwaku_developer_slicing
+    //! @brief Whether a type is a `kwk::slicer`, a `sub_slicer`, or an `index_slicer`
     template<typename T> inline constexpr bool is_slicer_v = false;
     template<typename B, typename E, typename S>
     inline constexpr bool                                  is_slicer_v<kwk::slicer<B, E, S>> = true;
@@ -39,12 +41,25 @@ namespace kwk
 
   namespace __::slicing
   {
+    //! @ingroup kiwaku_developer_slicing
+    //! @brief Deleted function that restricts the call `to_slicer(t)` to argument-dependent lookup
     void to_slicer() = delete;
 
+    //! @ingroup kiwaku_developer_slicing
+    //! @brief Concept specifying a type has its own `to_slicer` function, which returns a slicer
     template<typename T>
     concept customized =
         requires(T const& t) { requires is_slicer_v<std::remove_cvref_t<decltype(to_slicer(t))>>; };
 
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief The type of the function object `kwk::to_slicer`
+
+      The conversion of a type with its own `to_slicer` function is `noexcept` when that function
+      is. Every other conversion is `noexcept`.
+    **/
+    //==================================================================================================================
     struct to_slicer_t
     {
       template<typename T>
@@ -119,10 +134,21 @@ namespace kwk::concepts
 
 namespace kwk::__
 {
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_slicing
+    @brief Whether a subscript is an index
+
+    An index is an arithmetic value other than the wildcard, whose type has no `to_slicer` function
+    of its own.
+  **/
+  //====================================================================================================================
   template<typename T>
   inline constexpr bool is_index_v =
       kwk::concepts::arithmetic_value<T> && !is_wildcard_v<T> && !slicing::customized<T>;
 
+  //! @ingroup kiwaku_developer_slicing
+  //! @brief Whether every coordinate of a position is an index
   template<typename T> inline constexpr bool is_index_position_v = is_index_v<T>;
   template<kumi::concepts::product_type T>
   inline constexpr bool is_index_position_v<T> = []<std::size_t... I>(std::index_sequence<I...>)
@@ -130,6 +156,8 @@ namespace kwk::__
     return (... && is_index_position_v<std::remove_cvref_t<kumi::element_t<I, T>>>);
   }(std::make_index_sequence<kumi::size_v<T>> {});
 
+  //! @ingroup kiwaku_developer_slicing
+  //! @brief Whether the conversion of a type by `kwk::to_slicer` is `noexcept`
   template<typename T>
   inline constexpr bool is_nothrow_slicer_v = std::is_nothrow_invocable_v<slicing::to_slicer_t, T>;
 }

@@ -34,6 +34,18 @@ namespace kwk
           __::walk<I + 1>(f, extents, is..., i);
     }
 
+    //==================================================================================================================
+    /**
+      @var for_each
+      @ingroup kiwaku_developer_builder
+      @brief Calls a function with the coordinates of each element of a shape
+
+      `for_each(f, d)` calls `f(i...)` once per element of the shape `d`, with one coordinate per
+      flattened extent. The coordinates start at 0 and are of the type `kwk::config::index_type`.
+      The first axis is the outermost loop, and a shape without extent gives one call without
+      argument.
+    **/
+    //==================================================================================================================
     struct for_each_t
     {
       template<typename Func, typename Dimensions>

@@ -37,6 +37,18 @@ namespace kwk
       friend constexpr auto to_str(kind_id) { return kwk::str {"Kind"}; }
     };
 
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief The option that gives a kind to a collection, which `kwk::as` returns
+
+      The class is empty. Its member `kind()` returns the object itself, `kind_t` is the kind, and
+      `itemsize` is the size of the kind in bytes. Two options compare equal when their kinds are
+      the same type.
+
+      @tparam T the kind.
+    **/
+    //==================================================================================================================
     template<typename T> struct kind_option
     {
       using element_type    = T;
@@ -81,6 +93,9 @@ namespace kwk
     template<typename... Ts>
     using as_alignment = std::integral_constant<std::size_t, kumi::_::max(alignof(Ts)...)>;
 
+    //! @ingroup kiwaku_developer_builder
+    //! @brief The alignment of the storage of a kind: `alignof(T)`, or the largest alignment of a
+    //!        field for a record
     template<typename T> inline constexpr std::size_t kind_alignment_v = alignof(T);
 
     template<kumi::concepts::product_type T>

@@ -60,6 +60,8 @@ namespace kwk
 
     // Named `pipeline` (in `__`), not `kwk::pipeline` : the bare `pipeline` name is the
     // accessor's pipeline class type, and a namespace-scope constant would collide with it.
+    //! @ingroup kiwaku_developer_accessor
+    //! @brief Option naming the whole pipeline of a collection
     inline constexpr accessor_id pipeline {};
   }
 

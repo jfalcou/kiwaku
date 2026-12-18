@@ -15,6 +15,11 @@
 
   @defgroup kiwaku_developer_space Base Space
   @brief Components describing the memory of a collection and the place of a view in it
+
+  A region describes the [base space](@ref kwk_dev_base_space) of a collection: the block levels
+  of its records, and the extents of the table that a curve orders. A placement locates a slice of
+  that table in it. The functions compute the block levels of a region and, from them, the bytes
+  of each field of a [record](@ref kwk_dev_record).
 **/
 //======================================================================================================================
 

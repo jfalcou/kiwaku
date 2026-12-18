@@ -22,7 +22,17 @@ namespace kwk
 {
   namespace __
   {
-    // Carries the slice shift : a function-backed sub-view has no storage pointer to re-point.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief The callable of a view that starts at an offset in a collection with a generator
+
+      The call adds the offset to its index and calls the wrapped callable with the sum: such a
+      view has no pointer to move to its first element.
+
+      @tparam C the type of the wrapped callable, called with a `kwk::config::position_type`.
+    **/
+    //==================================================================================================================
     template<typename C> struct offset_callable : private C
     {
       // Derived against `position_type`, the argument the read path invokes with.
@@ -57,10 +67,19 @@ namespace kwk
       friend constexpr auto to_str(callable_id) { return kwk::str {"Callable"}; }
     };
 
-    //====================================================================================================================
-    // The single function-backed representation : both a settings option and the collection's value
-    // sink.
-    //====================================================================================================================
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief The option of `kwk::callable`, and the component that computes the elements of a
+             generator
+
+      The callable is a private base class of the option. The member `generator()` returns a copy
+      of the callable, and `value_type` is the type that the callable returns for a
+      `kwk::config::position_type`, without its reference and its qualifiers.
+
+      @tparam C the type of the callable.
+    **/
+    //==================================================================================================================
     template<typename C> struct callable_option : private C
     {
       using element_type    = C;

@@ -29,6 +29,18 @@ namespace kwk
       looks at and its byte structure are the topology's business (the bundle's kind, the fiber's
       element, the trivialization's steps), never the axes'.
     */
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief The description of one axis of a collection by an identifier
+
+      The class is empty. An integral identifier makes an indexed axis, and any other identifier,
+      such as a string literal, makes a named axis. Two axes compare equal when their identifiers
+      have the same type and the same value.
+
+      @tparam ID the identifier of the axis.
+    **/
+    //==================================================================================================================
     template<auto ID> struct axis_
     {
       using id_type                    = decltype(ID);

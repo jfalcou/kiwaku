@@ -19,26 +19,41 @@ namespace kwk
 {
   namespace __
   {
+    //! @ingroup kiwaku_developer_storage
+    //! @brief Identifier of the storage of a collection
     struct blob_id : kumi::identifier<blob_id>
     {
       friend constexpr auto to_str(blob_id) { return kwk::str {"Blob"}; }
     } inline constexpr blob_type {};
 
-    // Storage intent -> concrete backend : stack_allocator<Sz,A> -> stack_blob, allocator ->
-    // heap_blob, borrowed -> shallow_blob.
+    //====================================================================================================================
+    /**
+      @ingroup kiwaku_developer_storage
+      @brief The declaration whose type is the backend of a blob
+
+      The variable template is declared and never defined: `as_storage_t` reads its type alone. The
+      type is:
+        - `kwk::stack_blob<Size, Alignment>` for a `kwk::stack_allocator<Size, Alignment>`.
+        - `kwk::heap_blob` for a model of `kwk::concepts::allocator`.
+        - `kwk::shallow_blob<Mutable>` for `kwk::shallow_blob<Mutable>` itself.
+        - `kwk::shallow_blob<true>` for any other type.
+
+      @tparam Storage the template argument of the blob.
+    **/
+    //====================================================================================================================
     template<typename Storage> extern kwk::shallow_blob<true> as_storage;
 
     template<std::size_t Sz, std::size_t Al>
     extern kwk::stack_blob<Sz, Al> as_storage<kwk::stack_allocator<Sz, Al>>;
 
-    // A const-borrowed intent maps to `shallow_blob<false>` : read-only backing.
     template<bool Mutable> extern kwk::shallow_blob<Mutable> as_storage<kwk::shallow_blob<Mutable>>;
 
     template<typename Storage>
       requires kwk::concepts::allocator<Storage>
     extern kwk::heap_blob as_storage<Storage>;
 
-    // The concrete owning/borrowing backend selected for a storage intent.
+    //! @ingroup kiwaku_developer_storage
+    //! @brief The backend of a blob whose template argument is `Storage`
     template<typename Storage> using as_storage_t = decltype(kwk::__::as_storage<Storage>);
   }
 
@@ -221,13 +236,19 @@ namespace kwk
     template<typename Allocator>
     explicit blob_t(Allocator&&, std::size_t, std::size_t) -> blob_t<std::decay_t<Allocator>>;
 
+    //! @ingroup kiwaku_developer_storage
+    //! @brief Whether a type is a blob that owns its region, `false` for a type that is not a blob
     template<typename T> inline constexpr bool owning_blob_v            = false;
     template<typename S> inline constexpr bool owning_blob_v<blob_t<S>> = blob_t<S>::owning;
 
+    //! @ingroup kiwaku_developer_storage
+    //! @brief Whether a backend stores its region inside the object
     template<typename T> inline constexpr bool stack_region_v           = false;
     template<std::ptrdiff_t Size, std::size_t Alignment>
     inline constexpr bool stack_region_v<kwk::stack_blob<Size, Alignment>> = true;
 
+    //! @ingroup kiwaku_developer_storage
+    //! @brief Whether a type is a blob whose region is inside the object
     template<typename T> inline constexpr bool stack_blob_v                = false;
     template<typename S>
     inline constexpr bool stack_blob_v<blob_t<S>> = stack_region_v<typename blob_t<S>::total_space>;
