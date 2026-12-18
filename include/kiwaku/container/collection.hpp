@@ -134,11 +134,21 @@ namespace kwk
       else return true;
     }
 
-    // Nothrow unless the carried sink is parametric, a carried terminal (generator, finder) throws,
-    // or the geometry is dynamic.
+    // Nothrow of the stages before the sink. A finder replaces them on an associative space.
+    static constexpr bool stages_nothrow() noexcept
+    {
+      if constexpr(kwk::__::collection_associative_v<collection>) return true;
+      else
+        return accessor_t<collection>::template stages_nothrow<std::remove_cvref_t<
+            decltype(kwk::as_shape(kumi::flatten_all(std::declval<shape_t<collection>>())))>>;
+    }
+
+    // Nothrow unless the carried sink is parametric, a carried stage or terminal (generator,
+    // finder) throws, or the geometry is dynamic.
     static constexpr bool path_nothrow =
-        !accessor_t<collection>::parametric_sink && generator_nothrow() && finder_nothrow() &&
-        concepts::fully_static<shape_t<collection>> && concepts::fully_static<stride_t<collection>>;
+        !accessor_t<collection>::parametric_sink && stages_nothrow() && generator_nothrow() &&
+        finder_nothrow() && concepts::fully_static<shape_t<collection>> &&
+        concepts::fully_static<stride_t<collection>>;
 
     // A slice and a partial index are nothrow when the window guard of a blocked region cannot
     // fire either.
@@ -342,7 +352,10 @@ namespace kwk
     **/
     //==================================================================================================================
     template<typename Self, kwk::concepts::position T>
-      requires(!kwk::concepts::slicer<std::remove_cvref_t<T>>)
+      requires(!kwk::concepts::slicer<std::remove_cvref_t<T>> &&
+               (__::integral_position<std::remove_cvref_t<T>> || accessor_t<Self>::continuous ||
+                (__::collection_associative_v<collection> &&
+                 kumi::size_v<std::remove_cvref_t<T>> >= ndim)))
     constexpr decltype(auto) operator[](this Self&& self, T&& t) noexcept(
         kumi::size_v<std::remove_cvref_t<T>> >= ndim ? path_nothrow : rebase_nothrow)
     {
@@ -358,6 +371,9 @@ namespace kwk
       Resolves the indices into a flat offset — the finder first on an associative space — then
       reads the storage or the generator terminal.
 
+      A floating index compiles with a `kwk::continuous` stage, which gives its integral
+      coordinates, or as a key of a `kwk::finder`.
+
       A call with fewer indices than the rank returns the inner block as a view. On an owning
       rvalue, such as a temporary table, it returns an expiring view, whose one use is the source of
       a table.
@@ -368,7 +384,9 @@ namespace kwk
     template<typename Self, kwk::concepts::arithmetic_value... Is>
     // A parametric traversal cannot be re-based onto a sub-shape (the sub-curve is not the parent
     // curve restricted), so a partial index is refused ; a full index is unaffected.
-      requires(sizeof...(Is) >= 1 && !(accessor_t<Self>::parametric_sink && sizeof...(Is) < ndim))
+      requires(sizeof...(Is) >= 1 && !(accessor_t<Self>::parametric_sink && sizeof...(Is) < ndim) &&
+               ((... && __::integral_position<Is>) || accessor_t<Self>::continuous ||
+                (__::collection_associative_v<collection> && sizeof...(Is) >= ndim)))
     constexpr decltype(auto) operator[](this Self&& self, Is... is) noexcept(sizeof...(Is) >= ndim
                                                                                  ? path_nothrow
                                                                                  : rebase_nothrow)
@@ -453,17 +471,17 @@ namespace kwk
     template<typename Self, typename... Is> constexpr auto inner_view(this Self&& self, Is... is)
     {
       constexpr auto K  = sizeof...(Is);
-      // The consumed indices are logical : the sub-view inherits the parent pipeline, so each is
-      // translated by the parent's base origin before the dot with the leading strides.
-      auto const     b0 = [ & ]()
+      constexpr auto N  = kumi::size_v<kumi::result::flatten_all_t<shape_t<Self>>>;
+      // The consumed indices go through the stages of the parent as the leading ones of a full
+      // index, whose last ones are the origin.
+      auto const     at = [ & ]<std::size_t... I>(std::index_sequence<I...>)
       {
-        if constexpr(accessor_t<Self>::has_base)
-          return static_cast<kwk::config::position_type>(get<0>(self->accessor().base().self()));
-        else return kwk::config::position_type {0};
-      }();
-      // REAL leaves truncate toward zero BEFORE the fold (no continuous front gate on a sub-view).
+        auto const origin = self->accessor().base_origin();
+        return self->accessor().locate(kumi::tuple {is..., ((void)I, origin)...},
+                                       kwk::as_shape(kumi::flatten_all(self->shape())));
+      }(std::make_index_sequence<N - K> {});
       auto offset_elements = kwk::__::positioned_dot(
-          kumi::tuple {static_cast<kwk::config::position_type>(is) - b0...},
+          kumi::extract(at, kumi::index<0>, kumi::index<K>),
           kumi::extract(kumi::flatten_all(self->stride()), kumi::index<0>, kumi::index<K>));
 
       auto const inner_shp  = kwk::__::inner_shape<K>(self->shape());

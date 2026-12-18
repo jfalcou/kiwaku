@@ -50,6 +50,28 @@ TTS_CASE("fixed<N> : arithmetic and type promotion")
   TTS_EXPR_IS(v4, std::uint32_t const);
 };
 
+TTS_CASE("fixed<N> : arithmetic past the range of the operand types")
+{
+  using namespace kwk::literals;
+
+  constexpr auto product = (65536_c * 65536_c).value;
+  TTS_CONSTEXPR_EQUAL(product, std::uint64_t {1} << 32);
+  TTS_EXPR_IS(product, std::uint64_t const);
+
+  TTS_CONSTEXPR_EQUAL((65535_c * 65535_c).value, 4294836225U);
+  TTS_CONSTEXPR_EQUAL((4294967295_c + 1_c).value, std::uint64_t {1} << 32);
+
+  constexpr auto difference = (70000_c - 80000_c).value;
+  TTS_CONSTEXPR_EQUAL(difference, -10000);
+  TTS_EXPR_IS(difference, std::int16_t const);
+
+  TTS_CONSTEXPR_EQUAL((-1_c * 70000_c).value, -70000);
+  TTS_CONSTEXPR_EQUAL((-70000_c / 7_c).value, -10000);
+  TTS_CONSTEXPR_EQUAL((70000_c / -7_c).value, -10000);
+  TTS_CONSTEXPR_EQUAL((70000_c % -30001_c).value, 9998);
+  TTS_CONSTEXPR_EQUAL((-4294967295_c).value, std::int64_t {-4294967295});
+};
+
 TTS_CASE("fixed<N> : unary operators")
 {
   using namespace kwk::literals;

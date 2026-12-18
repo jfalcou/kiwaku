@@ -33,7 +33,7 @@ Settings and strategies:
 
 | stage | setting | strategies |
 |---|---|---|
-| continuous (front gate) | `kwk::continuous` | `kwk::floor`, `kwk::round`, `kwk::nearest`, or a `(pos, shape) -> pos` callable |
+| continuous (front gate) | `kwk::continuous` | `kwk::floor`, `kwk::ceil`, `kwk::round`, `kwk::nearest`, or a `(pos, shape) -> pos` callable that returns integral coordinates |
 | base (a frame property) | `kwk::base_index` | `kwk::c_index` (=0), `kwk::fortran_index` (=1) |
 | boundary | `kwk::boundary` | `kwk::clamp`, `kwk::wrap`, `kwk::mirror`, `kwk::extend<N>` |
 | sink | `kwk::traversal` | `kwk::affine` (default), `kwk::morton`, `kwk::hilbert` |

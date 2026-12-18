@@ -14,14 +14,15 @@ namespace kwk
 {
   namespace __
   {
-    // Map a (possibly nested) position through `fn` leaf-wise, reassembling the same nesting : a
+    // Map a (possibly nested) position through `fn` leaf-wise, into tuples of the same nesting : a
     // scalar maps to one application.
     template<typename Pos, typename F> constexpr auto map_position(Pos&& p, F fn)
     {
       using pos_t = std::remove_cvref_t<Pos>;
       if constexpr(kumi::concepts::product_type<pos_t>)
-        return kumi::map([ &fn ](auto&& e) { return map_position(KIWAKU_FWD(e), fn); },
-                         KIWAKU_FWD(p));
+        return kumi::apply([ &fn ](auto&&... e)
+                           { return kumi::make_tuple(map_position(KIWAKU_FWD(e), fn)...); },
+                           KIWAKU_FWD(p));
       else return fn(KIWAKU_FWD(p));
     }
 

@@ -136,7 +136,7 @@ namespace kwk
       else
       {
         auto const g    = self();
-        auto const flat = kumi::flatten_all(sh);
+        auto const flat = kumi::to_tuple(kumi::flatten_all(sh));
         auto const b    = __::map_zipped(
             flat, g, [](auto, auto n) { return -static_cast<kwk::config::index_type>(n); });
         auto const l = __::map_zipped(flat,

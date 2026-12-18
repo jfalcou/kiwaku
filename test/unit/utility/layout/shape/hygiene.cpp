@@ -76,3 +76,27 @@ TTS_CASE("Shape : the sizes past 2^31 are exact")
   TTS_EQUAL(dynamic.size(), 8589934592LL);
   TTS_EQUAL(kwk::to_stride(dynamic, kwk::order::row_major).cosize(dynamic), 8589934592LL);
 };
+
+TTS_CASE("Shape : the static strides past 2^32 are exact")
+{
+  constexpr kwk::shape wide {2_c, 65536_c, 65536_c};
+  constexpr auto       strides = kwk::to_stride(wide, kwk::order::row_major);
+  TTS_CONSTEXPR_EQUAL(get<0>(strides), 4294967296LL);
+  TTS_CONSTEXPR_EQUAL(get<1>(strides), 65536LL);
+  TTS_CONSTEXPR_EQUAL(strides.cosize(wide), 8589934592LL);
+};
+
+TTS_CASE("Shape : a dynamic extent is non-negative and fits the size type")
+{
+  TTS_NO_THROW((kwk::shape {0, 3}));
+  TTS_EQUAL((kwk::shape<kwk::_, kwk::_> {std::true_type {}, 3}).size(), 3);
+  TTS_THROW((kwk::shape {-1}), char const*);
+  TTS_THROW((kwk::shape {3_c, -2}), char const*);
+  TTS_THROW((kwk::shape {
+                kwk::shape {2_c, -1},
+                 3
+  }),
+            char const*);
+  TTS_THROW((kwk::shape {~std::size_t {0}}), char const*);
+  TTS_THROW((kwk::shape<kwk::_, kwk::_> {-4}), char const*);
+};

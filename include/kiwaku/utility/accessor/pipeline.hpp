@@ -9,6 +9,7 @@
 #pragma once
 
 #include <kiwaku/configuration.hpp>
+#include <kiwaku/concepts/value.hpp>
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/detail/product_type.hpp>
 #include <kiwaku/traits/stage_traits.hpp>
@@ -67,7 +68,7 @@ namespace kwk
     {
       auto const stride_sum =
           kumi::sum(kumi::map([](auto e) { return static_cast<kwk::config::position_type>(e); },
-                              kumi::flatten_all(stride)),
+                              kumi::to_tuple(kumi::flatten_all(stride))),
                     kwk::config::position_type {0});
       return static_cast<kwk::config::position_type>(get<0>(b.self())) * stride_sum;
     }
@@ -288,10 +289,9 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief Real (fractional) positions are legal iff a continuous stage (the quantizer front gate)
-              guards the front of the chain.
+      @brief Whether the pipeline accepts floating positions
 
-      Without one, the space is the implicit finite one.
+      True when its first stage is continuous. Without one, a floating position does not compile.
     **/
     //================================================================================================================
     static constexpr bool continuous = continuous_count != 0;
@@ -313,6 +313,7 @@ namespace kwk
     **/
     //================================================================================================================
     template<typename Position, typename Shape, typename Stride>
+      requires(continuous || __::integral_position<std::remove_cvref_t<Position>>)
     constexpr kwk::config::position_type
     resolve(Position&& pos, Shape const& shape, Stride const& stride) const
     {
@@ -348,10 +349,33 @@ namespace kwk
     **/
     //================================================================================================================
     template<typename Position, typename Shape>
+      requires(continuous || __::integral_position<std::remove_cvref_t<Position>>)
     constexpr auto locate(Position&& pos, Shape const& shape) const
     {
       return run<0>(KIWAKU_FWD(pos), shape);
     }
+
+  private:
+    template<std::size_t I, typename Shape, std::size_t... D>
+    static constexpr bool stage_nothrow(std::index_sequence<D...>)
+    {
+      using stage_t = kumi::element_t<I, kumi::tuple<Stages...>>;
+      using leaf_t =
+          __::conditional_t<kwk::is_continuous_v<stage_t>, double, kwk::config::index_type>;
+      return std::is_nothrow_invocable_v<
+          stage_t const&,
+          kumi::tuple<__::conditional_t<(D < sizeof...(D)), leaf_t, void>...>,
+          Shape const&>;
+    }
+
+  public:
+    // Whether the stages before the sink are nothrow on a flat position over the flat `Shape`.
+    template<typename Shape>
+    static constexpr bool stages_nothrow = []<std::size_t... I>(std::index_sequence<I...>)
+    {
+      return (... && pipeline::template stage_nothrow<I, Shape>(
+                         std::make_index_sequence<kumi::size_v<Shape>> {}));
+    }(std::make_index_sequence<core_size - sink_count> {});
 
   private:
     // Fold left to right up to the sink. The base applies at stage `continuous_count`, after the
@@ -362,7 +386,13 @@ namespace kwk
       if constexpr(!Based && I == continuous_count)
         return run<I, true>(__::apply_base(KIWAKU_FWD(pos), base()), shape);
       else if constexpr(I == core_size - sink_count) return KIWAKU_FWD(pos);
-      else return run<I + 1, Based>(kumi::get<I>(stages())(KIWAKU_FWD(pos), shape), shape);
+      else
+      {
+        auto at = kumi::get<I>(stages())(KIWAKU_FWD(pos), shape);
+        static_assert(__::integral_position<decltype(at)>,
+                      "[KIWAKU] - a stage before the sink returns integral coordinates");
+        return run<I + 1, Based>(std::move(at), shape);
+      }
     }
 
   public:

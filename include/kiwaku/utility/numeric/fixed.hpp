@@ -17,7 +17,10 @@ namespace kwk
     @class constant
     @ingroup numeric-utility
     @brief Compile-time constant wrapper : `std::integral_constant`, plus quotable output,
-           unary `+`/`-` and binary arithmetic operators, results clamped to the value type.
+           unary `+`/`-` and binary arithmetic operators.
+
+    The operators compute in `std::ptrdiff_t`, and the result is stored in the smallest integer type
+    that contains it. An operand or a result out of the range of `std::ptrdiff_t` does not compile.
 
     @tparam N the compile-time value, stored clamped to the smallest integer type that holds it.
 
@@ -47,9 +50,7 @@ namespace kwk
     //================================================================================================================
     KIWAKU_ABI constexpr auto operator-() const noexcept
     {
-      if constexpr(std::is_unsigned_v<decltype(N)>)
-        return constant<-static_cast<std::int64_t>(N)> {};
-      else return constant<-N> {};
+      return constant<-__::operand<value>()> {};
     }
 
     //================================================================================================================
@@ -66,7 +67,7 @@ namespace kwk
     //================================================================================================================
     template<auto M> KIWAKU_ABI friend constexpr auto operator+(constant, constant<M>) noexcept
     {
-      return constant<value + constant<M>::value> {};
+      return constant<__::operand<value>() + __::operand<constant<M>::value>()> {};
     }
 
     //================================================================================================================
@@ -76,7 +77,7 @@ namespace kwk
     //================================================================================================================
     template<auto M> KIWAKU_ABI friend constexpr auto operator-(constant, constant<M>) noexcept
     {
-      return constant<value - constant<M>::value> {};
+      return constant<__::operand<value>() - __::operand<constant<M>::value>()> {};
     }
 
     //================================================================================================================
@@ -86,7 +87,7 @@ namespace kwk
     //================================================================================================================
     template<auto M> KIWAKU_ABI friend constexpr auto operator*(constant, constant<M>) noexcept
     {
-      return constant<value * constant<M>::value> {};
+      return constant<__::operand<value>() * __::operand<constant<M>::value>()> {};
     }
 
     //================================================================================================================
@@ -96,7 +97,7 @@ namespace kwk
     //================================================================================================================
     template<auto M> KIWAKU_ABI friend constexpr auto operator/(constant, constant<M>) noexcept
     {
-      return constant<value / constant<M>::value> {};
+      return constant<__::operand<value>() / __::operand<constant<M>::value>()> {};
     }
 
     //================================================================================================================
@@ -106,7 +107,7 @@ namespace kwk
     //================================================================================================================
     template<auto M> KIWAKU_ABI friend constexpr auto operator%(constant, constant<M>) noexcept
     {
-      return constant<value % constant<M>::value> {};
+      return constant<__::operand<value>() % __::operand<constant<M>::value>()> {};
     }
 
     //================================================================================================================

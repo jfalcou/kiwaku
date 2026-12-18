@@ -95,7 +95,8 @@ namespace kwk
     @brief Continuous (real-coordinate) setting for kwk::table and kwk::view
 
     `kwk::continuous = kwk::floor` (or `ceil`/`round`/`nearest`, or any `(pos, shape) -> pos`
-  callable) accepts real positions snapped by the quantizer; unset, the space is integral-only.
+  callable that returns integral coordinates) accepts real positions snapped by the quantizer.
+  Without it, a floating index does not compile, a key of a `kwk::finder` aside.
   **/
   //================================================================================================
   inline constexpr __::continuous_id continuous {};

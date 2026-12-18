@@ -9,6 +9,7 @@
 #pragma once
 
 #include <kiwaku/configuration.hpp>
+#include <kiwaku/concepts/value.hpp>
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/detail/product_type.hpp>
 #include <kiwaku/traits/stage_traits.hpp>
@@ -29,6 +30,7 @@ namespace kwk
       // `positioned_dot` widens to the flat leaf domain, seeded in `position_type` : no product
       // overflows the size domain.
       template<kumi::concepts::product_type P, auto... std>
+        requires(__::integral_position<std::remove_cvref_t<P>>)
       static constexpr auto operator()(P&& p, kwk::stride<std...> const& sd) noexcept
       {
         return kwk::__::positioned_dot(KIWAKU_FWD(p), sd);

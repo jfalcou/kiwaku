@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstddef>
+#include <stdexcept>
 #include <type_traits>
 
 using namespace kwk::literals;
@@ -370,22 +371,125 @@ TTS_EQUAL(tm[ -1.9 ], 3.f); // floor(-1.9) = -2 -> mirror -> 2
 }
 ;
 
-TTS_CASE("quantizer : the finite space truncates real leaves, the partial path truncates too")
-{// A partial index never enters the pipeline : it truncates on the sub-view offset.
- {std::array<float, 12> ref {};
-for(std::size_t k = 0; k != 12; ++k) ref[ k ] = static_cast<float>(k + 1);
+TTS_CASE("quantizer : a floating index compiles with a continuous stage only")
+{
+  std::array<float, 12> ref {};
+  for(std::size_t k = 0; k != 12; ++k) ref[ k ] = static_cast<float>(k + 1);
 
-auto tf = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c});
-TTS_EQUAL((tf[ 1.5, 2 ]), 7.f); // flat 1.5*3 + 2 = 6.5 -> 6
-TTS_EQUAL(tf[ 2.6 ][ 1 ], 8.f); // row trunc(2.6) = 2, col 1 -> flat 7
-TTS_EQUAL((tf[ 2.6, 1 ]), 9.f); // flat 2.6*3 + 1 = 8.8 -> 8
+  auto tf = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c});
+  TTS_EXPECT_COMPILES(tf, { (tf[ 2, 1 ]); });
+  TTS_EXPECT_NOT_COMPILES(tf, { (tf[ 2.6, 1.0 ]); });
+  TTS_EXPECT_NOT_COMPILES(tf, { (tf[ 2, 1.0 ]); });
+  TTS_EXPECT_NOT_COMPILES(tf, { tf[ 2.6 ]; });
+  TTS_EXPECT_NOT_COMPILES(tf, { (tf[ kumi::tuple {2.0, 1.0} ]); });
 
-auto tr = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::continuous = kwk::round);
-TTS_EQUAL((tr[ 2.6, 1 ]), 11.f); // round(2.6) = 3 -> (3, 1) -> flat 10
-TTS_EQUAL(tr[ 2.6 ][ 1 ], 8.f);  // partial : row trunc(2.6) = 2, col 1 -> flat 7
-}
-}
-;
+  auto const chain = tf->accessor();
+  TTS_EXPECT_COMPILES(
+      chain, { chain.resolve(kumi::tuple {2, 1}, kwk::shape {4_c, 3_c}, kwk::stride {3_c, 1_c}); });
+  TTS_EXPECT_NOT_COMPILES(chain, {
+    chain.resolve(kumi::tuple {2.6, 1.0}, kwk::shape {4_c, 3_c}, kwk::stride {3_c, 1_c});
+  });
+
+  auto tc = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::boundary = kwk::clamp);
+  TTS_EXPECT_NOT_COMPILES(tc, { (tc[ -0.5, 1 ]); });
+
+  auto tr = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::continuous = kwk::round);
+  TTS_EQUAL((tr[ 2.6, 1 ]), 11.f);
+  TTS_EQUAL((tr[ kumi::tuple {2.6, 1.0} ]), 11.f);
+};
+
+TTS_CASE("quantizer : a partial index selects the row that the full index reads")
+{
+  std::array<float, 12> ref {};
+  for(std::size_t k = 0; k != 12; ++k) ref[ k ] = static_cast<float>(k + 1);
+
+  auto tr = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::continuous = kwk::round);
+  TTS_EQUAL(tr[ 2.6 ][ 1 ], (tr[ 2.6, 1 ]));
+  TTS_EQUAL(tr[ 2.6 ][ 0.7 ], (tr[ 2.6, 0.7 ]));
+  TTS_EQUAL(tr[ 0.4 ][ 2 ], (tr[ 0.4, 2 ]));
+
+  auto const same = [ & ](auto boundary, auto gate, double row)
+  {
+    auto t = kwk::table(
+        kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::boundary = boundary, kwk::continuous = gate);
+    TTS_EQUAL(t[ row ][ 1 ], (t[ row, 1 ]));
+  };
+  same(kwk::clamp, kwk::round, 3.6);
+  same(kwk::clamp, kwk::floor, -0.5);
+  same(kwk::wrap, kwk::ceil, 3.2);
+  same(kwk::mirror, kwk::nearest, -1.4);
+
+  auto tb = kwk::table(kwk::source = ref,
+                       kwk::shape {4_c, 3_c},
+                       kwk::base_index = kumi::index<1>,
+                       kwk::boundary   = kwk::clamp,
+                       kwk::continuous = kwk::round);
+  TTS_EQUAL(tb[ 4.6 ][ 2 ], (tb[ 4.6, 2 ]));
+  TTS_EQUAL(tb[ 1.2 ][ 1 ], 1.f);
+};
+
+TTS_CASE("boundary : a partial index past the extent selects the row that the full index reads")
+{
+  std::array<float, 12> ref {};
+  for(std::size_t k = 0; k != 12; ++k) ref[ k ] = static_cast<float>(k + 1);
+
+  auto tc = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::boundary = kwk::clamp);
+  TTS_EQUAL(tc[ 4 ][ 1 ], 11.f);
+  TTS_EQUAL(tc[ -1 ][ 1 ], 2.f);
+
+  auto tw = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::boundary = kwk::wrap);
+  TTS_EQUAL(tw[ 5 ][ 1 ], 5.f);
+
+  auto vh = kwk::view(kwk::source = ref.data(), kwk::shape {4_c, 3_c}, kwk::extend<1, 2>);
+  TTS_EXPECT_COMPILES(vh, { vh[ 1 ]; });
+};
+
+TTS_CASE("continuous : a throwing gate drops the nothrow guarantee of both indexes")
+{
+  std::array<float, 12> ref {};
+  auto const            gate = [](auto&& p, auto const&)
+  {
+    return kwk::__::map_position(KIWAKU_FWD(p),
+                                 [](auto leaf)
+                                 {
+                                   if(leaf > 2) throw std::runtime_error("gate");
+                                   return static_cast<std::ptrdiff_t>(leaf);
+                                 });
+  };
+  auto t = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::continuous = gate);
+  TTS_EXPECT_NOT(noexcept(t[ 1.0, 1 ]));
+  TTS_EXPECT_NOT(noexcept(t[ 1.0 ]));
+  TTS_THROW((static_cast<void>(t[ 3.0 ])), std::runtime_error);
+
+  auto tr = kwk::table(kwk::source = ref, kwk::shape {4_c, 3_c}, kwk::continuous = kwk::round);
+  TTS_EXPECT(noexcept(tr[ 1.0, 1 ]));
+};
+
+TTS_CASE("quantizer : the position keeps its nesting through the stages")
+{
+  constexpr auto shp = kwk::shape<kwk::shape<2, 3> {}> {};
+  constexpr auto str = kwk::stride<kwk::stride<3, 1> {}> {};
+  using nested_t     = kumi::tuple<kumi::tuple<double, double>>;
+  auto const chain   = kwk::floor | kwk::clamp | kwk::affine;
+  TTS_EQUAL(chain.resolve(
+                nested_t {
+                    kumi::tuple {1.2, 7.9}
+  },
+                shp,
+                str),
+            std::size_t {5});
+};
+
+TTS_CASE("quantizer : a floating key of a finder needs no continuous stage")
+{
+  std::array<float, 4>  ref  = {1.f, 2.f, 3.f, 4.f};
+  std::array<double, 4> keys = {0.5, 1.5, 2.5, 3.5};
+
+  auto                  t    = kwk::table(kwk::source   = ref,
+                                          kwk::of_shape = kwk::shape {4_c},
+                                          kwk::finder   = kwk::associative(keys, std::size_t {0}));
+  TTS_EQUAL(t[ 2.5 ], 3.f);
+};
 
 TTS_CASE("continuous : a named lvalue callable rides the front gate through the setting")
 {

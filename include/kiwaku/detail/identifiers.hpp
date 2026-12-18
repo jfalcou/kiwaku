@@ -33,7 +33,7 @@ namespace kwk::__
 {
   struct shape_id : kumi::identifier<shape_id>
   {
-    template<kumi::concepts::product_type T> constexpr auto operator=(T&& t) const noexcept
+    template<kumi::concepts::product_type T> constexpr auto operator=(T&& t) const
     {
       return as_shape(KIWAKU_FWD(t));
     }
@@ -43,7 +43,7 @@ namespace kwk::__
 
   struct stride_id : kumi::identifier<stride_id>
   {
-    template<kumi::concepts::product_type T> constexpr auto operator=(T&& t) const noexcept
+    template<kumi::concepts::product_type T> constexpr auto operator=(T&& t) const
     {
       return as_stride(KIWAKU_FWD(t));
     }
