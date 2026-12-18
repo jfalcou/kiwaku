@@ -28,13 +28,7 @@
 //! the collection. `operator[]` and `kwk::get<I>` build views the same way, from a bag that names
 //! the collection as source.
 //!
-//! ```{.unparsed}
-//!  kwk::table(options...) --------+
-//!  kwk::view(source, options...) -+--> bag --> kwk::builder --> kwk::collection<Opts...>
-//!  kwk::generator(f, options...) -+     ^                                |
-//!                                       |                                |
-//!                                       +--- c[1], c[_, 1], kwk::get<I>(c)
-//! ```
+//! @htmlinclude[block] developer/collection-build.svg
 //!
 //! `kiwaku/container` contains the headers: `collection.hpp` defines the class, `kwk::get`, and the
 //! tuple protocol, `cells.hpp` implements the lifetime of the elements, `table.hpp`, `view.hpp`,
@@ -84,20 +78,18 @@
 //! table `t` is `kwk::table(kwk::source = data, kwk::shape {2_c, 3_c})`, and `v` is
 //! `kwk::view(kwk::source = t)`. Both contain seven components, and only one of them is not empty:
 //!
-//! ```{.unparsed}
-//!              t, 24 bytes                                   v, 8 bytes
+//! @htmlinclude[block] developer/collection-view.svg
 //!
-//!  storage     blob_t<stack_allocator<24, 4>>                blob_t<shallow_blob<true>>
-//!              [ 0 | 1 | 2 | 3 | 4 | 5 ]  <----------------  one pointer
+//! The six other components are empty, and each has the same type in `t` and in `v`:
 //!
-//!  layout      layout_t<shape_t<uint8_t {2}, uint8_t {3}>,   the type of t, empty
-//!                       stride_t<uint8_t {3}, uint8_t {1}>>
-//!  topology    fiber_t<int, 0>                 empty         the type of t, empty
-//!  axes        axes_t<axis_<0>, axis_<1>>      empty         the type of t, empty
-//!  accessor    pipeline<affine_t>              empty         the type of t, empty
-//!  kind        kind_option<int>                empty         the type of t, empty
-//!  order       storage_order_option<...>       empty         the type of t, empty
-//! ```
+//! | Component | Type |
+//! |-----------|------|
+//! | layout | `layout_t<shape_t<uint8_t {2}, uint8_t {3}>, stride_t<uint8_t {3}, uint8_t {1}>>` |
+//! | topology | `fiber_t<int, 0>` |
+//! | axes | `axes_t<axis_<0>, axis_<1>>` |
+//! | accessor | `pipeline<affine_t>` |
+//! | kind | `kind_option<int>` |
+//! | order | `storage_order_option<...>` |
 //!
 //! The pack determines what `sizeof` returns for a collection. With pointers of 8 bytes:
 //!

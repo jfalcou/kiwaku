@@ -140,17 +140,7 @@
 //! `kwk::shape {4, 3_c, 5}` stores two `size_type` values, which take 16 bytes with the default
 //! configuration on a 64-bit platform:
 //!
-//! ```{.unparsed}
-//!  kwk::shape {4, 3_c, 5}       of type  kwk::shape<kwk::_, std::uint8_t {3}, kwk::_>
-//!
-//!  entry                  0            1                                  2
-//!
-//!  in the type    Ts      size_type    kwk::constant<std::uint8_t {3}>    size_type
-//!                 mapping 0            -1                                 1
-//!                         |                                               |
-//!  in the object  parent  [ 4 ]                                           [ 5 ]
-//!                         kumi::tuple<size_type, size_type>, 16 bytes
-//! ```
+//! @htmlinclude[block] developer/extents-storage.svg
 //!
 //! Applied to a `compressed_tuple`, `get<I>` returns a reference into `parent` for stored entries
 //! and a value-initialized object otherwise, whose type is the entry type. Applied to a shape,
@@ -231,13 +221,7 @@
 //! flat extent corresponds to one axis in the collection, and flat shapes are those without
 //! nested entries.
 //!
-//! ```{.unparsed}
-//!  kwk::shape {2_c, kwk::shape {3_c, 4_c}}
-//!
-//!  entries         2    ( 3    4 )        ndim      = 2
-//!  flat extents    2      3    4          flat_ndim = 3
-//!                                         size()    = 2 * 3 * 4 = 24
-//! ```
+//! @htmlinclude[block] developer/extents-nested.svg
 //!
 //! | Member | Value |
 //! |--------|-------|
@@ -349,17 +333,7 @@
 //! For the shape \f$(2, 3)\f$, the row-major and column-major mappings place each element
 //! \f$(i, j)\f$ as follows:
 //!
-//! ```{.unparsed}
-//!  row-major        stride (3, 1)        slot = 3 i + j
-//!
-//!    slot        0       1       2       3       4       5
-//!    element   (0,0)   (0,1)   (0,2)   (1,0)   (1,1)   (1,2)
-//!
-//!  column-major     stride (1, 2)        slot = i + 2 j
-//!
-//!    slot        0       1       2       3       4       5
-//!    element   (0,0)   (1,0)   (0,1)   (1,1)   (0,2)   (1,2)
-//! ```
+//! @htmlinclude[block] developer/extents-orders.svg
 //!
 //! `to_stride` computes row-major steps with `kumi::exclusive_scan_right`, which multiplies flat
 //! extents starting from `kwk::fixed<1>`, and column-major steps with `kumi::exclusive_scan_left`

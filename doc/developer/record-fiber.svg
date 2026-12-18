@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 1010 170" width="1010" height="170" role="img" aria-label="Bytes read by one fiber. The values of one leaf, value 0 to value 3, start at base + origin, and value 2 starts at base + origin + 2 * sizeof(Element). Other bytes precede and follow them from base." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-record-fiber-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <rect class="pad" x="40" y="74" width="220" height="40"/>
+  <rect class="s1" x="260" y="74" width="150" height="40"/>
+  <text class="mid" x="335" y="99">value 0</text>
+  <rect class="s1" x="410" y="74" width="150" height="40"/>
+  <text class="mid" x="485" y="99">value 1</text>
+  <rect class="s1" x="560" y="74" width="150" height="40"/>
+  <text class="mid" x="635" y="99">value 2</text>
+  <rect class="s1" x="710" y="74" width="150" height="40"/>
+  <text class="mid" x="785" y="99">value 3</text>
+  <rect class="pad" x="860" y="74" width="110" height="40"/>
+  <text class="code" x="40" y="26">base</text>
+  <line class="flow" x1="40" y1="36" x2="40" y2="72" marker-end="url(#kwk-record-fiber-head)"/>
+  <text class="code" x="260" y="26">base + origin</text>
+  <line class="flow" x1="260" y1="36" x2="260" y2="72" marker-end="url(#kwk-record-fiber-head)"/>
+  <text class="code" x="560" y="26">base + origin + 2 * sizeof(Element)</text>
+  <line class="flow" x1="560" y1="36" x2="560" y2="72" marker-end="url(#kwk-record-fiber-head)"/>
+  <path class="brace" d="M262 124 v8 H858 v-8"/>
+  <text class="mid" x="560" y="156">values of one leaf, read by one fiber</text>
+</svg>

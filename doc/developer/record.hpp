@@ -148,12 +148,7 @@
 //! a shape nor a stride, callers compute the step themselves. `data` adds the origin by pointer
 //! arithmetic, which places the result `offset()` bytes after `base` when `base` points to bytes.
 //!
-//! ```{.unparsed}
-//!  base                  base + origin              base + origin + 2 * sizeof(Element)
-//!  |                     |                          |
-//!  [ . . . . . . . . . . | value 0    | value 1     | value 2     | value 3     | . . . ]
-//!                        <------- values of one leaf, read by one fiber ------->
-//! ```
+//! @htmlinclude[block] developer/record-fiber.svg
 //!
 //! Given a buffer of 64 bytes where the `float` values 1, 2, 3, 4 were written starting at byte 8,
 //! `kwk::fiber<float, 8>` reads slot 2 at byte \f$8 + 2 \cdot 4 = 16\f$ and returns the value 3.
@@ -258,15 +253,7 @@
 //! For the record that contains a `float` named `f` and a `double` named `d`, stored in SoA over 8
 //! elements, the region occupies 96 bytes and the fibers store the origins 0 and 32:
 //!
-//! ```{.unparsed}
-//!  byte    0                            32                                               96
-//!  region  | f0 f1 f2 f3 f4 f5 f6 f7    | d0    d1    d2    d3    d4    d5    d6    d7    |
-//!          ^                            ^
-//!  bundle  fiber<float>, origin 0       fiber<double>, origin 32
-//!  step    4 bytes per slot             8 bytes per slot
-//!
-//!  slot 6  f at 0 + 6 * 4 = 24          d at 32 + 6 * 8 = 80
-//! ```
+//! @htmlinclude[block] developer/record-region.svg
 //!
 //! The builder reuses the topology found in the bag when a view provides one, and calls
 //! `kwk::make_topology` otherwise:
@@ -499,11 +486,7 @@
 //! either field at level 0, `region` returns 32 for that field over 4 elements, and `unit` returns
 //! 64 for the whole record at level 1. The resulting origins are 0, 8, 32, and 40.
 //!
-//! ```{.unparsed}
-//!  byte    0        8        16       24       32       40       48       56       64
-//!          | a0 a0  | a1 a1  | a0 a0  | a1 a1  | b0 b0  | b1 b1  | b0 b0  | b1 b1  |
-//!  element   0  1     0  1     2  3     2  3     0  1     0  1     2  3     2  3
-//! ```
+//! @htmlinclude[block] developer/record-nested.svg
 //!
 //! Reaching slot 3 requires a byte step equal to \f$0 \cdot 64 + 1 \cdot 16 + 1 \cdot 4 = 20\f$ for
 //! each of the four leaves, which have the same size and whose fields have the same unit, and

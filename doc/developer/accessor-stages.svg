@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 1010 215" width="1010" height="215" role="img" aria-label="Stages of an accessor. A position goes through the continuous stage, a quantizer from real to integer, then the base, a shift by the base index, then the boundary, a rule into the extents, then the sink, affine or curve, which maps the coordinates to a slot. A key goes through a finder to a slot." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-accessor-stages-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <text x="20" y="88">position</text>
+  <line class="flow" x1="86" y1="83" x2="128" y2="83" marker-end="url(#kwk-accessor-stages-head)"/>
+  <text class="mid b" x="205" y="26">continuous</text>
+  <text class="mid" x="205" y="46">real to integer</text>
+  <rect class="box" x="130" y="60" width="150" height="46" rx="4"/>
+  <text class="mid" x="205" y="88">quantizer</text>
+  <line class="flow" x1="280" y1="83" x2="328" y2="83" marker-end="url(#kwk-accessor-stages-head)"/>
+  <text class="mid b" x="405" y="26">base</text>
+  <text class="mid" x="405" y="46">p − b</text>
+  <rect class="box" x="330" y="60" width="150" height="46" rx="4"/>
+  <text class="mid" x="405" y="88">shift</text>
+  <line class="flow" x1="480" y1="83" x2="528" y2="83" marker-end="url(#kwk-accessor-stages-head)"/>
+  <text class="mid b" x="605" y="26">boundary</text>
+  <text class="mid" x="605" y="46">into the extents</text>
+  <rect class="box" x="530" y="60" width="150" height="46" rx="4"/>
+  <text class="mid" x="605" y="88">rule</text>
+  <line class="flow" x1="680" y1="83" x2="728" y2="83" marker-end="url(#kwk-accessor-stages-head)"/>
+  <text class="mid b" x="815" y="26">sink</text>
+  <text class="mid" x="815" y="46">coordinates to slot</text>
+  <rect class="box" x="730" y="60" width="170" height="46" rx="4"/>
+  <text class="mid" x="815" y="88">affine or curve</text>
+  <line class="flow" x1="900" y1="83" x2="948" y2="83" marker-end="url(#kwk-accessor-stages-head)"/>
+  <text x="956" y="88">slot</text>
+
+  <text x="20" y="175">key</text>
+  <line class="flow" x1="54" y1="170" x2="128" y2="170" marker-end="url(#kwk-accessor-stages-head)"/>
+  <rect class="box" x="130" y="147" width="150" height="46" rx="4"/>
+  <text class="mid" x="205" y="175">finder</text>
+  <line class="flow" x1="280" y1="170" x2="948" y2="170" marker-end="url(#kwk-accessor-stages-head)"/>
+  <text x="956" y="175">slot</text>
+</svg>

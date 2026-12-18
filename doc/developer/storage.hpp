@@ -22,19 +22,7 @@
 //! Each blob derives from one of three backends, the classes that contain either the region or a
 //! pointer to it, and that free the regions they own.
 //!
-//! ```{.unparsed}
-//!  kwk::stack_blob<Size, Alignment>    kwk::heap_blob               kwk::shallow_blob<Mutable>
-//!
-//!  collection object                   collection object            collection object
-//!  +-------------------------+         +-----------+-------+        +-------+
-//!  | b b b b b b b b b ... b |         | allocator | base_ |        | base_ |
-//!  +-------------------------+         +-----------+---|---+        +---|---+
-//!    Size bytes, in the object                         |                |
-//!                                                      v                v
-//!                                      [ b b b b b b ... b ]        [ b b b b b b ... b ]
-//!                                      allocated and freed          memory of the source,
-//!                                      by the blob                  freed by its owner
-//! ```
+//! @htmlinclude[block] developer/storage-backends.svg
 //!
 //! | Backend | Region | Collection |
 //! |---------|--------|------------|
@@ -192,17 +180,7 @@
 //! declares. Constructing `kwk::any_allocator` from an allocator creates this object with `new`,
 //! and destroying `kwk::any_allocator` deletes it.
 //!
-//! ```{.unparsed}
-//!  kwk::heap_blob
-//!  +-----------+-------+
-//!  | allocator | base_ ------> region
-//!  +-----|-----+-------+
-//!        v
-//!  model_t<A> : api_t         do_allocate(n, a)    calls  allocate(object, n, a)
-//!  +----------+               do_deallocate(ptr)   calls  deallocate(object, ptr)
-//!  | A object |               clone()              returns  new model_t(object)
-//!  +----------+
-//! ```
+//! @htmlinclude[block] developer/storage-any-allocator.svg
 //!
 //! Copying `kwk::any_allocator` calls `clone()`, whereas moving only transfers the pointer.
 //! `get_allocator()` returns such a copy, and `kwk::heap_blob` moves the allocator that it
@@ -231,22 +209,14 @@
 //! makes the trait `kwk::__::owns_region_of<Bag>` true. `kwk::table` appends `deduce_allocator` to
 //! the bag of each call, whereas `kwk::view` passes its bag unchanged.
 //!
-//! ```{.unparsed}
-//!  option in the bag                 storage type                                     backend
-//!
-//!  kwk::callable ------------------> none
-//!
-//!  kwk::allocator = a, of type A --> kwk::blob<A>                                     heap
-//!
-//!  deduce_allocator
-//!    static shape and stride,
-//!    bytes <= stack_limit() -------> kwk::blob<kwk::stack_allocator<bytes, align>>    stack
-//!    otherwise --------------------> kwk::blob<kwk::heap_allocator>                   heap
-//!
-//!  kwk::source alone
-//!    pointer to const -------------> kwk::blob<kwk::shallow_blob<false>>              borrowed
-//!    otherwise --------------------> kwk::blob<kwk::shallow_blob<true>>               borrowed
-//! ```
+//! | Option in the bag | Storage type | Backend |
+//! |-------------------|--------------|---------|
+//! | `kwk::callable` | none | |
+//! | `kwk::allocator = a`, of type `A` | `kwk::blob<A>` | heap |
+//! | `deduce_allocator`, with a static shape and stride and `bytes <= stack_limit()` | `kwk::blob<kwk::stack_allocator<bytes, align>>` | stack |
+//! | `deduce_allocator` otherwise | `kwk::blob<kwk::heap_allocator>` | heap |
+//! | `kwk::source` alone, a pointer to const | `kwk::blob<kwk::shallow_blob<false>>` | borrowed |
+//! | `kwk::source` alone otherwise | `kwk::blob<kwk::shallow_blob<true>>` | borrowed |
 //!
 //! The tests run from top to bottom. Bags containing `kwk::callable` produce no storage, with one
 //! exception: tables whose source is a collection with a generator do allocate a region, which they
