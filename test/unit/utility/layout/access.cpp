@@ -285,3 +285,21 @@ TTS_CASE("Layout access : ragged smoke")
   TTS_EQUAL(*seen.begin(), 0u);
   TTS_EQUAL(*seen.rbegin(), 8u);
 };
+
+TTS_CASE("Layout access : indices split a layout, and slicers or wildcards slice it")
+{
+  using namespace kwk::literals;
+  using kwk::_;
+  auto const l = kwk::layout {
+      kwk::shape {3_c, 4_c},
+       kwk::stride {4_c, 1_c}
+  };
+
+  auto const [ lead, rest ] = l[ 1 ];
+  TTS_EQUAL(lead.shape(), (kwk::shape {3_c}));
+  TTS_EQUAL(rest.shape(), (kwk::shape {4_c}));
+  TTS_EQUAL(rest.stride(), (kwk::stride {1_c}));
+  TTS_EQUAL((l[ 1, 2 ].shape()), l.shape());
+  TTS_EQUAL((kumi::get<1>(l[ _, _ ]).shape()), l.shape());
+  TTS_EQUAL((kumi::get<1>(l[ _, 2 ]).shape()), (kwk::shape {3_c, 1_c}));
+};

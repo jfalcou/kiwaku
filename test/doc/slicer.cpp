@@ -26,7 +26,7 @@ int main()
   std::cout << "\n";
   std::cout << "reshape(shape{7}, first(3)) -> " << kwk::reshape(shp, head) << "\n";
 
-  // A strided sub-view : data[x[0]], data[x[2]], ... with x from the slicer.
+  // The elements of a view at the indices of a slicer.
   float data[ 6 ] = {0, 1, 2, 3, 4, 5};
   auto  v         = kwk::view(kwk::source = data, kwk::shape {6_c});
   std::cout << "even elements: ";

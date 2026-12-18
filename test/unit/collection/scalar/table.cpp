@@ -57,8 +57,8 @@ TTS_CASE("Scalar table : subscript, slicer and boundary-agnostic indexing")
     TTS_EQUAL(vs4[ (i - sl4.start()) / sl4.step() ], ref[ i ]);
 
   auto vs5 = v[ sl5 ];
-  for(std::size_t i = 0; i < static_cast<std::size_t>(vs5->size()); ++i)
-    TTS_EQUAL(vs5[ i ], ref[ i ]);
+  TTS_EQUAL(vs5->size(), kwk::config::size_type {1});
+  TTS_EQUAL(vs5[ 0 ], ref[ 3 ]);
 
   TTS_TYPE_IS(typename decltype(vs1)::source_type, typename decltype(v)::source_type);
   TTS_TYPE_IS(typename decltype(vs2)::source_type, typename decltype(v)::source_type);

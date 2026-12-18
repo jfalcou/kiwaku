@@ -356,8 +356,12 @@ namespace kwk
                (__::integral_position<std::remove_cvref_t<T>> || accessor_t<Self>::continuous ||
                 (__::collection_associative_v<collection> &&
                  kumi::size_v<std::remove_cvref_t<T>> >= ndim)))
-    constexpr decltype(auto) operator[](this Self&& self, T&& t) noexcept(
-        kumi::size_v<std::remove_cvref_t<T>> >= ndim ? path_nothrow : rebase_nothrow)
+    constexpr decltype(auto)
+    operator[](this Self&& self,
+               T&&         t) noexcept(kumi::size_v<std::remove_cvref_t<T>> >= ndim &&
+                                       __::is_index_position_v<std::remove_cvref_t<T>>
+                                   ? path_nothrow
+                                   : rebase_nothrow)
     {
       return kumi::apply([ & ](auto&&... i) -> decltype(auto)
                          { return KIWAKU_FWD(self)[ KIWAKU_FWD(i)... ]; },
@@ -384,7 +388,8 @@ namespace kwk
     template<typename Self, kwk::concepts::arithmetic_value... Is>
     // A parametric traversal cannot be re-based onto a sub-shape (the sub-curve is not the parent
     // curve restricted), so a partial index is refused ; a full index is unaffected.
-      requires(sizeof...(Is) >= 1 && !(accessor_t<Self>::parametric_sink && sizeof...(Is) < ndim) &&
+      requires(sizeof...(Is) >= 1 && (... && __::is_index_v<Is>) &&
+               !(accessor_t<Self>::parametric_sink && sizeof...(Is) < ndim) &&
                ((... && __::integral_position<Is>) || accessor_t<Self>::continuous ||
                 (__::collection_associative_v<collection> && sizeof...(Is) >= ndim)))
     constexpr decltype(auto) operator[](this Self&& self, Is... is) noexcept(sizeof...(Is) >= ndim
@@ -398,38 +403,90 @@ namespace kwk
 
     //==================================================================================================================
     /**
-      @brief Slice the collection with one or more slicers
+      @brief Slice the collection with one slicer or index per dimension
 
       A slicer yields a sub-collection re-pointed to the sliced offset, reduced shape and stride. A
       slice of an owning rvalue, such as a temporary table, is an expiring view, whose one use is
       the source of a table.
 
-      @tparam S the slicer types, one per selected dimension.
+      The bounds of a slicer count the elements of the dimension from `0`, whatever the base index
+      of the collection. An index beside a slicer is an index of the collection, which the base
+      index and the boundary apply to, and its dimension has the extent `1` in the slice. It selects
+      an element of the collection: the behavior is undefined if it is in the halo of a boundary.
+
+      @tparam S the slicer or index types, one per dimension.
 
       ## Example:
       @include doc/slicer.cpp
     **/
     //==================================================================================================================
-    template<typename Self, kwk::concepts::slicer... S>
+    template<typename Self, typename... S>
     // A slice is a re-base ; a parametric traversal cannot be re-based, so the slice is refused.
-      requires(!accessor_t<Self>::parametric_sink)
-    constexpr auto operator[](this Self&& self, S&&... s) noexcept(rebase_nothrow)
+      requires(!accessor_t<Self>::parametric_sink && sizeof...(S) == kumi::size_v<shape_t<Self>> &&
+               !(... && __::is_index_v<S>) &&
+               (... &&
+                (kwk::concepts::slicer<S> || (accessor_t<Self>::continuous && __::is_index_v<S>))))
+    constexpr auto operator[](this Self&& self, S&&... s) noexcept(
+        rebase_nothrow && (... && (__::is_index_v<S> || __::is_nothrow_slicer_v<S>)))
     {
-      auto const [ position, subl ] = self->layout()[ KIWAKU_FWD(s)... ];
+      auto const [ position, subl ] = kumi::apply(
+          [ & ](auto const&... slc) { return self->layout()[ slc... ]; }, self.slicers(s...));
       // Start coords widen to the flat domain before the fold : a per-term `start * stride`
       // must not run in the size domain.
-      auto offset_elements          = kwk::__::positioned_dot(position, self->stride());
+      auto offset_elements = kwk::empty_domain(subl.shape())
+                                 ? kwk::config::position_type {0}
+                                 : kwk::__::positioned_dot(position, self->stride());
       // Rebase : the parent rides as a COLLECTION SOURCE (`kwk::source = self`), the shape /
       // stride explicit, the sliced offset anchoring the flat element domain.
-      auto sliced                   = kwk::builder(kwk::options {kwk::source    = self,
-                                                                 kwk::of_shape  = subl.shape(),
-                                                                 kwk::of_stride = subl.stride(),
-                                                                 kwk::offset    = offset_elements});
+      auto sliced          = kwk::builder(kwk::options {kwk::source    = self,
+                                                        kwk::of_shape  = subl.shape(),
+                                                        kwk::of_stride = subl.stride(),
+                                                        kwk::offset    = offset_elements});
       if constexpr(__::borrowable<Self>) return sliced;
       else return __::expiring_view {std::move(sliced)};
     }
 
   private:
+    template<typename Self, typename... S> constexpr auto slicers(this Self&& self, S const&... s)
+    {
+      if constexpr((... && !__::is_index_v<S>)) return kumi::tuple {kwk::to_slicer(s)...};
+      else
+      {
+        auto const origin = self->accessor().base_origin();
+        auto const args   = kumi::forward_as_tuple(s...);
+        auto const corner = kumi::map(
+            [ origin ](auto const& arg, auto const& dim)
+            {
+              if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(dim)>>)
+                return kumi::map([ origin ](auto const&) { return origin; },
+                                 kumi::flatten_all(dim));
+              else if constexpr(__::is_index_v<std::remove_cvref_t<decltype(arg)>>) return arg;
+              else return origin;
+            },
+            args,
+            self->shape());
+        auto const space  = kwk::as_shape(kumi::flatten_all(self->shape()));
+        auto const locate = [ & ]
+        { return self->accessor().locate(kumi::to_tuple(kumi::flatten_all(corner)), space); };
+        auto const at = kwk::empty_domain(space) ? decltype(locate()) {} : locate();
+        return kumi::map_index(
+            [ & ](auto i, auto const& arg)
+            {
+              if constexpr(__::is_index_v<std::remove_cvref_t<decltype(arg)>>)
+              {
+                constexpr std::size_t axis = __::leading_rank_v<shape_t<Self>, decltype(i)::value>;
+                auto const            k    = kumi::get<axis>(at);
+                KIWAKU_ASSUME(
+                    __::to_int64(k) >= 0 && __::to_int64(k) < __::to_int64(get<axis>(space)),
+                    "[KIWAKU] - an index beside a slicer selects an element of the collection");
+                return __::index_slicer {k};
+              }
+              else return kwk::to_slicer(arg);
+            },
+            args);
+      }
+    }
+
     // Resolve a position to a flat element offset : view's transform + traversal, or the finder
     // (key -> storage index) for an associative space.
     template<typename Self, typename Position>

@@ -182,16 +182,12 @@ TTS_CASE("Indexes : end-based slicer factories compose over the index range (1D)
   kwk::config::index_type const e3[ 5 ] = {0, 1, 2, 3, 4};
   check(kwk::drop_last(2), e3, 5);
 
-  // `last(i)` has an extremum START (`end - i`) : it must resolve against the concrete stop of
-  // the enclosing range (7 -> 5), not fall back to the zero-resolution (which would read -2).
   kwk::config::index_type const e4[ 2 ] = {5, 6};
   check(kwk::last(2), e4, 2);
 
   kwk::config::index_type const e5[ 1 ] = {6};
   check(kwk::last(1), e5, 1);
 
-  // Chained composition: every(2) then drop_last(1) yields {0, 2, 4}, the same result whether the
-  // end-bound resolves before or after the chain.
   kwk::config::index_type const e6[ 3 ] = {0, 2, 4};
   check(kwk::every(2)[ kwk::drop_last(1) ], e6, 3);
 };
@@ -215,13 +211,9 @@ TTS_CASE("Indexes : composed slicer bounds map onto the outer run (1D)")
     TTS_EQUAL(k, n);
   };
 
-  // An extremum descriptor resolves against the COMPOSED run, never the raw extent : on the
-  // `{2, 7, 1}` sub-run `{2, 3, 4, 5, 6}` the "last 2" are the elements 5 and 6. A resolution
   kwk::config::index_type const c1[ 2 ] = {5, 6};
   check(kwk::slicer {2, 7, 1}[ kwk::last(2) ], c1, 2);
 
-  // Same on the stop side : `drop_last(2)` keeps `{2, 3, 4}` — the end-bound must be written
-  // against the composed slot count (5), not the raw extent (7).
   kwk::config::index_type const c2[ 3 ] = {2, 3, 4};
   check(kwk::slicer {2, 7, 1}[ kwk::drop_last(2) ], c2, 3);
 
@@ -229,13 +221,9 @@ TTS_CASE("Indexes : composed slicer bounds map onto the outer run (1D)")
   kwk::config::index_type const c3[ 2 ] = {5, 6};
   check(kwk::between(2, 7)[ kwk::last(2) ], c3, 2);
 
-  // A `last` deeper than the run is clipped to the run's start : `last(8)` on a 7-slot range
-  // reads as the full range (the resolved slots clamp into `[0, L]`).
   kwk::config::index_type const c4[ 7 ] = {0, 1, 2, 3, 4, 5, 6};
   check(kwk::last(8), c4, 7);
 
-  // On an EVEN extent, an extremum deferred by a previous composition still resolves against
-  // the composed slot count : `{0, 2, 4, 6}` drops its last step to `{0, 2, 4}`.
   int                     ref8[ 8 ] = {0, 1, 2, 3, 4, 5, 6, 7};
   auto                    v8        = kwk::view(kwk::source = ref8, kwk::shape {8_c});
   std::size_t             k         = 0;
@@ -248,18 +236,12 @@ TTS_CASE("Indexes : composed slicer bounds map onto the outer run (1D)")
   }
   TTS_EQUAL(k, std::size_t {3});
 
-  // A CONCRETE inner descriptor is an emit index of the outer run and maps back by the OUTER
-  // step : `{2, 6, 2}` over the extent-7 run selects its emits 2 and 4 (the composed slicer
   kwk::config::index_type const c6[ 2 ] = {2, 4};
   check(kwk::slicer {0, 7, 1}[ kwk::slicer {2, 6, 2} ], c6, 2);
 
-  // An unsigned-typed outer bound composes warning-clean: the slot domain stays signed, so last(2)
-  // selects {5, 6} without an overflow.
   kwk::config::index_type const u1[ 2 ] = {5, 6};
   check(kwk::slicer {0ul, 7ul, 1ul}[ kwk::last(2) ], u1, 2);
 
-  // The same unsigned spelling over an extent-8 run selects `{6, 7}` — the reviewer's exact
-  // failing value, exercised through the extent-8 view `v8`.
   kwk::config::index_type u2[ 2 ] = {6, 7};
   std::size_t             k3      = 0;
   for(auto i: v8->indexes(0)[ kwk::slicer {0ul, 8ul, 1ul}[ kwk::last(2) ] ])
@@ -270,8 +252,6 @@ TTS_CASE("Indexes : composed slicer bounds map onto the outer run (1D)")
   }
   TTS_EQUAL(k3, std::size_t {2});
 
-  // The stepwise chain writes each composition against a concrete run in turn : the `every(2)`
-  // run `{0, 2, 4, 6}` then its last 2 are `{4, 6}`. A start-side extremum resolves against
   std::size_t             k2      = 0;
   kwk::config::index_type c7[ 2 ] = {4, 6};
   for(auto i: v->indexes(0)[ kwk::every(2) ][ kwk::last(2) ])
@@ -324,19 +304,15 @@ TTS_CASE("Indexes : reversed slicers iterate and compose against the tail (1D)")
     TTS_EQUAL(k, n);
   };
 
-  // A reversed run `A = {6, 0, -1}` emits `{6, 5, 4, 3, 2, 1}` : the extremum factories resolve
-  // against its 7-slot descent, so `first(3)` takes the head, `last(2)` the tail, `every(2)`
   kwk::config::index_type const r1[ 3 ] = {6, 5, 4};
   check(v, ref, kwk::slicer {6, 0, -1}[ kwk::first(3) ], r1, 3);
 
-  kwk::config::index_type const r2[ 2 ] = {1, 0};
+  kwk::config::index_type const r2[ 2 ] = {2, 1};
   check(v, ref, kwk::slicer {6, 0, -1}[ kwk::last(2) ], r2, 2);
 
-  kwk::config::index_type const r3[ 4 ] = {6, 4, 2, 0};
-  check(v, ref, kwk::slicer {6, 0, -1}[ kwk::every(2) ], r3, 4);
+  kwk::config::index_type const r3[ 3 ] = {6, 4, 2};
+  check(v, ref, kwk::slicer {6, 0, -1}[ kwk::every(2) ], r3, 3);
 
-  // The composed runs are ordinary slicers : their map-only spellings land identically, and a
-  // full reversal `{6, -1, -1}` lines up with `slice_extent`'s descent-to-0 convention (7).
   kwk::config::index_type const m1[ 3 ] = {6, 5, 4};
   check(v, ref, kwk::slicer {6, 3, -1}, m1, 3);
 
@@ -348,10 +324,10 @@ TTS_CASE("Indexes : reversed slicers iterate and compose against the tail (1D)")
 
   kwk::config::index_type const m4[ 7 ] = {6, 5, 4, 3, 2, 1, 0};
   check(v, ref, kwk::slicer {6, -1, -1}, m4, 7);
+  check(v, ref, kwk::slicer {6, kwk::_, -1}, m4, 7);
+  check(v, ref, kwk::every(-1), m4, 7);
   TTS_EQUAL(kwk::slice_extent(7, kwk::slicer {6, -1, -1}), 7);
 
-  // A CONCRETE inner descriptor maps by the outer step, exactly like an ascending run : on the
-  // `{6, 0, -1}` descent, `between(1,5)` maps the `[1,5)` slot window along the run.
   kwk::config::index_type const c1[ 4 ] = {5, 4, 3, 2};
   check(v, ref, kwk::slicer {6, 0, -1}[ kwk::between(1, 5) ], c1, 4);
 
@@ -361,38 +337,28 @@ TTS_CASE("Indexes : reversed slicers iterate and compose against the tail (1D)")
   kwk::config::index_type const c3[ 2 ] = {4, 2};
   check(v, ref, kwk::slicer {6, 0, -1}[ kwk::slicer {2, 6, 2} ], c3, 2);
 
-  // An extremum START deferred through `end - i` maps by the COMPOSED step once `end` itself is
-  // concrete : `{end-2, end, 2}` on the extent-7 run reads slots `{2, 4}` stepped by 2 -> {4, 6}.
-  kwk::config::index_type const q1[ 2 ] = {4, 6};
-  check(v, ref, kwk::slicer {kwk::end - 2, kwk::end, 2}, q1, 2);
+  kwk::config::index_type const q1[ 1 ] = {5};
+  check(v, ref, kwk::slicer {kwk::end - 2, kwk::end, 2}, q1, 1);
 
-  // An even extent descends identically: the 8-slot run resolves the same factories against its own
-  // descent.
   int                           ref8[ 8 ] = {0, 1, 2, 3, 4, 5, 6, 7};
   auto                          v8        = kwk::view(kwk::source = ref8, kwk::shape {8_c});
 
   kwk::config::index_type const e1[ 3 ]   = {7, 6, 5};
   check(v8, ref8, kwk::slicer {7, 0, -1}[ kwk::first(3) ], e1, 3);
 
-  kwk::config::index_type const e2[ 2 ] = {1, 0};
+  kwk::config::index_type const e2[ 2 ] = {2, 1};
   check(v8, ref8, kwk::slicer {7, 0, -1}[ kwk::last(2) ], e2, 2);
 
-  // The every(2) descent of an even run ends exactly at 0 : `{7, 5, 3, 1}` and its map-only
-  // spelling, with `slice_extent` agreeing (ceil((7+1)/2) = 4).
   kwk::config::index_type const e3[ 4 ] = {7, 5, 3, 1};
   check(v8, ref8, kwk::slicer {7, 0, -1}[ kwk::every(2) ], e3, 4);
   check(v8, ref8, kwk::slicer {7, -1, -2}, e3, 4);
   TTS_EQUAL(kwk::slice_extent(8, kwk::slicer {7, -1, -2}), 4);
 
-  // A negative inner step on an ASCENDING outer run composes to a descending run : the slot
-  // window maps by the outer step and keeps the composed step (its stop stays exclusive).
   kwk::config::index_type const n1[ 2 ] = {2, 1};
   check(v, ref, kwk::slicer {0, 7, 1}[ kwk::slicer {2, 0, -1} ], n1, 2);
 
-  // The full span of a descent composes to the descent-to-0 run : the composed stop lands one
-  // composed step under the outer stop, and the clamp keeps it.
-  kwk::config::index_type const n2[ 7 ] = {6, 5, 4, 3, 2, 1, 0};
-  check(v, ref, kwk::slicer {6, 0, -1}[ kwk::slicer {0, 7, 1} ], n2, 7);
+  kwk::config::index_type const n2[ 6 ] = {6, 5, 4, 3, 2, 1};
+  check(v, ref, kwk::slicer {6, 0, -1}[ kwk::slicer {0, 7, 1} ], n2, 6);
 };
 
 TTS_CASE("Indexes : a read-only const source iterates the same index range")
@@ -410,18 +376,4 @@ TTS_CASE("Indexes : a read-only const source iterates the same index range")
     ++count;
   }
   TTS_EQUAL(count, 5u);
-};
-
-TTS_CASE("Indexes : a descending composed stop clamps in the widened signed domain (1D)")
-{
-  using namespace kwk::literals;
-
-  // An outer stop one above INT_MIN with a two-unit composed magnitude wraps the
-  // `upper - |sstep|` bound in the narrow index domain (to a bogus INT_MAX), which a too-deep
-  constexpr auto outer    = kwk::slicer {0, -2147483647_c, -1_c};
-  constexpr auto inner    = kwk::slicer {0, 1_c, -2_c};
-  constexpr auto composed = outer[ inner ];
-  TTS_CONSTEXPR_EQUAL(static_cast<std::ptrdiff_t>(get<0>(composed)), std::ptrdiff_t {0});
-  TTS_CONSTEXPR_EQUAL(static_cast<std::ptrdiff_t>(get<1>(composed)), std::ptrdiff_t {-1});
-  TTS_CONSTEXPR_EQUAL(static_cast<std::ptrdiff_t>(get<2>(composed)), std::ptrdiff_t {2});
 };

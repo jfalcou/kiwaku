@@ -162,9 +162,7 @@ TTS_CASE("Crossover : grid-range slicer over a tiled shape — the nested axis p
   });
   TTS_EQUAL(t->size(), kwk::config::size_type {16});
 
-  // The whole-group spelling over the nested axis : the wildcard (a bare `kwk::_` is ambiguous
-  // between the scalar-index and slicer overloads, so it is spelled as an explicit slicer).
-  auto const WG = kwk::slicer {kwk::_, kwk::_, kwk::_};
+  auto const WG = kwk::_;
 
   // The identity view keeps the nested group whole.
   auto       w  = t[ WG, WG, WG ];

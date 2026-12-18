@@ -395,7 +395,7 @@ TTS_CASE("pipeline : indexes(dim, shape) enumerates the domain of that dimension
     std::size_t count = 0;
     for(auto i: e.indexes(0, kwk::shape {5_c}))
     {
-      static_cast<void>(i);
+      TTS_EQUAL(static_cast<std::ptrdiff_t>(i), static_cast<std::ptrdiff_t>(count) - 2);
       ++count;
     }
     TTS_EQUAL(count, std::size_t {9});
@@ -416,7 +416,7 @@ TTS_CASE("pipeline : indexes(dim, shape) enumerates the domain of that dimension
     std::size_t count = 0;
     for(auto i: e1.indexes(0, kwk::shape {5_c}))
     {
-      TTS_EQUAL(static_cast<std::ptrdiff_t>(i), static_cast<std::ptrdiff_t>(count) + 1);
+      TTS_EQUAL(static_cast<std::ptrdiff_t>(i), static_cast<std::ptrdiff_t>(count) - 1);
       ++count;
     }
     TTS_EQUAL(count, std::size_t {9});

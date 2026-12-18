@@ -88,22 +88,17 @@ TTS_CASE("Managed view : an extend base keeps the base's shape (the halo is not 
 
   // Shape 5 over a 9-element buffer : the extend<2> halo is a boundary detail, not shape.
   float halo[ 9 ] = {0.f, 1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f};
-  auto  base      = kwk::view(kwk::source = halo, kwk::shape {5_c}, kwk::extend<2>);
+  auto  base      = kwk::view(kwk::source = halo + 2, kwk::shape {5_c}, kwk::extend<2>);
 
   auto  v         = kwk::view(kwk::source = base);
   TTS_TYPE_IS(std::remove_cvref_t<decltype(v->shape())>,
               std::remove_cvref_t<decltype(base->shape())>);
   TTS_EQUAL(v->size(), kwk::config::size_type {5});
-  for(std::size_t i = 0; i < 5; ++i) TTS_EQUAL(v[ i ], halo[ i ]);
+  for(std::size_t i = 0; i < 5; ++i) TTS_EQUAL(v[ i ], halo[ i + 2 ]);
 
   // The boundary rides too : the widened domain (E + 2N) is still enumerated.
   std::size_t count = 0;
-  for(auto i: v->indexes(0))
-  {
-    float const expected = (static_cast<std::ptrdiff_t>(i) < 7) ? halo[ i ] : halo[ 6 ];
-    TTS_EQUAL(v[ i ], expected);
-    ++count;
-  }
+  for(auto i: v->indexes(0)) TTS_EQUAL(v[ i ], halo[ count++ ]);
   TTS_EQUAL(count, 9u);
 };
 

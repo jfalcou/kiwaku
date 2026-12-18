@@ -11,10 +11,36 @@
 #include <kiwaku/traits.hpp>
 #include <kiwaku/concepts.hpp>
 
+#include <algorithm>
+#include <concepts>
+#include <cstdint>
+#include <limits>
+#include <type_traits>
+
 namespace kwk
 {
   namespace __
   {
+    template<typename T> constexpr std::int64_t to_int64(T v) noexcept
+    {
+      constexpr std::int64_t top = std::numeric_limits<std::int64_t>::max() / 4;
+      if constexpr(kwk::concepts::static_constant<T>)
+        return to_int64(static_cast<typename T::value_type>(v));
+      else if constexpr(std::unsigned_integral<T>)
+        return static_cast<std::int64_t>(
+            std::min<std::uintmax_t>(v, static_cast<std::uintmax_t>(top)));
+      else return std::clamp(static_cast<std::int64_t>(v), -top, top);
+    }
+
+    template<typename T> constexpr auto signed_operand(T v) noexcept
+    {
+      if constexpr(std::unsigned_integral<T>) return to_int64(v);
+      else if constexpr(kwk::concepts::static_constant<T>)
+        if constexpr(std::unsigned_integral<typename T::value_type>) return fixed<to_int64(T {})>;
+        else return v;
+      else return v;
+    }
+
     // One cross-product term, in the signed common type : an unsigned term must not promote a
     // signed `extremum` offset (sign-wrap).
     template<typename A, typename B> constexpr auto extremum_product(A a, B b) noexcept
@@ -172,7 +198,8 @@ namespace kwk
   template<typename O, typename R, kwk::concepts::arithmetic_value V>
   KIWAKU_ABI constexpr auto operator+(extremum<O, R> e, V v) noexcept
   {
-    return extremum {e.offset() + v * e.divisor(), e.ratio()};
+    return extremum {__::signed_operand(e.offset()) + __::signed_operand(v) * e.divisor(),
+                     e.ratio()};
   }
 
   template<typename O, typename R, kwk::concepts::arithmetic_value V>
@@ -184,13 +211,15 @@ namespace kwk
   template<typename O, typename R, kwk::concepts::arithmetic_value V>
   KIWAKU_ABI constexpr auto operator-(extremum<O, R> e, V v) noexcept
   {
-    return extremum {e.offset() - v * e.divisor(), e.ratio()};
+    return extremum {__::signed_operand(e.offset()) - __::signed_operand(v) * e.divisor(),
+                     e.ratio()};
   }
 
   template<typename O, typename R, kwk::concepts::arithmetic_value V>
   KIWAKU_ABI constexpr auto operator-(V v, extremum<O, R> e) noexcept
   {
-    return extremum {v * e.divisor() - e.offset(), -e.ratio()};
+    return extremum {__::signed_operand(v) * e.divisor() - __::signed_operand(e.offset()),
+                     -e.ratio()};
   }
 
   template<typename O, typename R, kwk::concepts::arithmetic_value V>
