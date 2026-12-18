@@ -42,13 +42,13 @@ namespace kwk
   {
     // Product (SoA) as-written shape : the leading axis is the field count — drop it to recover
     // the record space each field's fiber extends over.
-    constexpr auto drop_field_axis = [](auto const& as_written)
+    inline constexpr auto drop_field_axis = [](auto const& as_written)
     { return kwk::as_shape(kumi::pop_front(as_written.self())); };
 
     // Borrowed field pointers must sit at the first pointer + their bundle offset : one canonical
     // region.
     template<typename Bundle, kumi::concepts::product_type Pointers>
-    static constexpr void check_pointer_source(Bundle const& bundle, Pointers const& pointers)
+    constexpr void check_pointer_source(Bundle const& bundle, Pointers const& pointers)
     {
       auto const p0     = reinterpret_cast<std::byte const*>(kumi::get<0>(pointers));
       bool const misfit = [ & ]<std::size_t... I>(std::index_sequence<I...>)
@@ -63,6 +63,11 @@ namespace kwk
           "region : every field's pointer must sit at the first field's address plus its "
           "bundle offset (separated allocations need an owning table)");
     }
+
+    template<typename Record, typename Order>
+    inline constexpr bool whole_record_v =
+        !std::is_same_v<typename kwk::__::interleaving_of<Order>::type, kwk::aos> ||
+        kwk::__::unit<Record, 0>(kwk::__::one_record {}) == sizeof(Record);
 
     template<typename E, typename Shp, typename Stride, typename Order>
     inline constexpr std::size_t static_region_bytes_v =
@@ -87,7 +92,7 @@ namespace kwk
              kwk::concepts::stride Stride,
              typename Order,
              typename Bag>
-    static constexpr auto make_storage(Bag const& bag, std::size_t byte_size)
+    constexpr auto make_storage(Bag const& bag, std::size_t byte_size)
     {
       constexpr bool owns_region = owns_region_of<Bag>;
 
@@ -136,7 +141,7 @@ namespace kwk
       }
     }
 
-    template<typename Bag> static constexpr auto make_view_accessor(Bag const& bag)
+    template<typename Bag> constexpr auto make_view_accessor(Bag const& bag)
     {
       // The addressing origin : `base_index` (0-based default) as the pipeline's base carrier — a
       // nonzero origin names its `base_t<N>` stage, 0 contributes nothing (`n` is a plain local —
@@ -266,8 +271,7 @@ namespace kwk
     // leaf-only kind walks its element size.
     template<bool Rebase, typename ColRef>
       requires kwk::__::collection_like<std::remove_cvref_t<ColRef>>
-    [[nodiscard]] static constexpr auto rebased_value_source(ColRef&&                   col,
-                                                             kwk::config::position_type off)
+    [[nodiscard]] constexpr auto rebased_value_source(ColRef&& col, kwk::config::position_type off)
     {
       using Col    = std::remove_cvref_t<ColRef>;
       using kind_t = source_components<Col>::kind_t;
@@ -288,7 +292,7 @@ namespace kwk
     }
 
     // The flat slot of the region at which a product collection starts.
-    template<kwk::__::collection_like Col> static constexpr std::size_t first_slot(Col const& col)
+    template<kwk::__::collection_like Col> constexpr std::size_t first_slot(Col const& col)
     {
       auto const& topo = col->topology();
       return kwk::__::slot_at<typename source_components<Col>::kind_t>(topo.levels(),
@@ -300,8 +304,8 @@ namespace kwk
     // re-derives its own bundle, so it carries nothing.
     template<bool Rebase, bool OwnsRegion, typename ColRef>
       requires kwk::__::collection_like<std::remove_cvref_t<ColRef>>
-    [[nodiscard]] static constexpr auto rebased_product_bundle(ColRef&&                   col,
-                                                               kwk::config::position_type off)
+    [[nodiscard]] constexpr auto rebased_product_bundle(ColRef&&                   col,
+                                                        kwk::config::position_type off)
     {
       using Col    = std::remove_cvref_t<ColRef>;
       using kind_t = source_components<Col>::kind_t;
@@ -341,7 +345,7 @@ namespace kwk
     // value itself.
     template<typename ColRef, typename User, typename Merged>
       requires kwk::__::collection_like<std::remove_cvref_t<ColRef>>
-    [[nodiscard]] static constexpr auto
+    [[nodiscard]] constexpr auto
     collection_transform(ColRef&& col, User const&, Merged const& merged)
     {
       using Col                  = std::remove_cvref_t<ColRef>;
@@ -372,10 +376,10 @@ namespace kwk
     // the axes shorter than a block stay together in the block the view starts in, and the others
     // step whole blocks.
     template<kwk::__::collection_like Col, bool OwnsRegion, typename Shp, typename Stride>
-    static constexpr void check_window(Col const&                 col,
-                                       Shp const&                 shp,
-                                       Stride const&              stride,
-                                       kwk::config::position_type off)
+    constexpr void check_window(Col const&                 col,
+                                Shp const&                 shp,
+                                Stride const&              stride,
+                                kwk::config::position_type off)
     {
       if constexpr(!OwnsRegion && !kwk::__::collection_function_backed_v<Col> &&
                    !kwk::__::linear_v<typename source_components<Col>::topo_t>)
@@ -385,11 +389,30 @@ namespace kwk
             "structure : an axis of the view runs from one block to the next");
     }
 
+    template<typename Finder, kwk::concepts::shape Shp>
+    constexpr void check_finder(Finder const&, Shp const&)
+    {
+    }
+
+    template<typename Key, std::size_t N, kwk::concepts::shape Shp>
+    constexpr void check_finder(associative_option<lookup<Key, N>> const& finder, Shp const& shp)
+    {
+      auto const size = static_cast<std::size_t>(shp.size());
+      if constexpr(kwk::concepts::fully_static<Shp>)
+        static_assert(N <= static_cast<std::size_t>(Shp {}.size()),
+                      "[KIWAKU] - a finder has more keys than its collection has elements");
+      else
+        KIWAKU_ASSUME(N <= size,
+                      "[KIWAKU] - a finder has more keys than its collection has elements");
+      KIWAKU_ASSUME(static_cast<std::size_t>(finder.fallback) < size || size == 0,
+                    "[KIWAKU] - the fallback of a finder is below the size of its collection");
+    }
+
     // The collection source's init validation : the option compatibility the old type-level gate
     // used to decide (now a construction error) + the region fit. Against the (transformed)
     // merged bag and the user's own settings.
     template<kwk::__::collection_like Col, typename User, typename Bag>
-    static constexpr void check_collection_init(Col const& col, User const& user, Bag const& bag)
+    constexpr void check_collection_init(Col const& col, User const& user, Bag const& bag)
     {
       using kind_t              = source_components<Col>::kind_t;
       using shape_t             = source_components<Col>::shape_t;
@@ -573,7 +596,7 @@ namespace kwk
     // initializer list — or when it is a product of pointers, in which case the raw copy does not
     // apply). `requires`-form so a missing overload answers void instead of ill-forming the
     // `decltype`.
-    template<typename Src> static constexpr auto raw_pointer_of()
+    template<typename Src> constexpr auto raw_pointer_of()
     {
       using s_t = std::remove_cvref_t<Src>;
       if constexpr(!requires { source_pointer(std::declval<s_t const&>()); })
@@ -935,6 +958,12 @@ namespace kwk
                   if constexpr(kumi::concepts::product_type<
                                    std::remove_cvref_t<decltype(pointers)>>)
                     check_pointer_source(bundle, pointers);
+                  else if constexpr(std::is_same_v<std::remove_cv_t<std::remove_pointer_t<
+                                                       std::remove_cvref_t<decltype(pointers)>>>,
+                                                   std::remove_cv_t<Element>>)
+                    static_assert(whole_record_v<std::remove_cv_t<Element>, Ordert>,
+                                  "[KIWAKU] - an AoS view of an array of records requires records "
+                                  "made of their fields and padding alone");
                   return s;
                 });
 
@@ -1015,7 +1044,8 @@ namespace kwk
         auto layout      = layout_part<element_e, shapetype, order_t>(bag, shp, stride, order);
         auto storage     = storage_part<element_e, shapetype, stridetype, order_t>(
             bag, shp, stride, kumi::get<1>(layout));
-        auto const finder   = get<kwk::finder>(bag).as_tuple();
+        auto const finder = get<kwk::finder>(bag).as_tuple();
+        kumi::for_each([ & ](auto const& f) { check_finder(f, shp); }, finder);
         auto const gen      = generator_part(bag);
         // One assembly for every space : the parts are forwarded so the owning region moves into
         // the pack's bases (a heap blob is move-only ; the const finder / callable parts carry

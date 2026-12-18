@@ -53,8 +53,6 @@ namespace kwk
   // are grouped over the space's extents. Each carries one fact : the block levels its walk paces.
   //================================================================================================================
 
-  // Array-of-structures : the record groups over no extent (W = 1, the record run). The leaves
-  // are interleaved back-to-back, one record per element.
   struct aos
   {
     static constexpr auto label() noexcept { return kwk::str {"AoS"}; }
@@ -256,7 +254,11 @@ namespace kwk
       @ingroup layout-utility
       @brief AoS (array-of-structures) storage order : product records are interleaved.
 
-      The record groups over no extent (the column-major descriptor).
+      The record groups over no extent (the column-major descriptor). Each record has the layout of
+      a C++ structure with the same fields in the same order, its nested records and their padding
+      included.
+
+      A view of an array of records requires the size of the record to be the size of this layout.
     **/
     //================================================================================================================
     inline constexpr storage_order_option<__::column_major_mapping, aos> aos {column_major};

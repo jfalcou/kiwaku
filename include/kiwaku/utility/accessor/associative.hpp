@@ -75,9 +75,6 @@ namespace kwk
     };
 
     //====================================================================================================================
-    // lookup<Key, N> : linear key scan over the sorted keys, fallback on miss — the default finder
-    // strategy.
-    //====================================================================================================================
     template<typename Key, std::size_t N> struct lookup
     {
       //================================================================================================================
@@ -125,11 +122,19 @@ namespace kwk
     @ingroup accessor
     @brief Factory for an associative (key-addressable) finder option.
 
-    `resolve(key)` returns the matched index or `fallback` on a miss.
+    `resolve(key)` returns the index of the first key equal to `key`, or `fallback` on a miss. The
+    keys have no required order.
+
+    The index is a position in the memory of the collection, in elements. Under the default stride,
+    it is the index of the element.
+
+    A collection has at least as many elements as its finder has keys, and the fallback is less than
+    this number of elements. The behavior is undefined otherwise. An empty collection accepts any
+    fallback, since no key reads an element of it.
 
     @tparam Key the key type.
     @tparam N the number of keys.
-    @param keys the sorted sequence of lookup keys.
+    @param keys the lookup keys, in the order of the elements.
     @param fallback the index returned when a key is not found (default 0).
     @return an associative finder option usable as `kwk::finder`.
 

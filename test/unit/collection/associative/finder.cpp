@@ -109,3 +109,62 @@ TTS_CASE("Associative : a memory-backed finder space keeps its value type and sh
   TTS_EQUAL(a->size(), kwk::config::size_type {3});
   TTS_TYPE_IS(std::decay_t<decltype(a->kind())>::element_type, std::int16_t);
 };
+
+TTS_CASE("Associative : the fallback is the index of an element")
+{
+  std::array<float, 3> ref   = {0.f, 1.f, 2.f};
+  std::array<int, 3>   keys  = {30, 10, 20};
+
+  auto const           fixed = [ & ](auto fallback)
+  {
+    return kwk::table(kwk::source   = ref,
+                      kwk::of_shape = kwk::shape {3_c},
+                      kwk::finder   = kwk::associative(keys, fallback));
+  };
+  auto const sized = [ & ](auto fallback)
+  {
+    return kwk::view(kwk::source   = ref,
+                     kwk::of_shape = kwk::shape {std::size_t {3}},
+                     kwk::finder   = kwk::associative(keys, fallback));
+  };
+  auto const computed = [ & ](auto fallback)
+  {
+    return kwk::view(
+        kwk::of_shape = kwk::shape {3_c},
+        kwk::finder   = kwk::associative(keys, fallback),
+        kwk::callable = [](auto i) { return static_cast<float>(i); });
+  };
+
+  TTS_EQUAL(fixed(std::size_t {2})[ 99 ], 2.f);
+  TTS_EQUAL(sized(std::size_t {2})[ 99 ], 2.f);
+  TTS_EQUAL(computed(std::size_t {2})[ 99 ], 2.f);
+
+  TTS_THROW(fixed(std::size_t {3}), char const*);
+  TTS_THROW(sized(std::size_t {3}), char const*);
+  TTS_THROW(computed(std::size_t {3}), char const*);
+  TTS_THROW(fixed(static_cast<std::size_t>(-1)), char const*);
+};
+
+TTS_CASE("Associative : a finder has at most one key per element")
+{
+  std::array<float, 3> ref   = {0.f, 1.f, 2.f};
+  std::array<int, 3>   keys  = {30, 10, 20};
+
+  auto const           sized = [ & ](std::size_t count)
+  {
+    return kwk::view(kwk::source   = ref,
+                     kwk::of_shape = kwk::shape {count},
+                     kwk::finder   = kwk::associative(keys, 0));
+  };
+  TTS_EQUAL(sized(3)[ 20 ], 2.f);
+  TTS_THROW(sized(2), char const*);
+};
+
+TTS_CASE("Associative : an empty collection takes the default fallback")
+{
+  auto a = kwk::table(kwk::allocator = kwk::heap,
+                      kwk::as<float>(),
+                      kwk::of_shape = kwk::shape {std::size_t {0}},
+                      kwk::finder   = kwk::associative(std::array<int, 0> {}));
+  TTS_EQUAL(a->size(), kwk::config::size_type {0});
+};

@@ -57,7 +57,7 @@ namespace kwk
       I = \lvert R \rvert \end{cases}\f$
 
       with \f$s_j\f$ the \f$j\f$-th leaf's element size and \f$a_j\f$ its alignment. ONE fold serves
-    every origin, pitch and unit (`k = 1`, `k = W`, `k = count`).
+    every origin, pitch and unit of a flat record (`k = 1`, `k = W`, `k = count`).
     **/
     template<typename Record, std::size_t I>
     constexpr std::size_t aligned_prefix(kwk::config::position_type k) noexcept
@@ -348,9 +348,13 @@ namespace kwk
       \text{ flat} \\ A_{a_R}(P_{\lvert R \rvert}(R, L)) & \text{nested} \end{cases}\f$
 
       the flat leaves back-to-back at the finest level, the children's sub-blocks over that level
-      otherwise, rounded up to the alignment \f$a_R\f$ of the record.
+      otherwise, rounded up to the alignment \f$a_R\f$ of the record. A block of one element is the
+      record in its C++ layout, each nested record with its own padding.
     **/
     template<typename R, std::size_t L> constexpr std::size_t unit(auto const& levels) noexcept;
+
+    using one_record =
+        compressed_tuple<kwk::constant<std::size_t {1}>, kwk::constant<std::size_t {1}>>;
 
     /**
       @brief The byte region of the record `R` over `W` elements, read at block level `L`
@@ -385,8 +389,11 @@ namespace kwk
 
     template<typename R, std::size_t L> constexpr std::size_t unit(auto const& levels) noexcept
     {
-      if constexpr(L == 0 || !has_nested_element_v<R>)
-        return aligned_prefix<R, leaf_count_v<R>>(static_cast<std::size_t>(get<L>(levels)));
+      std::size_t const k = static_cast<std::size_t>(get<L>(levels));
+      if constexpr(!has_nested_element_v<R>)
+        return align_up(aligned_prefix<R, leaf_count_v<R>>(k), k == 1 ? alignof(R) : 1);
+      else if constexpr(L == 0)
+        return k == 1 ? unit<R, 1>(one_record {}) : aligned_prefix<R, leaf_count_v<R>>(k);
       else return align_up(elements_prefix<R, L, kumi::size_v<R>>(levels), alignof(R));
     }
 
@@ -403,8 +410,10 @@ namespace kwk
     template<typename R, std::size_t J, std::size_t L>
     constexpr std::size_t group_origin(auto const& levels) noexcept
     {
-      if constexpr(L == 0 || !has_nested_element_v<R>)
-        return aligned_prefix<R, J>(static_cast<std::size_t>(get<L>(levels)));
+      std::size_t const k = static_cast<std::size_t>(get<L>(levels));
+      if constexpr(!has_nested_element_v<R>) return aligned_prefix<R, J>(k);
+      else if constexpr(L == 0)
+        return k == 1 ? group_origin<R, J, 1>(one_record {}) : aligned_prefix<R, J>(k);
       else
       {
         constexpr std::size_t g = top_element<R, J>();

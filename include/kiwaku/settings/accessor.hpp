@@ -106,7 +106,7 @@ namespace kwk
     @ingroup settings
     @brief Associative (key) addressing setting for kwk::collection
 
-    `kwk::finder = kwk::associative(keys, npos)` addresses the collection by key, not position.
+    `kwk::finder = kwk::associative(keys, fallback)` addresses the collection by key, not position.
 
     ## Example:
     @include doc/finder.cpp
