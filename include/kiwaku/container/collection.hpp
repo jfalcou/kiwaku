@@ -134,24 +134,15 @@ namespace kwk
       else return true;
     }
 
-    // The re-base (slicer / partial-index) is nothrow when neither type-settleable throw source
-    // can fire : the blocked-rebase gate and the canonical-stride backstop (dynamic geometry only).
-    static constexpr bool rebase_nothrow() noexcept
-    {
-      using topo_t  = topology_t<collection>;
-      using shp_t   = shape_t<collection>;
-      using strd_t  = stride_t<collection>;
-      using inter_t = interleaving_t<topo_t>;
-      using rec_t   = topology_record_t<topo_t>;
-      return (!__::blocked_v<inter_t, shp_t> || __::pacing_v<rec_t, inter_t, shp_t>) &&
-             (concepts::fully_static<shp_t> && concepts::fully_static<strd_t>);
-    }
+    // Nothrow unless the carried sink is parametric, a carried terminal (generator, finder) throws,
+    // or the geometry is dynamic.
+    static constexpr bool path_nothrow =
+        !accessor_t<collection>::parametric_sink && generator_nothrow() && finder_nothrow() &&
+        concepts::fully_static<shape_t<collection>> && concepts::fully_static<stride_t<collection>>;
 
-    // Nothrow unless the carried sink is parametric or a carried terminal (generator, finder)
-    // throws ; the slice / partial-index routes additionally require `rebase_nothrow()`.
-    static constexpr bool path_nothrow = !accessor_t<collection>::parametric_sink &&
-                                         generator_nothrow() && finder_nothrow() &&
-                                         rebase_nothrow();
+    // A slice and a partial index are nothrow when the window guard of a blocked region cannot
+    // fire either.
+    static constexpr bool rebase_nothrow = path_nothrow && __::linear_v<topology_t<collection>>;
 
   public:
     using impl_type                     = properties_t;
@@ -202,11 +193,9 @@ namespace kwk
       if constexpr(__::stack_blob_v<Opt>) return Opt {};
       else if constexpr(__::owning_blob_v<Opt>)
       {
-        using shape_t     = std::remove_cvref_t<decltype(o->shape())>;
-        using order_t     = std::remove_cvref_t<decltype(o->order())>;
-        auto const cosize = static_cast<kwk::config::position_type>(o->stride().cosize(o->shape()));
+        using order_t = std::remove_cvref_t<decltype(o->order())>;
         return Opt {static_cast<Opt const&>(o.properties).get_allocator(),
-                    kwk::region_bytes<value_type, order_t, shape_t>(o->shape(), cosize),
+                    kwk::region_bytes<value_type, order_t>(o->shape(), o->stride()),
                     __::kind_alignment_v<value_type>};
       }
       else return static_cast<Opt const&>(o.properties);
@@ -354,7 +343,8 @@ namespace kwk
     //==================================================================================================================
     template<typename Self, kwk::concepts::position T>
       requires(!kwk::concepts::slicer<std::remove_cvref_t<T>>)
-    constexpr decltype(auto) operator[](this Self&& self, T&& t) noexcept(path_nothrow)
+    constexpr decltype(auto) operator[](this Self&& self, T&& t) noexcept(
+        kumi::size_v<std::remove_cvref_t<T>> >= ndim ? path_nothrow : rebase_nothrow)
     {
       return kumi::apply([ & ](auto&&... i) -> decltype(auto)
                          { return KIWAKU_FWD(self)[ KIWAKU_FWD(i)... ]; },
@@ -379,7 +369,9 @@ namespace kwk
     // A parametric traversal cannot be re-based onto a sub-shape (the sub-curve is not the parent
     // curve restricted), so a partial index is refused ; a full index is unaffected.
       requires(sizeof...(Is) >= 1 && !(accessor_t<Self>::parametric_sink && sizeof...(Is) < ndim))
-    constexpr decltype(auto) operator[](this Self&& self, Is... is) noexcept(path_nothrow)
+    constexpr decltype(auto) operator[](this Self&& self, Is... is) noexcept(sizeof...(Is) >= ndim
+                                                                                 ? path_nothrow
+                                                                                 : rebase_nothrow)
     {
       if constexpr(sizeof...(Is) >= ndim) return self.resolve((kumi::tuple {is...}));
       else if constexpr(__::borrowable<Self>) return self.inner_view(is...);
@@ -403,11 +395,11 @@ namespace kwk
     template<typename Self, kwk::concepts::slicer... S>
     // A slice is a re-base ; a parametric traversal cannot be re-based, so the slice is refused.
       requires(!accessor_t<Self>::parametric_sink)
-    constexpr auto operator[](this Self&& self, S&&... s) noexcept(path_nothrow)
+    constexpr auto operator[](this Self&& self, S&&... s) noexcept(rebase_nothrow)
     {
       auto const [ position, subl ] = self->layout()[ KIWAKU_FWD(s)... ];
       // Start coords widen to the flat domain before the fold : a per-term `start * stride`
-      // must not run in the (32-bit) size domain.
+      // must not run in the size domain.
       auto offset_elements          = kwk::__::positioned_dot(position, self->stride());
       // Rebase : the parent rides as a COLLECTION SOURCE (`kwk::source = self`), the shape /
       // stride explicit, the sliced offset anchoring the flat element domain.
@@ -433,16 +425,27 @@ namespace kwk
       else return self->accessor().resolve(KIWAKU_FWD(p), self->shape(), self->stride());
     }
 
+    // Whether a read addresses the region axis by axis : its blocks are not linear in the flat
+    // slot, and the space gives a position rather than a slot (no finder, no curve).
+    static constexpr bool reads_by_axis = !kwk::__::collection_function_backed_v<collection> &&
+                                          !kwk::__::collection_associative_v<collection> &&
+                                          !accessor_t<collection>::parametric_sink &&
+                                          !__::linear_v<topology_t<collection>>;
+
     // The read wiring : the resolved offset selects the generator terminal on a function-backed
     // space, or the topology over the blob on a memory-backed one.
     template<typename Self, typename Position>
     constexpr decltype(auto) resolve(this Self&& self, Position&& p) noexcept(path_nothrow)
     {
-      auto const idx = self.resolve_index(KIWAKU_FWD(p));
       // The value-sink fact decides the path : a function-backed collection carries a packed
       // callable, a memory-backed one does not (the member is simply absent).
-      if constexpr(kwk::__::collection_function_backed_v<Self>) return self->generator()(idx);
-      else return self->topology()(self->storage().data(), idx, self->axes(), self->shape());
+      if constexpr(kwk::__::collection_function_backed_v<Self>)
+        return self->generator()(self.resolve_index(KIWAKU_FWD(p)));
+      else if constexpr(reads_by_axis)
+        return self->topology()(self->storage().data(),
+                                self->accessor().locate(KIWAKU_FWD(p), self->shape()),
+                                self->stride());
+      else return self->topology()(self->storage().data(), self.resolve_index(KIWAKU_FWD(p)));
     }
 
     // Partial indexing : fewer indices than flat `ndim` select an inner block — the structure
@@ -516,20 +519,19 @@ namespace kwk
                   "[KIWAKU] - a field view over a parametric traversal is not yet supported : the "
                   "curve emits slots in the parent's storage unit, which the view's own layout "
                   "cannot read");
-    using record_t       = value_type<std::remove_cvref_t<C>>;
-    using field_t        = kumi::element_t<I, kwk::leaves_t<record_t>>;
-    using parent_inter_t = interleaving_t<std::remove_cvref_t<decltype(collec->topology())>>;
-    auto        off      = static_cast<std::size_t>(kwk::get<I>(collec->topology()).offset());
-    auto* const base     = collec->storage().data();
-    auto const  opts =
-        kwk::options {kwk::source    = base ? base + off : base,
-                      kwk::of_shape  = collec->shape(),
-                      kwk::of_stride = kwk::__::projected_stride<record_t, I, parent_inter_t>(
-                          collec->shape(), collec->stride(), collec->order()),
-                      kwk::kind          = kwk::as<field_t>(),
-                      kwk::storage_order = collec->order(),
-                      topology           = kwk::__::fiber_t<field_t, 0> {},
-                      __::pipeline       = collec->accessor()};
+    using record_t   = value_type<std::remove_cvref_t<C>>;
+    using field_t    = kumi::element_t<I, kwk::leaves_t<record_t>>;
+    auto        off  = static_cast<std::size_t>(kwk::get<I>(collec->topology()).offset());
+    auto* const base = collec->storage().data();
+    auto const  opts = kwk::options {
+        kwk::source    = base ? base + off : base,
+        kwk::of_shape  = collec->shape(),
+        kwk::of_stride = kwk::__::projected_stride<record_t, I>(
+            collec->topology().levels(), collec->shape(), collec->stride(), collec->order()),
+        kwk::kind          = kwk::as<field_t>(),
+        kwk::storage_order = collec->order(),
+        topology           = kwk::__::fiber_t<field_t, 0> {},
+        __::pipeline       = collec->accessor()};
     // A function-backed pack has no `storage()` : `get<I>` cannot form a field view over one.
     if constexpr(__::borrowable<C>) return kwk::builder(opts);
     else return __::expiring_view {kwk::builder(opts)};

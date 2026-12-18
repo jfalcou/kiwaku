@@ -11,13 +11,17 @@
 
 ## What it is
 
-`kwk::bundle<Kind, Interleaving, Fibers...>` **carves a shared**
+`kwk::bundle<Kind, Interleaving, Levels, Fibers...>` **carves a shared**
 \ref kwk_arch_blob "blob" **into typed points.** Where a blob is "there is memory of this size,"
 the bundle is "and here is *how* that memory is carved into per-leaf typed points." The
 `Interleaving` names the arrangement the bundle paces the record under (a fact of the sheaf,
-never of its leaves); the `Fibers...` are the per-leaf `fiber` types the bundle stores, each
-carrying only its origin. There is no `element` wrapper; a point is a leaf reference, the blob
-base plus the leaf's fiber origin plus the index-dependent byte step the trivialization supplies.
+never of its leaves). The `Levels` are the block levels of the region, innermost first: the
+numbers of flat elements at which its leaves alternate. The region of a flat record has none as a
+structure of arrays, the level 1 as an array of structures, and its block in a blocked
+arrangement. A nested record over a nested shape has one level per nested block. The
+`Fibers...` are the per-leaf `fiber` types the bundle stores, each with its origin alone. There is
+no `element` wrapper. A point is a leaf reference, the blob base plus the leaf's fiber origin plus
+the index-dependent byte step the trivialization supplies.
 
 Its central discriminator is whether the kind is a product type:
 
@@ -47,16 +51,23 @@ bundle turns the bare base \f$B\f$ into a **fibered structure**:
 The bundle organizes points over the shared blob. *Current regime*: *fiber-bundle* geometry
 (one shared shape, one storage arrangement), with the byte geometry split: the per-leaf
 origins live in the bundle's fibers; the index-dependent byte step and the region size live
-in the trivialization (keyed on the record, the interleaving and the shape). *Sheaf WIP*:
+in the trivialization (keyed on the record and the block levels). *Sheaf WIP*:
 proper gluing axioms via boundary conditions of subspaces, built incrementally. *Phase K*:
 each field with its own shape / extents (jagged / Iliffe-style), completing the fibered
 category / Grothendieck construction.
 
 ## What it does
 
-- Carves the shared blob into per-leaf typed points; the blob base, the space's spatial axes,
-  and the shape are supplied by the caller at read time (the axes ride the signature as
-  identity only; the byte step is the trivialization's readout).
+- Carves the shared blob into per-leaf typed points. The caller supplies the blob base and the
+  element at read time, in one of two forms:
+  - a flat slot of the region, which the block levels split into whole blocks and a rest.
+  - the 0-based coordinates of the element and the stride of the space, each axis adding its own
+    byte step.
+  A collection with blocks reads by coordinates, and by slot when a finder or a curve gives the
+  slot.
+- Keeps the block levels of the region in a view over a part of it, whatever the shape and the
+  stride of the view. The axes shorter than a block stay in the block the view starts in, and the
+  others step whole blocks: any other view is refused.
 - **Uniform mode**: the topology is the bare `fiber`; `data(base)` returns the region pointer.
 - **Product mode**: `data(base)` returns a per-leaf byte-pointer tuple; `get<I>(topology)` hands
   back the `I`-th fiber, and the per-leaf read resolves a leaf reference.
@@ -68,21 +79,22 @@ category / Grothendieck construction.
 bundle as a `kumi::tuple` product of its per-leaf fibers (a `kumi` record when the kind is a
 flat labeled record: one fiber per top-level field, a tuple otherwise):
 
-\code{cpp}
-template<typename Kind, typename Interleaving, typename... Fibers>
+```cpp
+template<typename Kind, typename Interleaving, typename Levels, typename... Fibers>
 struct bundle_t : /* ... */, kumi::tuple<Fibers...> { /* ... */ };
 
-template<typename Kind, typename Interleaving, typename... Fibers>
-using bundle = bundle_t<Kind, Interleaving, Fibers...>;
-\endcode
+template<typename Kind, typename Interleaving, typename Levels, typename... Fibers>
+using bundle = bundle_t<Kind, Interleaving, Levels, Fibers...>;
+```
 
 - Lives in `kwk` (public); `get<I>(topology)` hands back the `I`-th fiber, whose `offset()` is
   the leaf's origin, and the per-leaf read launders the address in the fiber's `resolve`.
 - A blob is an opaque byte region; the **bundle** is the layer that carves it into typed points.
-- The bundle is built by the single `make_bundle<E, Order, Shape>(count)` factory: one fiber per
-  flattened leaf, each placed at its `leaf_origin`. A uniform (scalar) kind is the bare fiber
-  `as_fiber_t<E>` at origin 0, never a bundle; the region's byte size is the trivialization's
-  `region_bytes<Record, Interleaving, Shape>(count)` sizing fact, not part of the topology.
+- The bundle is built by the single `make_bundle<E, Order>(shape, stride)` factory: the block
+  levels of the region, and one fiber per flattened leaf, each placed at its `origin`. A uniform
+  (scalar) kind is the bare fiber `as_fiber_t<E>` at origin 0, never a bundle. The region's byte
+  size is the trivialization's `region_bytes<E, Order>(shape, stride)` sizing fact, not part of the
+  topology.
 
 **Current and future split.** Today: *fiber-bundle* geometry, with the byte geometry split
 between the fibers' origins and the trivialization's index-dependent step. The heterogeneous

@@ -19,8 +19,8 @@ int main()
 
   // kwk::config's three types are the library's numeric domains : size (width of extents, strides,
   // size()/cosize()), index (signed per-axis coordinate domain), position (flat element offset).
-  static_assert(std::is_same_v<kwk::config::size_type, int>);
-  static_assert(std::is_same_v<kwk::config::index_type, int>);
+  static_assert(std::is_same_v<kwk::config::size_type, std::ptrdiff_t>);
+  static_assert(std::is_same_v<kwk::config::index_type, std::ptrdiff_t>);
   static_assert(std::is_same_v<kwk::config::position_type, std::size_t>);
 
   // A static table of at most stack_limit() bytes stores its elements inline.

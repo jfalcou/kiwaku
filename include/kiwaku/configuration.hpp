@@ -43,7 +43,7 @@ namespace kwk::__
 {
   template<typename O> struct size_override
   {
-    using type = int;
+    using type = std::ptrdiff_t;
   };
 
   template<typename O>
@@ -55,7 +55,7 @@ namespace kwk::__
 
   template<typename O> struct index_override
   {
-    using type = int;
+    using type = std::ptrdiff_t;
   };
 
   template<typename O>
@@ -96,7 +96,7 @@ namespace kwk::config
   //! @ingroup configuration
   //! @brief Type of the run-time extents and strides
   //!
-  //! Returned by `size()` and `cosize()`. Defaults to `int`. A `size_type` member of
+  //! Returned by `size()` and `cosize()`. Defaults to `std::ptrdiff_t`. A `size_type` member of
   //! `kwk::config::overrides` replaces it.
   //!
   //! ## Example:
@@ -108,7 +108,7 @@ namespace kwk::config
   //! @ingroup configuration
   //! @brief Type of an index of an element in a collection
   //!
-  //! Defaults to `int`. An `index_type` member of `kwk::config::overrides` replaces it.
+  //! Defaults to `std::ptrdiff_t`. An `index_type` member of `kwk::config::overrides` replaces it.
   //!
   //! ## Example:
   //! @include doc/configuration.cpp

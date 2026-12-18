@@ -60,3 +60,19 @@ TTS_CASE("Shape : N_D builds the n-dimensional wildcard shape")
   TTS_EXPECT(kwk::equivalent(4_D, 4_D));
   TTS_EXPECT(kwk::equivalent(1_D, 1_D));
 };
+
+TTS_CASE("Shape : the sizes past 2^31 are exact")
+{
+  using namespace kwk::literals;
+
+  TTS_CONSTEXPR_EQUAL(kwk::shape {3000000000_c}.size(), 3000000000LL);
+
+  // Each extent fits 32 bits, and the product is 2^33.
+  constexpr kwk::shape fixed {4194304_c, 2048_c};
+  TTS_CONSTEXPR_EQUAL(fixed.size(), 8589934592LL);
+  TTS_CONSTEXPR_EQUAL(kwk::to_stride(fixed, kwk::order::row_major).cosize(fixed), 8589934592LL);
+
+  kwk::shape const dynamic {4194304, 2048};
+  TTS_EQUAL(dynamic.size(), 8589934592LL);
+  TTS_EQUAL(kwk::to_stride(dynamic, kwk::order::row_major).cosize(dynamic), 8589934592LL);
+};

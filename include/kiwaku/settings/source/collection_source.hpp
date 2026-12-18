@@ -199,11 +199,6 @@ namespace kwk
       using axes_t   = std::remove_cvref_t<decltype(std::declval<C const&>()->axes())>;
       using topo_t   = std::remove_cvref_t<decltype(std::declval<C const&>()->topology())>;
       using acc_t    = std::remove_cvref_t<decltype(std::declval<C const&>()->accessor())>;
-
-      // The record the source paces and the order's interleaving, read off the topology itself
-      // (the arrangement is a fact of the topology, never of the spatial axes).
-      using record_t = typename kwk::__::topology_record_of<topo_t>::type;
-      using inter_t  = typename kwk::__::interleaving_of<topo_t>::type;
     };
 
     // The rebase offset a bag carries (0 when absent) : the `kwk::offset` payload is an

@@ -101,7 +101,9 @@ namespace kwk
       {
         // Read the dimension values directly (no bit-cast) : a fully-static shape may fold to a
         // single empty EBO byte, not bit-cast-able to a same-rank flat tuple.
-        return kumi::prod(kumi::flatten_all(*this), fixed<1>);
+        return static_cast<size_type>(kumi::prod(
+            kumi::flatten_all(*this, [](auto const& e) { return static_cast<size_type>(e); }),
+            size_type {1}));
       }
 
       //================================================================================================================

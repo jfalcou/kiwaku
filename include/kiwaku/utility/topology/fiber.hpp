@@ -49,6 +49,13 @@ namespace kwk
 
   namespace __
   {
+    // The storage form of an origin : a run-time one is a number of bytes, which `size_type`, the
+    // type of the numbers of elements, may be too small for.
+    template<concepts::extent auto Offset>
+    using as_origin_t = __::conditional_t<kwk::is_wildcard_v<decltype(Offset)>,
+                                          std::size_t,
+                                          as_normalized_dimension_t<Offset>>;
+
     //====================================================================================================================
     /**
       @ingroup topology
@@ -70,14 +77,14 @@ namespace kwk
     template<typename Element, concepts::extent auto Offset = kwk::_>
     struct KIWAKU_STRUCT_ABI fiber_t
         : __::self_property<fiber_t<Element, Offset>, __::topology_id, Element>
-        , __::compressed_tuple<as_normalized_dimension_t<Offset>>
+        , __::compressed_tuple<as_origin_t<Offset>>
     {
       //================================================================================================================
       /**
         @brief The offset storage : a `compressed_tuple` of the normalized form.
       **/
       //================================================================================================================
-      using storage_type = __::compressed_tuple<as_normalized_dimension_t<Offset>>;
+      using storage_type = __::compressed_tuple<as_origin_t<Offset>>;
 
       // The record this fiber paces : its own single-leaf record. A bare fiber is a scalar space
       // (a uniform collection, or a field view over one leaf) — the readout is the flat walk,
@@ -180,33 +187,24 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief The `index`-th point of the space the fiber covers, over the blob base
+        @brief The point of the space the fiber covers at the flat slot `slot`, over the blob base
 
         \f$x_k = * (D_J + k \cdot \lvert E \rvert)\f$: a reference to the scalar `Element`. The
-      bare fiber is a flat walk over its own element, the `index` the accessor's dot against the
+      bare fiber is a flat walk over its own element, the `slot` the accessor's dot against the
         collection's own (projected) stride, already in leaf-element units.
 
         @tparam Self the self type.
         @tparam Base the base pointer type.
-        @tparam Axes the (spatial) axes, threaded for interface uniformity.
-        @tparam Shp the shape of the space.
         @param base the blob base pointer.
-        @param index the dense slot to address.
-        @param ax the space's axes (identity only).
-        @param shp the shape value (identity only : the flat walk keys off the element size).
-        @return a reference to the element at `index`.
+        @param slot the flat slot to address.
+        @return a reference to the element at `slot`.
       **/
       //================================================================================================================
-      template<typename Self, typename Base, typename Axes, concepts::shape Shp>
-      constexpr decltype(auto) operator()(this Self&                 self,
-                                          Base*                      base,
-                                          kwk::config::position_type index,
-                                          Axes const&                ax,
-                                          Shp const&                 shp)
+      template<typename Self, typename Base>
+      constexpr decltype(auto)
+      operator()(this Self& self, Base* base, kwk::config::position_type slot) noexcept
       {
-        (void)ax;  // identity only
-        (void)shp; // the flat walk keys off the element size, not the radices
-        return self.resolve(base, static_cast<std::size_t>(index) * sizeof(Element));
+        return self.resolve(base, static_cast<std::size_t>(slot) * sizeof(Element));
       }
     };
     //====================================================================================================================

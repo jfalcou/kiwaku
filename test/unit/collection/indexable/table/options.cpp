@@ -282,13 +282,13 @@ TTS_CASE("of_stride : a cosize past the layout's size domain is rejected")
 {
   using namespace kwk::literals;
 
-  // The stride's cosize over the shape is the 32-bit layout geometry the region and the reads
-  // run on : a span past INT_MAX would wrap it (cosize 1 + 1.5e9 + 1.5e9 = 3e9 + 1 here). A
+  // The cosize over the shape is 1 + 5e18 + 5e18, past the signed 64-bit domain.
   std::array<int, 4> ref = {1, 2, 3, 4};
-  TTS_THROW((kwk::table(kwk::source = ref,
-                        kwk::shape {2_c, 2_c},
-                        kwk::of_stride = kwk::stride {int(1500000000), int(1500000000)})),
-            char const*);
+  TTS_THROW(
+      (kwk::table(kwk::source = ref,
+                  kwk::shape {2_c, 2_c},
+                  kwk::of_stride = kwk::stride {5000000000000000000LL, 5000000000000000000LL})),
+      char const*);
 };
 
 TTS_CASE("of_stride : an explicit stride over a wildcard extent is rejected")

@@ -27,7 +27,7 @@ namespace kwk
       using element_type = affine_t;
 
       // `positioned_dot` widens to the flat leaf domain, seeded in `position_type` : no product
-      // overflows the 32-bit size domain.
+      // overflows the size domain.
       template<kumi::concepts::product_type P, auto... std>
       static constexpr auto operator()(P&& p, kwk::stride<std...> const& sd) noexcept
       {

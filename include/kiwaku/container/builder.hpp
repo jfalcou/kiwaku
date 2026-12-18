@@ -65,9 +65,8 @@ namespace kwk
     }
 
     template<typename E, typename Shp, typename Stride, typename Order>
-    inline constexpr std::size_t static_region_bytes_v = kwk::region_bytes<E, Order, Shp>(
-        Shp {},
-        static_cast<kwk::config::position_type>(Stride {}.cosize(Shp {})));
+    inline constexpr std::size_t static_region_bytes_v =
+        kwk::region_bytes<E, Order>(Shp {}, Stride {});
 
     template<typename E, typename Shp, typename Stride, typename Order>
     inline constexpr bool inline_region_v = []
@@ -192,7 +191,7 @@ namespace kwk
     }
 
     // The embedding's cosize in the SIGNED 64-bit domain : 1 + sum_i (extent_i - 1) * step_i,
-    // leaves widened to signed 64-bit so a wide span cannot wrap the 32-bit layout geometry.
+    // leaves widened to signed 64-bit and clamped, so a wide span cannot wrap `size_type`.
     template<typename Shp, typename Stride>
     constexpr std::int64_t embedding_cosize(Shp const& shp, Stride const& stride)
     {
@@ -227,11 +226,11 @@ namespace kwk
                                  prod);
     }
 
-    // Cosize in the layout's 32-bit `size_type` domain : [0, size_type max].
+    // Cosize in the layout's `size_type` domain : a clamped cosize is out of it.
     constexpr bool embedding_cosize_in_domain(std::int64_t cosize)
     {
-      return cosize >= 0 && cosize <= static_cast<std::int64_t>(
-                                          std::numeric_limits<kwk::config::size_type>::max());
+      return cosize >= 0 && cosize < std::numeric_limits<std::int64_t>::max() &&
+             std::in_range<kwk::config::size_type>(cosize);
     }
 
     // The flat depth-first leaf REFERENCE tuple of a (possibly nested) product lvalue : the
@@ -270,11 +269,8 @@ namespace kwk
     [[nodiscard]] static constexpr auto rebased_value_source(ColRef&&                   col,
                                                              kwk::config::position_type off)
     {
-      using Col     = std::remove_cvref_t<ColRef>;
-      using kind_t  = source_components<Col>::kind_t;
-      using shp_t   = source_components<Col>::shape_t;
-      using topo_t  = source_components<Col>::topo_t;
-      using inter_t = kwk::interleaving_t<topo_t>;
+      using Col    = std::remove_cvref_t<ColRef>;
+      using kind_t = source_components<Col>::kind_t;
 
       if constexpr(!Rebase || kumi::concepts::product_type<kind_t>) return kumi::tuple<> {};
       else if constexpr(kwk::__::collection_function_backed_v<Col>)
@@ -286,40 +282,57 @@ namespace kwk
       {
         // The re-point, in the collection's own byte geometry : the element-size walk (a leaf-only
         // kind — a uniform space or a field view — paces its own element).
-        auto const shift =
-            kwk::__::step<kind_t, std::size_t {0}, inter_t, shp_t>(col->shape(), off);
+        auto const shift = static_cast<std::size_t>(off) * sizeof(kind_t);
         return kumi::tuple {kwk::__::pointer_option {col->storage().data() + shift}};
       }
     }
 
-    // The re-anchored bundle + new axes of a re-based product view. The source slot stays the
-    // collection option (the read anchors at the rebase offset) ; a table re-derives its own
-    // bundle, so it carries nothing.
-    template<typename MergedShp, bool Rebase, bool OwnsRegion, typename ColRef>
+    // The flat slot of the region at which a product collection starts.
+    template<kwk::__::collection_like Col> static constexpr std::size_t first_slot(Col const& col)
+    {
+      auto const& topo = col->topology();
+      return kwk::__::slot_at<typename source_components<Col>::kind_t>(topo.levels(),
+                                                                       topo.template offset<0>());
+    }
+
+    // The bundle of a product view. The region is the source's, so the view keeps its block levels,
+    // whatever its own shape and strides, and its origins, moved to the rebase offset. A table
+    // re-derives its own bundle, so it carries nothing.
+    template<bool Rebase, bool OwnsRegion, typename ColRef>
       requires kwk::__::collection_like<std::remove_cvref_t<ColRef>>
     [[nodiscard]] static constexpr auto rebased_product_bundle(ColRef&&                   col,
                                                                kwk::config::position_type off)
     {
-      using Col     = std::remove_cvref_t<ColRef>;
-      using kind_t  = source_components<Col>::kind_t;
-      using shp_t   = source_components<Col>::shape_t;
-      using topo_t  = source_components<Col>::topo_t;
-      using inter_t = kwk::interleaving_t<topo_t>;
+      using Col    = std::remove_cvref_t<ColRef>;
+      using kind_t = source_components<Col>::kind_t;
+      using topo_t = source_components<Col>::topo_t;
 
-      if constexpr(kumi::concepts::product_type<kind_t> && Rebase && !OwnsRegion)
+      if constexpr(!kumi::concepts::product_type<kind_t> || OwnsRegion ||
+                   kwk::__::collection_function_backed_v<Col>)
+        return kumi::tuple<> {};
+      else if constexpr(!Rebase) return kumi::tuple {topology = col->topology()};
+      else
       {
-        using new_axes_t      = kwk::__::as_axes_t<MergedShp>;
-        auto const new_bundle = [ & ]<std::size_t... I>(std::index_sequence<I...>)
+        auto const& topo  = col->topology();
+        auto const  shift = [ & ]<std::size_t I>(kumi::index_t<I>)
         {
-          return kwk::bundle<kind_t,
-                             inter_t,
-                             __::fiber_t<kumi::element_t<I, kwk::leaves_t<kind_t>>, kwk::_>...> {
-              (kumi::get<I>(col->topology()).offset() +
-               kwk::__::step<kind_t, I, inter_t, shp_t>(col->shape(), off))...};
+          auto const to = [ & ](std::size_t slot)
+          { return kwk::__::step<kind_t, I>(topo.levels(), slot); };
+          if constexpr(kwk::__::linear_v<topo_t>) return to(off);
+          else return to(first_slot(col) + off) - to(first_slot(col));
+        };
+        return [ & ]<std::size_t... I>(std::index_sequence<I...>)
+        {
+          using view_t = kwk::bundle<kind_t,
+                                     kwk::interleaving_t<topo_t>,
+                                     typename topo_t::levels_type,
+                                     __::fiber_t<kumi::element_t<I, kwk::leaves_t<kind_t>>>...>;
+          return kumi::tuple {
+              topology =
+                  view_t {topo.levels(), (topo.template offset<I>() + shift(kumi::index<I>))...}
+          };
         }(std::make_index_sequence<kwk::__::leaf_count_v<kind_t>> {});
-        return kumi::tuple {topology = KIWAKU_FWD(new_bundle), of_axes = new_axes_t {}};
       }
-      else return kumi::tuple<> {};
     }
 
     // The post-merge rebase transform. The carried collection facts (kind, shape, pipeline,
@@ -339,10 +352,10 @@ namespace kwk
 
       using merged_shp_t =
           std::remove_cvref_t<decltype(get<kwk::of_shape>(std::declval<Merged const&>()).value)>;
-      auto const replaced = kumi::apply(
-          [](auto&&... f) { return kwk::options {KIWAKU_FWD(f)...}; },
-          kumi::cat(rebased_value_source<rebase>(col, off),
-                    rebased_product_bundle<merged_shp_t, rebase, owns_region>(col, off)));
+      auto const replaced =
+          kumi::apply([](auto&&... f) { return kwk::options {KIWAKU_FWD(f)...}; },
+                      kumi::cat(rebased_value_source<rebase>(col, off),
+                                rebased_product_bundle<rebase, owns_region>(col, off)));
       auto           out = right_merge(merged, replaced);
 
       // The stride drop : the user reshaped (a merged of_shape of a different type) without an
@@ -355,36 +368,21 @@ namespace kwk
       else return out;
     }
 
-    // The rebase window guard : a re-based view over a blocked (AoSoA / tiled) source must keep
-    // the source's block structure — a block-aligned anchor, and a window that paces the blocks
-    // whole or stays inside the block the anchor lands in.
-    // The window shape is type-level : only (off, span) travel as values.
-    template<kwk::__::collection_like Col, bool Rebase, bool OwnsRegion, typename Shp>
-    static constexpr void check_rebase_window(kwk::config::position_type off,
-                                              kwk::config::position_type span)
+    // The window guard : a view over a blocked or paced product region reads it axis by axis, so
+    // the axes shorter than a block stay together in the block the view starts in, and the others
+    // step whole blocks.
+    template<kwk::__::collection_like Col, bool OwnsRegion, typename Shp, typename Stride>
+    static constexpr void check_window(Col const&                 col,
+                                       Shp const&                 shp,
+                                       Stride const&              stride,
+                                       kwk::config::position_type off)
     {
-      using shape_t  = source_components<Col>::shape_t;
-      using topo_t   = source_components<Col>::topo_t;
-      using shp_t    = Shp;
-      using inter_t  = kwk::interleaving_t<topo_t>;
-      using record_t = source_components<Col>::record_t;
-
-      if constexpr(Rebase && !OwnsRegion && kwk::__::blocked_v<inter_t, shape_t> &&
-                   !kwk::__::pacing_v<record_t, inter_t, shape_t>)
-      {
-        // The source's block length W : the interleaving's block fact (its last flat extent for
-        // a blocked reading — the `blocked_v` gate above is the premise).
-        constexpr std::size_t W = inter_t {}(shape_t {});
-        bool const            keeps_block =
-            kwk::__::blocked_v<inter_t, shp_t>
-                ? off % W == 0 && inter_t {}(shp_t {}) == W
-                : static_cast<std::size_t>(off % W) + static_cast<std::size_t>(span) <= W;
+      if constexpr(!OwnsRegion && !kwk::__::collection_function_backed_v<Col> &&
+                   !kwk::__::linear_v<typename source_components<Col>::topo_t>)
         KIWAKU_ASSUME(
-            keeps_block,
-            "[KIWAKU] - a re-based view over a blocked (AoSoA / tiled) source must keep the "
-            "source's block structure : a block-aligned anchor, and a window that paces "
-            "the blocks whole or stays inside the anchored block");
-      }
+            kwk::__::keeps_levels(col->topology().levels(), shp, stride, first_slot(col) + off),
+            "[KIWAKU] - a view over a blocked (AoSoA / tiled) source must keep the source's block "
+            "structure : an axis of the view runs from one block to the next");
     }
 
     // The collection source's init validation : the option compatibility the old type-level gate
@@ -480,14 +478,15 @@ namespace kwk
                       "[KIWAKU] - a table over a collection source requires the source laid out in "
                       "its canonical stride");
 
-      // (g) A raw re-base over a non-canonical scalar source : the offset's element walk and the
-      // re-shape's canonical re-interpretation both cross the source's gaps into the sibling
-      // fields' bytes — a strided source's flat domain is not element-contiguous (a field view's
-      // cosize spans the other fields' blocks). A stride-carrying bag is exempt : the slicer
+      // (g) A re-shape, or a raw offset over a scalar, of a non-canonical source : the offset's
+      // element walk and the re-shape's canonical re-interpretation both cross the source's gaps,
+      // its padding or the sibling fields' bytes. A strided source's flat domain is not
+      // element-contiguous (a field view's cosize spans the other fields' blocks). A product keeps
+      // its stride under an offset alone. A stride-carrying bag is exempt : the slicer
       // dots its offset against the source's own stride and names the sub-stride, so its walk
       // stays inside the window. A no-op re-base (offset 0, same shape) borrows the layout
       // verbatim.
-      if constexpr(rebase && !owns_region && !is_product &&
+      if constexpr(!owns_region &&
                    !decltype(get<kwk::of_stride>(std::declval<User const&>()))::has_value)
       {
         // Re-shape : the merged of_shape is a different type from the source's (the merged bag
@@ -496,18 +495,14 @@ namespace kwk
             std::remove_cvref_t<decltype(get<kwk::of_shape>(std::declval<Bag const&>()).value)>;
         constexpr bool reshaped = !std::is_same_v<merged_shp_t, shape_t>;
         KIWAKU_ASSUME(
-            !((reshaped || off != 0) && non_canonical),
-            "[KIWAKU] - a re-base over a strided (non-canonical) scalar source is refused : "
-            "the offset's element walk (and the re-shape's canonical re-interpretation) "
-            "would cross the source's gaps into the sibling fields' bytes ; slice the "
-            "source instead");
+            !((reshaped || (!is_product && off != 0)) && non_canonical),
+            "[KIWAKU] - a re-shape or an offset over a strided (non-canonical) source is refused : "
+            "the canonical walk would cross the source's gaps, slice the source instead");
       }
 
-      // The region the source lends : a product's flat element count, a uniform's flat span — a
-      // gapped uniform base's region spans its stride's cosize, not its shape's count.
-      auto const source_flat =
-          is_product ? static_cast<kwk::config::position_type>(col->shape().size())
-                     : static_cast<kwk::config::position_type>(col->layout().cosize());
+      // The region of the source : its flat span. A gapped base spans the cosize of its stride, not
+      // the count of its shape.
+      auto const source_flat = static_cast<std::size_t>(col->layout().cosize());
       // The offset runs past the region : the guard precedes the (unsigned) subtraction.
       KIWAKU_ASSUME(off <= source_flat,
                     "[KIWAKU] - the offset runs past the source collection's region");
@@ -518,16 +513,15 @@ namespace kwk
       // carried of_stride ?: the canonical over the merged shape in the merged order.
       auto const order           = get<kwk::storage_order>(bag).value_or(kwk::order::row_major);
       auto const stride          = get<kwk::of_stride>(bag).value_or(kwk::to_stride(shp, order));
-      auto const span            = static_cast<kwk::config::position_type>(stride.cosize(shp));
+      auto const span            = static_cast<std::size_t>(stride.cosize(shp));
 
-      using shp_t                = std::remove_cvref_t<decltype(shp)>;
-      check_rebase_window<Col, rebase, owns_region, shp_t>(off, span);
+      check_window<Col, owns_region>(col, shp, stride, off);
 
       // A product keeps the source's record count (the old fit's exactness, non-rebase only) ;
       // the span bounds the rest.
       if constexpr(!rebase && is_product)
         KIWAKU_ASSUME(
-            static_cast<kwk::config::position_type>(shp.size()) == available_count,
+            shp.size() == col->shape().size(),
             "[KIWAKU] - a product view / table keeps the source collection's record count");
       auto const required =
           owns_region ? static_cast<kwk::config::position_type>(shp.size()) : span;
@@ -749,10 +743,12 @@ namespace kwk
       // folded shape and order. An explicit of_stride is a free embedding — its gates (flat
       // depth, non-negative steps, cosize in domain, injectivity) run here, statically where the
       // stride is fully static, at runtime otherwise.
-      template<typename Bag, typename Shp, typename Order>
-      static constexpr auto fold_stride(Bag const& bag, Shp const& shp, Order const& order)
+      template<typename Bag, typename Kind, typename Shp, typename Order>
+      static constexpr auto
+      fold_stride(Bag const& bag, Kind const&, Shp const& shp, Order const& order)
       {
-        using shp_t = std::remove_cvref_t<Shp>;
+        using element_e = typename std::remove_cvref_t<Kind>::element_type;
+        using shp_t     = std::remove_cvref_t<Shp>;
         auto const stride =
             get<kwk::of_stride>(bag).or_else([ & ] { return kwk::to_stride(shp, order); }).value;
         using stridetype = std::remove_cvref_t<decltype(stride)>;
@@ -774,11 +770,17 @@ namespace kwk
                           "[KIWAKU] - an explicit of_stride step is a count of flat elements, not "
                           "a negative offset");
 
-          auto const wide = embedding_cosize(shp, stride);
+          // A window of a collection may be empty under any stride. Elsewhere an empty extent is
+          // one the user left unset, whose cosize under a non-canonical stride is out of the
+          // domain.
+          constexpr bool window = decltype(get<kwk::offset>(std::declval<Bag const&>()))::has_value;
+          constexpr auto span_of = [](auto const& e, auto const& s)
+          { return window && kwk::empty_domain(e) ? std::int64_t {0} : embedding_cosize(e, s); };
+          auto const wide = span_of(shp, stride);
           if constexpr(kwk::concepts::fully_static<stridetype> &&
                        kwk::concepts::fully_static<shp_t>)
           {
-            constexpr auto span = embedding_cosize(shp_t {}, stridetype {});
+            constexpr auto span = span_of(shp_t {}, stridetype {});
             static_assert(embedding_cosize_in_domain(span),
                           "[KIWAKU] - an explicit of_stride's cosize over the shape leaves the "
                           "layout's size domain");
@@ -799,7 +801,7 @@ namespace kwk
           {
             if(stride != canon && wide > 0)
             {
-              // `wide` is in [0, INT_MAX] by the gate above : the byte-count cast can't truncate.
+              // `wide` is positive by the gate above : the byte-count cast can't truncate.
               std::size_t const bytes = static_cast<std::size_t>(wide);
               char* const       seen  = static_cast<char*>(std::malloc(bytes));
               KIWAKU_ASSERT(
@@ -825,20 +827,24 @@ namespace kwk
         }
 
         // The readout fit of the resolved stride over a source naming an element extent : a
-        // BORROWED view's cosize over the merged shape must not run past the borrowed bytes ; an
-        // OWNING table sizes its region by that cosize, so the extent only has to carry the
-        // shape's element count.
+        // BORROWED view's cosize over the merged shape must not run past the borrowed elements, nor
+        // its whole blocks past the borrowed bytes. An OWNING table sizes its region by that
+        // cosize, so the extent only has to contain the shape's element count.
         get<kwk::source>(bag).transform(
             [ & ](auto const& s)
             {
-              using src_t = std::remove_cvref_t<decltype(s)>;
-              auto const required =
-                  owns_region_of<Bag> ? static_cast<kwk::config::position_type>(shp.size())
-                                      : static_cast<kwk::config::position_type>(stride.cosize(shp));
+              using src_t           = std::remove_cvref_t<decltype(s)>;
+              auto const required   = owns_region_of<Bag>
+                                          ? static_cast<kwk::config::position_type>(shp.size())
+                                          : static_cast<std::size_t>(stride.cosize(shp));
               auto const fit_extent = [ & ](std::size_t extent)
               {
+                bool fits = required <= static_cast<kwk::config::position_type>(extent);
+                if constexpr(!owns_region_of<Bag> && kumi::concepts::product_type<element_e>)
+                  fits = fits && kwk::region_bytes<element_e, Order>(shp, stride) <=
+                                     extent * sizeof(element_e);
                 KIWAKU_ASSUME(
-                    required <= static_cast<kwk::config::position_type>(extent),
+                    fits,
                     owns_region_of<Bag>
                         ? "[KIWAKU] - the source's region does not carry the shape's element "
                           "count"
@@ -864,7 +870,7 @@ namespace kwk
         // Storage order : explicit `kwk::storage_order` ?: row-major, folded once and stored as
         // the pack's last member (a view / table reads it back through `->order()`).
         auto const order  = get<kwk::storage_order>(bag).value_or(kwk::order::row_major);
-        auto const stride = fold_stride(bag, shp, order);
+        auto const stride = fold_stride(bag, kind, shp, order);
         return kumi::tuple {kind, shp, stride, order};
       }
 
@@ -932,22 +938,20 @@ namespace kwk
                   return s;
                 });
 
-          // Byte size : `region_bytes` over the embedding's cosize — 0 for a borrowed view,
-          // whose region is never owned (a table re-derives its own bundle, so it never rides
-          // a carried topology either).
-          auto const cosize    = static_cast<kwk::config::position_type>(stride.cosize(shp));
-          auto const byte_size = owns_region
-                                     ? kwk::region_bytes<Element, Ordert, Shapetype>(shp, cosize)
-                                     : std::size_t {0};
+          // Byte size : `region_bytes` over the embedding, and 0 for a borrowed view, whose region
+          // is never owned (a table re-derives its own bundle, so it never rides a carried topology
+          // either).
+          auto const byte_size =
+              owns_region ? kwk::region_bytes<Element, Ordert>(shp, stride) : std::size_t {0};
           return kumi::tuple {make_storage<Element, Shapetype, Stridetype, Ordert>(bag, byte_size)};
         }
       }
 
       // The layout slots : the (layout, topology, axes, accessor) quartet the pack assembles.
       // The three carry-or-derive components resolve the same way : a carried slot (a
-      // sub-view / field view carries its parent's re-based pipeline, topology and axes verbatim)
+      // sub-view / field view carries its parent's pipeline, and the topology of its region)
       // ?: derived — the accessor from the bag's addressing stages (`make_view_accessor`), the
-      // bundle from the folded (kind, shape, order), the axes from the shape.
+      // bundle from the folded (kind, order, shape, stride), the axes from the shape.
       template<typename Element,
                typename Shapetype,
                typename Ordert,
@@ -958,18 +962,18 @@ namespace kwk
       static constexpr auto
       layout_part(Bag const& bag, Shp const& shp, Stride const& stride, Order const& order)
       {
-        auto const cosize = static_cast<kwk::config::position_type>(stride.cosize(shp));
-
         // The view : a carried `pipeline` ?: the bag's addressing stages.
         auto const accessor =
             get<pipeline>(bag).or_else([ & ] { return make_view_accessor(bag); }).value;
         parametric_check<Element, Bag>(accessor, shp, stride, order);
 
-        // Topology : a carried `topology` (a re-based sub-view / field view) ?:
-        // `make_topology` — the value-level twin of `as_topology_t`, paced by the embedding's
-        // cosize (the flat SoA per-leaf origins span the cosize, not the shape's count).
-        auto bundle = get<topology>(bag).value_or(
-            kwk::make_topology<Element, Ordert, Shapetype>(shp, cosize));
+        // Topology : a carried `topology` (a view over a product collection / field view) ?:
+        // `make_topology` over the embedding : the blocks and the per-leaf origins span its
+        // strides, not the shape's count.
+        auto bundle =
+            get<topology>(bag)
+                .or_else([ & ] { return kwk::make_topology<Element, Ordert>(shp, stride); })
+                .value;
         // Axes : a carried parent's (field view) ?: derived from (kind, shape) once here.
         auto space_axes = get<of_axes>(bag).value_or(kwk::__::as_axes_t<Shapetype> {});
         return kumi::tuple {
@@ -1168,13 +1172,11 @@ namespace kwk
                   auto const  off    = rebase_offset_of(bag);
                   auto const& col    = src.value.collection();
                   auto const  topo   = col->topology();
-                  auto const  ax     = col->axes();
-                  auto const  s_shp  = col->shape();
                   auto* const s_base = source_pointer(src.value);
-                  auto const  reader = [ topo, ax, s_shp, s_base, off, canon ](auto const& pos)
+                  auto const  reader = [ topo, s_base, off, canon ](auto const& pos)
                   {
                     auto const r = off + __::positioned_dot(pos, canon);
-                    return topo(s_base, r, ax, s_shp);
+                    return topo(s_base, r);
                   };
                   return face_of(reader);
                 }

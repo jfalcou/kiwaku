@@ -180,7 +180,7 @@ TTS_CASE("Storage-order preset : order::aosoa from an initializer-list source, w
   TTS_TYPE_IS((std::remove_cvref_t<decltype(f0->topology())>), (kwk::__::fiber_t<int, 0>));
   TTS_TYPE_IS((std::remove_cvref_t<decltype(f1->topology())>), (kwk::__::fiber_t<int, 0>));
   using f0sht = std::remove_cvref_t<decltype(f0->shape())>;
-  TTS_CONSTEXPR_EQUAL((kwk::__::blocked_v<kwk::aosoa, f0sht>), true);
+  TTS_EQUAL((get<0>(v->topology().levels())), 4);
   TTS_EQUAL((kwk::aosoa {}(f0sht {})), std::size_t {4});
   TTS_EQUAL((kwk::__::aligned_prefix<K, kwk::__::leaf_count_v<K>>(std::size_t {4})),
             std::size_t {32});
