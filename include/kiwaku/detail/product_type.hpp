@@ -142,11 +142,10 @@ namespace kwk::__
   // Flat leaf extraction from a *value* : `leafs_of(v)` / `leaf_refs_of(v)` give the flat
   // depth-first scalar leaves (values / references).
   //================================================================================================================
-  template<typename Parent> constexpr auto leafs_of(auto const& v);
-  template<typename Parent> constexpr auto leaf_refs_of(auto const& v);
+  template<typename Parent> constexpr auto                          leafs_of(auto const& v);
+  template<typename Parent> constexpr auto                          leaf_refs_of(auto const& v);
 
-  template<bool Ref, typename Parent, std::size_t I>
-  static constexpr auto element_leafs_of(auto const& v)
+  template<bool Ref, typename Parent, std::size_t I> constexpr auto element_leafs_of(auto const& v)
   {
     using E = element_value_t<Parent, I>;
     if constexpr(kumi::concepts::product_type<E>)

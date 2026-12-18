@@ -127,7 +127,7 @@ namespace kwk
     // A source option that also names `collection()` : byte-region sources name `source_id` too, so
     // the accessor is the discriminator. Function form : a payload without an `identifier_type`
     // (a bag) answers false instead of ill-forming the read in a non-dependent context.
-    template<typename T> static constexpr bool is_collection_source_option_of()
+    template<typename T> constexpr bool is_collection_source_option_of()
     {
       using t_t = std::remove_cvref_t<T>;
       if constexpr(!requires { typename t_t::identifier_type; }) return false;
@@ -160,7 +160,7 @@ namespace kwk
 
     // The value a (maybe) source slot carries (void when the slot is absent) : the `maybe`
     // binder's `.value`, unnamed when absent.
-    template<typename M> static constexpr auto slot_value_of()
+    template<typename M> constexpr auto slot_value_of()
     {
       if constexpr(requires(M const& m) { m.value; })
         return type_value<std::remove_cvref_t<decltype(std::declval<M const&>().value)>> {};
@@ -203,7 +203,7 @@ namespace kwk
 
     // The rebase offset a bag carries (0 when absent) : the `kwk::offset` payload is an
     // `offset_option`, read as a flat `position_type`.
-    template<typename Bag> static constexpr auto rebase_offset_of(Bag const& bag)
+    template<typename Bag> constexpr auto rebase_offset_of(Bag const& bag)
     {
       return static_cast<kwk::config::position_type>(
           get<kwk::offset>(bag).value_or(kwk::__::offset_option {0}));

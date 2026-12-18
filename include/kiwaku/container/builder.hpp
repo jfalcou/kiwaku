@@ -42,13 +42,13 @@ namespace kwk
   {
     // Product (SoA) as-written shape : the leading axis is the field count — drop it to recover
     // the record space each field's fiber extends over.
-    constexpr auto drop_field_axis = [](auto const& as_written)
+    inline constexpr auto drop_field_axis = [](auto const& as_written)
     { return kwk::as_shape(kumi::pop_front(as_written.self())); };
 
     // Borrowed field pointers must sit at the first pointer + their bundle offset : one canonical
     // region.
     template<typename Bundle, kumi::concepts::product_type Pointers>
-    static constexpr void check_pointer_source(Bundle const& bundle, Pointers const& pointers)
+    constexpr void check_pointer_source(Bundle const& bundle, Pointers const& pointers)
     {
       auto const p0     = reinterpret_cast<std::byte const*>(kumi::get<0>(pointers));
       bool const misfit = [ & ]<std::size_t... I>(std::index_sequence<I...>)
@@ -87,7 +87,7 @@ namespace kwk
              kwk::concepts::stride Stride,
              typename Order,
              typename Bag>
-    static constexpr auto make_storage(Bag const& bag, std::size_t byte_size)
+    constexpr auto make_storage(Bag const& bag, std::size_t byte_size)
     {
       constexpr bool owns_region = owns_region_of<Bag>;
 
@@ -136,7 +136,7 @@ namespace kwk
       }
     }
 
-    template<typename Bag> static constexpr auto make_view_accessor(Bag const& bag)
+    template<typename Bag> constexpr auto make_view_accessor(Bag const& bag)
     {
       // The addressing origin : `base_index` (0-based default) as the pipeline's base carrier — a
       // nonzero origin names its `base_t<N>` stage, 0 contributes nothing (`n` is a plain local —
@@ -266,8 +266,7 @@ namespace kwk
     // leaf-only kind walks its element size.
     template<bool Rebase, typename ColRef>
       requires kwk::__::collection_like<std::remove_cvref_t<ColRef>>
-    [[nodiscard]] static constexpr auto rebased_value_source(ColRef&&                   col,
-                                                             kwk::config::position_type off)
+    [[nodiscard]] constexpr auto rebased_value_source(ColRef&& col, kwk::config::position_type off)
     {
       using Col    = std::remove_cvref_t<ColRef>;
       using kind_t = source_components<Col>::kind_t;
@@ -288,7 +287,7 @@ namespace kwk
     }
 
     // The flat slot of the region at which a product collection starts.
-    template<kwk::__::collection_like Col> static constexpr std::size_t first_slot(Col const& col)
+    template<kwk::__::collection_like Col> constexpr std::size_t first_slot(Col const& col)
     {
       auto const& topo = col->topology();
       return kwk::__::slot_at<typename source_components<Col>::kind_t>(topo.levels(),
@@ -300,8 +299,8 @@ namespace kwk
     // re-derives its own bundle, so it carries nothing.
     template<bool Rebase, bool OwnsRegion, typename ColRef>
       requires kwk::__::collection_like<std::remove_cvref_t<ColRef>>
-    [[nodiscard]] static constexpr auto rebased_product_bundle(ColRef&&                   col,
-                                                               kwk::config::position_type off)
+    [[nodiscard]] constexpr auto rebased_product_bundle(ColRef&&                   col,
+                                                        kwk::config::position_type off)
     {
       using Col    = std::remove_cvref_t<ColRef>;
       using kind_t = source_components<Col>::kind_t;
@@ -341,7 +340,7 @@ namespace kwk
     // value itself.
     template<typename ColRef, typename User, typename Merged>
       requires kwk::__::collection_like<std::remove_cvref_t<ColRef>>
-    [[nodiscard]] static constexpr auto
+    [[nodiscard]] constexpr auto
     collection_transform(ColRef&& col, User const&, Merged const& merged)
     {
       using Col                  = std::remove_cvref_t<ColRef>;
@@ -372,10 +371,10 @@ namespace kwk
     // the axes shorter than a block stay together in the block the view starts in, and the others
     // step whole blocks.
     template<kwk::__::collection_like Col, bool OwnsRegion, typename Shp, typename Stride>
-    static constexpr void check_window(Col const&                 col,
-                                       Shp const&                 shp,
-                                       Stride const&              stride,
-                                       kwk::config::position_type off)
+    constexpr void check_window(Col const&                 col,
+                                Shp const&                 shp,
+                                Stride const&              stride,
+                                kwk::config::position_type off)
     {
       if constexpr(!OwnsRegion && !kwk::__::collection_function_backed_v<Col> &&
                    !kwk::__::linear_v<typename source_components<Col>::topo_t>)
@@ -389,7 +388,7 @@ namespace kwk
     // used to decide (now a construction error) + the region fit. Against the (transformed)
     // merged bag and the user's own settings.
     template<kwk::__::collection_like Col, typename User, typename Bag>
-    static constexpr void check_collection_init(Col const& col, User const& user, Bag const& bag)
+    constexpr void check_collection_init(Col const& col, User const& user, Bag const& bag)
     {
       using kind_t              = source_components<Col>::kind_t;
       using shape_t             = source_components<Col>::shape_t;
@@ -573,7 +572,7 @@ namespace kwk
     // initializer list — or when it is a product of pointers, in which case the raw copy does not
     // apply). `requires`-form so a missing overload answers void instead of ill-forming the
     // `decltype`.
-    template<typename Src> static constexpr auto raw_pointer_of()
+    template<typename Src> constexpr auto raw_pointer_of()
     {
       using s_t = std::remove_cvref_t<Src>;
       if constexpr(!requires { source_pointer(std::declval<s_t const&>()); })
