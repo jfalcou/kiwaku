@@ -11,6 +11,37 @@
 #include <vector>
 #include <array>
 
+namespace
+{
+  struct alignas(16) point
+  {
+    float x, y, z;
+  };
+
+  template<std::size_t I> constexpr auto& get(point& p) noexcept
+  {
+    if constexpr(I == 0) return p.x;
+    else if constexpr(I == 1) return p.y;
+    else return p.z;
+  }
+
+  template<std::size_t I> constexpr auto const& get(point const& p) noexcept
+  {
+    if constexpr(I == 0) return p.x;
+    else if constexpr(I == 1) return p.y;
+    else return p.z;
+  }
+}
+
+template<> struct std::tuple_size<point> : std::integral_constant<std::size_t, 3>
+{
+};
+
+template<std::size_t I> struct std::tuple_element<I, point>
+{
+  using type = float;
+};
+
 //==================================================================================================
 // A nested product kind is *flattened* to its scalar leaves : the owning region holds one SoA fiber
 // per leaf, and accessing an element returns a proxy that mirrors the kind's nesting. These tests
@@ -209,4 +240,66 @@ TTS_CASE("Nested product kind : per-leaf fiber-bundle source populates the fresh
   TTS_EQUAL((kwk::get<1>(g)[ 1, 0 ]), 30.);
   TTS_EQUAL((kwk::get<1>(g)[ 0, 1 ]), 20.);
   TTS_EQUAL((kwk::get<2>(g)[ 1, 1 ]), 400);
+};
+
+TTS_CASE("Nested product kind : an AoS view over an array of records reads and writes its fields")
+{
+  using namespace kwk::literals;
+  using K              = kumi::tuple<kumi::tuple<double, char>, char>;
+
+  std::array<K, 3> aos = {
+      kumi::tuple { kumi::tuple {0., 'a'}, 'p'},
+      kumi::tuple {kumi::tuple {1.5, 'b'}, 'q'},
+      kumi::tuple { kumi::tuple {3., 'c'}, 'r'}
+  };
+
+  auto v = kwk::view(kwk::source        = aos.data(),
+                     kwk::of_shape      = kwk::shape {3_c},
+                     kwk::storage_order = kwk::order::aos);
+  for(int i = 0; i < 3; ++i)
+  {
+    auto const [ in, e ] = v[ i ];
+    TTS_EQUAL(kumi::get<0>(in), i * 1.5);
+    TTS_EQUAL(kumi::get<1>(in), static_cast<char>('a' + i));
+    TTS_EQUAL(e, static_cast<char>('p' + i));
+    TTS_EQUAL((kwk::get<2>(v)[ i ]), static_cast<char>('p' + i));
+  }
+
+  kumi::get<1>(v[ 1 ]) = 'z';
+  TTS_EQUAL(kumi::get<1>(aos[ 1 ]), 'z');
+  TTS_EQUAL(kumi::get<0>(kumi::get<0>(aos[ 1 ])), 1.5);
+};
+
+TTS_CASE("Nested product kind : an AoS view steps over the padding of an over-aligned structure")
+{
+  using namespace kwk::literals;
+  std::array<point, 2> points {
+      point {1.f, 2.f, 3.f},
+       point {4.f, 5.f, 6.f}
+  };
+  auto v                 = kwk::view(kwk::source        = points.data(),
+                                     kwk::of_shape      = kwk::shape {2_c},
+                                     kwk::storage_order = kwk::order::aos);
+
+  auto const [ x, y, z ] = v[ 1 ];
+  TTS_EQUAL(x, 4.f);
+  TTS_EQUAL(y, 5.f);
+  TTS_EQUAL(z, 6.f);
+};
+
+TTS_CASE("Nested product kind : an AoS view over records with an empty member")
+{
+  using namespace kwk::literals;
+  using K              = kumi::tuple<kumi::tuple<>, int, char>;
+
+  std::array<K, 2> aos = {
+      kumi::tuple {kumi::tuple {}, 10, 'a'},
+       kumi::tuple {kumi::tuple {}, 20, 'b'}
+  };
+  auto v = kwk::view(kwk::source        = aos.data(),
+                     kwk::of_shape      = kwk::shape {2_c},
+                     kwk::storage_order = kwk::order::aos);
+
+  TTS_EQUAL(kumi::get<1>(v[ 1 ]), 20);
+  TTS_EQUAL(kumi::get<2>(v[ 1 ]), 'b');
 };

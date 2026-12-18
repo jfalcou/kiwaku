@@ -64,6 +64,11 @@ namespace kwk
           "bundle offset (separated allocations need an owning table)");
     }
 
+    template<typename Record, typename Order>
+    inline constexpr bool whole_record_v =
+        !std::is_same_v<typename kwk::__::interleaving_of<Order>::type, kwk::aos> ||
+        kwk::__::unit<Record, 0>(kwk::__::one_record {}) == sizeof(Record);
+
     template<typename E, typename Shp, typename Stride, typename Order>
     inline constexpr std::size_t static_region_bytes_v =
         kwk::region_bytes<E, Order>(Shp {}, Stride {});
@@ -953,6 +958,12 @@ namespace kwk
                   if constexpr(kumi::concepts::product_type<
                                    std::remove_cvref_t<decltype(pointers)>>)
                     check_pointer_source(bundle, pointers);
+                  else if constexpr(std::is_same_v<std::remove_cv_t<std::remove_pointer_t<
+                                                       std::remove_cvref_t<decltype(pointers)>>>,
+                                                   std::remove_cv_t<Element>>)
+                    static_assert(whole_record_v<std::remove_cv_t<Element>, Ordert>,
+                                  "[KIWAKU] - an AoS view of an array of records requires records "
+                                  "made of their fields and padding alone");
                   return s;
                 });
 

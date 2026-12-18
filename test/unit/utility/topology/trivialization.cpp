@@ -10,6 +10,8 @@
 #include <kiwaku/utility/topology/trivialization.hpp>
 #include <kumi/tuple.hpp>
 #include <cstddef>
+#include <type_traits>
+#include <utility>
 
 namespace
 {
@@ -184,6 +186,78 @@ TTS_CASE("Trivialization : AoS over a nested shape — the record run ignores th
   TTS_EQUAL(
       (kwk::__::region_bytes<K>(levels_of<K, Inter>(shp), static_cast<std::size_t>(shp.size()))),
       std::size_t {256});
+};
+
+TTS_CASE("Trivialization : AoS of a nested record — each record has its C++ layout")
+{
+  using namespace kwk;
+  using kumi::tuple;
+
+  struct inner
+  {
+    double x;
+    char   c;
+  };
+  struct outer
+  {
+    inner i;
+    char  e;
+  };
+  struct deep
+  {
+    char  a;
+    outer o;
+    short s;
+  };
+
+  auto const check = []<typename Record, typename Twin, typename... Offsets>(
+                         std::type_identity<Record>, std::type_identity<Twin>, Offsets... offsets)
+  {
+    auto const aos      = levels_of<Record, kwk::aos>(kwk::shape {5_c});
+    auto const one_wide = levels_of<Record, kwk::aosoa>(kwk::shape {5_c, std::size_t {1}});
+
+    TTS_EQUAL(sizeof(Record), sizeof(Twin));
+    TTS_EQUAL((kwk::__::step<Record, 0>(aos, 1)), sizeof(Twin));
+    TTS_EQUAL((kwk::__::step<Record, 0>(one_wide, 1)), sizeof(Twin));
+    TTS_EQUAL((kwk::__::region_bytes<Record>(aos, 5)), 5 * sizeof(Twin));
+    [ & ]<std::size_t... J>(std::index_sequence<J...>)
+    {
+      ((TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<Record, J>(aos, 5))), offsets),
+        TTS_EQUAL((static_cast<std::size_t>(kwk::__::origin<Record, J>(one_wide, 5))), offsets)),
+       ...);
+    }(std::index_sequence_for<Offsets...> {});
+  };
+
+  using I = tuple<double, char>;
+  using O = tuple<I, char>;
+  using D = tuple<char, O, short>;
+
+  check(std::type_identity<O> {},
+        std::type_identity<outer> {},
+        offsetof(outer, i) + offsetof(inner, x),
+        offsetof(outer, i) + offsetof(inner, c),
+        offsetof(outer, e));
+  check(std::type_identity<D> {},
+        std::type_identity<deep> {},
+        offsetof(deep, a),
+        offsetof(deep, o) + offsetof(outer, i) + offsetof(inner, x),
+        offsetof(deep, o) + offsetof(outer, i) + offsetof(inner, c),
+        offsetof(deep, o) + offsetof(outer, e),
+        offsetof(deep, s));
+
+  struct plain
+  {
+    int  i;
+    char c;
+  };
+  check(std::type_identity<tuple<tuple<>, int, char>> {},
+        std::type_identity<plain> {},
+        offsetof(plain, i),
+        offsetof(plain, c));
+  check(std::type_identity<tuple<tuple<int, tuple<>>, char>> {},
+        std::type_identity<plain> {},
+        offsetof(plain, i),
+        offsetof(plain, c));
 };
 
 //==================================================================================================

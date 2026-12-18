@@ -17,8 +17,10 @@ the bundle is "and here is *how* that memory is carved into per-leaf typed point
 `Interleaving` names the arrangement the bundle paces the record under (a fact of the sheaf,
 never of its leaves). The `Levels` are the block levels of the region, innermost first: the
 numbers of flat elements at which its leaves alternate. The region of a flat record has none as a
-structure of arrays, the level 1 as an array of structures, and its block in a blocked
-arrangement. A nested record over a nested shape has one level per nested block. The
+structure of arrays, the level 1 as an array of structures, and its block in a blocked arrangement.
+In an array of structures, each record has the layout of a C++ structure with the same fields in the
+same order, its nested records and their padding included. A nested record over a nested shape has
+one level per nested block. The
 `Fibers...` are the per-leaf `fiber` types the bundle stores, each with its origin alone. There is
 no `element` wrapper. A point is a leaf reference, the blob base plus the leaf's fiber origin plus
 the index-dependent byte step the trivialization supplies.
