@@ -17,10 +17,21 @@ namespace kwk
   /**
     @class any_allocator
     @ingroup memory
-    @brief Opaque allocator type
+    @brief Allocator that erases the type of another allocator
 
-    Type-eraser over any allocator satisfying `kwk::concepts::allocator` : a uniform allocate /
-    deallocate interface without exposing the underlying type.
+    The class stores one pointer to an object of a private class template `model_t<A>`, where `A`
+    is the type of the erased allocator. `model_t<A>` stores a copy of the allocator and implements
+    the three virtual functions of the private interface `api_t`, which allocate, free, and clone.
+    The constructor from an allocator creates this object with `new`, and the destructor deletes
+    it. A copy calls `clone()`, which creates a new `model_t<A>`, whereas a move transfers the
+    pointer. A default-constructed object stores a null pointer.
+
+    The free functions `allocate` and `deallocate` of the class call the virtual functions, and the
+    class models `kwk::concepts::allocator`. `kwk::heap_blob` stores its allocator as an object of
+    this class.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/storage_internals.cpp any_allocator
   **/
   //====================================================================================================================
   struct any_allocator
@@ -94,10 +105,16 @@ namespace kwk
     @ingroup memory
     @brief Allocates data from an opaque allocator instance
 
+    The function calls the virtual function `do_allocate` of the erased allocator. The behavior is
+    undefined for a default-constructed `a`, which erases no allocator.
+
     @param a the allocator to use for the allocation.
     @param n the number of bytes to allocate.
     @param alignment the alignment of the region.
-    @return a pointer to the newly allocated memory.
+    @return a pointer to the newly allocated memory, a `void*`.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/storage_internals.cpp any_allocator
   **/
   //====================================================================================================================
   [[nodiscard]] inline auto allocate(any_allocator& a, std::size_t n, std::size_t alignment)
@@ -110,8 +127,14 @@ namespace kwk
     @ingroup memory
     @brief Deallocates data from an opaque allocator instance
 
+    The function calls the virtual function `do_deallocate` of the erased allocator. The behavior
+    is undefined for a default-constructed `a`, which erases no allocator.
+
     @param a the allocator to use for the deallocation.
     @param ptr the pointer to the data to deallocate.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/storage_internals.cpp any_allocator
   **/
   //====================================================================================================================
   inline void deallocate(any_allocator& a, void* ptr) { return a.get()->do_deallocate(ptr); }

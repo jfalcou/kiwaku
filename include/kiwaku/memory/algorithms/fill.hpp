@@ -20,8 +20,10 @@ namespace kwk
     @ingroup memory
     @brief Assigns a value to every cell of a collection.
 
-    The cells are addressed from the base index of the collection. A call on read-only cells
-    does not compile: a view over const data, or a table of a const kind.
+    The function writes each element through `operator[]` and never reads `data()`, so it accepts
+    any stride and any storage order. The cells are addressed from the base index of the
+    collection. A call on read-only cells does not compile: a view over const data, or a table of
+    a const kind.
 
     The call is `noexcept` when neither the access to a cell nor the assignment of `value` to it
     can throw.

@@ -25,16 +25,48 @@ namespace kwk
 {
   namespace __
   {
-    //! @ingroup kiwaku_developer_slicing
-    //! @brief Whether a bound of a slicer is known at compile time
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Checks if a slicer bound is known at compile time
+
+      The trait is true for:
+      - the wildcard.
+      - a compile-time constant such as `2_c`.
+      - a `kwk::extremum` whose type is empty and default-constructible, as the type of
+        `kwk::end` is.
+
+      It is false for an integer and for an extremum with a run-time offset, such as `kwk::end - 1`.
+      `static_slicer_v` is the conjunction of this trait over the bounds and the step of a slicer.
+
+      @tparam T the type of the bound.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp static_bound_v
+    **/
+    //================================================================================================================
     template<typename T>
     inline constexpr bool static_bound_v =
         is_wildcard_v<T> || kwk::concepts::static_constant<T> ||
         (kwk::concepts::extremum<T> && std::is_empty_v<T> && std::is_default_constructible_v<T>);
 
-    //! @ingroup kiwaku_developer_slicing
-    //! @brief Whether a bound or a step of a slicer is integral, an extremum by its offset and its
-    //!        ratio
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Checks if a slicer bound or step has integral values
+
+      The trait is true for the wildcard and for an integral value or constant. For a
+      `kwk::extremum`, it is true when the offset and both terms of the ratio are integral. A
+      `static_assert` in `kwk::slicer` checks that it holds for both bounds and for the step. A
+      slicer whose step is an extremum therefore compiles, but `run_over` does not compile on it,
+      so such a slicer cannot slice a dimension.
+
+      @tparam T the type of the bound or of the step.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp integral_bound_v
+    **/
+    //================================================================================================================
     template<typename T>
     inline constexpr bool integral_bound_v =
         is_wildcard_v<T> || kwk::concepts::integral_arithmetic_value<T>;
@@ -44,8 +76,25 @@ namespace kwk
         kwk::concepts::integral_arithmetic_value<decltype(std::declval<T>().ratio().num())> &&
         kwk::concepts::integral_arithmetic_value<decltype(std::declval<T>().ratio().denom())>;
 
-    //! @ingroup kiwaku_developer_slicing
-    //! @brief Whether the bounds and the step of a slicer are known at compile time
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Checks if a slicer's bounds and step are known at compile time
+
+      A `kwk::slicer` of such a type is default-constructible, since its type alone gives its bounds
+      and its step. On an extent that is a compile-time constant too, `kwk::slice_extent` and
+      `axis_origin` resolve such a slicer at compile time and return a constant, so the extent of
+      the slice is in the type of its shape.
+
+      For a `sub_slicer`, the trait is the conjunction over its two slicers. The trait is false for
+      a type other than a `kwk::slicer` or a `sub_slicer`.
+
+      @tparam T the type to test.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp static_slicer_v
+    **/
+    //================================================================================================================
     template<typename T> inline constexpr bool static_slicer_v = false;
     template<typename B, typename E, typename S>
     inline constexpr bool static_slicer_v<slicer<B, E, S>> =
@@ -57,9 +106,17 @@ namespace kwk
     //================================================================================================================
     /**
       @ingroup kiwaku_developer_slicing
-      @brief The indices a slicer selects, in the signed 64-bit domain
+      @brief Indices a slicer selects, in the signed 64-bit domain
 
-      The indices are `first + k * step` for `k` from 0 to `count - 1`.
+      The indices are `first + k * step` for `k` from 0 to `count - 1`. A `kwk::slicer` and a
+      `sub_slicer` are [resolved to a run](@ref kwk_dev_layout_slicer), by `run_over` on an extent
+      and by `run_alone` without one. An `index_slicer` is never resolved to a run. On an extent,
+      `kwk::slice_extent` returns the count of a slicer's run and `axis_origin` its first index.
+      For a slicer whose step is known at run time, `axis_step` returns a slicer with the run's
+      step.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp run
     **/
     //================================================================================================================
     struct run
@@ -73,12 +130,16 @@ namespace kwk
       @brief Computes the run of the indices from a start to a stop
 
       The run has \f$\max(0, \lceil (e - b) / s \rceil)\f$ indices. A run without an index starts
-      at 0, and a run of fewer than two indices has the step 1.
+      at 0, and a run of fewer than two indices has the step 1. `run_over` calls it with the bounds
+      it clamped to the extent, and `run_alone` with bounds that are not clamped.
 
       @param b the first index.
       @param e the stop, which the run excludes.
       @param s the step, different from zero.
       @return the run.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp run_between
     **/
     //================================================================================================================
     constexpr run run_between(std::int64_t b, std::int64_t e, std::int64_t s) noexcept
@@ -95,11 +156,16 @@ namespace kwk
 
       The indices of `in` are positions in `out`: the result starts at the index of `out` at the
       position `in.first`, and its step is the product of the two steps. A result without an index
-      starts at 0, and a result of fewer than two indices has the step 1.
+      starts at 0, and a result of fewer than two indices has the step 1. `run_over` and `run_alone`
+      call it for a `sub_slicer`, with the run of the outer slicer and the run of the inner slicer.
+      The inner slicer is resolved against the number of indices the outer slicer selects.
 
       @param out the run whose indices are selected.
       @param in the run of the selected positions.
       @return the run of the selected indices.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp run_within
     **/
     //================================================================================================================
     constexpr run run_within(run out, run in) noexcept
@@ -112,15 +178,21 @@ namespace kwk
     //================================================================================================================
     /**
       @ingroup kiwaku_developer_slicing
-      @brief Resolves a bound of a slicer against an extent
+      @brief Resolves a slicer bound against an extent
 
-      An extremum of offset `o` and of ratio `p / q` gives the floor of `(n * p + o) / q`, and an
-      integral bound gives its value. The result is not clamped to the extent.
+      A `kwk::extremum` gives the floor of `(n * factor + offset) / divisor`, whereas its
+      `operator()` truncates the quotient toward zero. An integral bound gives its value, so a
+      negative bound gives a negative index, a position before the first index. The result is not
+      clamped to the extent. `run_over` calls it on the start and on the stop of a slicer, with `n`
+      equal to the extent of the dimension, and `run_alone` with `n` equal to 0.
 
       @param b the bound.
       @param n the extent.
       @param open the result for a wildcard bound.
       @return the index of the bound, in the signed 64-bit domain.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp bound_at
     **/
     //================================================================================================================
     template<typename B>
@@ -143,11 +215,15 @@ namespace kwk
 
       Each bound is resolved against the extent, then clamped to `[0, n]` under a positive step and
       to `[-1, n - 1]` under a negative step. Under a positive step, a wildcard start is 0 and a
-      wildcard stop is `n`. Under a negative step, they are `n - 1` and -1.
+      wildcard stop is `n`. Under a negative step, they are `n - 1` and -1. `kwk::slice_extent`,
+      `axis_origin`, and `axis_step` call it on the extent of the sliced dimension.
 
       @param slc the slicer.
       @param n the extent of the dimension.
       @return the run of the selected indices.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp run_over
     **/
     //================================================================================================================
     template<typename B, typename E, typename S>
@@ -158,11 +234,15 @@ namespace kwk
       @brief Computes the run a slice of a slice selects in a dimension
 
       The outer slicer is resolved against the extent, and the inner one against the number of
-      indices the outer one selects.
+      indices the outer one selects. `run_within` combines the two runs, so the `sub_slicer`
+      selects the same indices as a slice of a slice.
 
-      @param slc the slicer of the slice of a slice.
+      @param slc the `sub_slicer`.
       @param n the extent of the dimension.
       @return the run of the selected indices.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp run_over_sub_slicer
     **/
     //================================================================================================================
     template<typename O, typename I>
@@ -171,14 +251,20 @@ namespace kwk
     //================================================================================================================
     /**
       @ingroup kiwaku_developer_slicing
-      @brief Computes the run a slicer selects without an extent
+      @brief Computes, without an extent, the run that a slicer selects
 
-      A slicer with an extremum bound does not compile. A wildcard start is the index 0 and requires
-      a positive step, and a wildcard stop is the index -1 and requires a negative step. A static
-      step of the other sign does not compile, and the behavior is undefined for a run-time one.
+      A slicer with a `kwk::extremum` bound does not compile. A wildcard start is the index 0 and
+      is valid only with a positive step. A wildcard stop is the index -1 and is valid only with a
+      negative step. A static step of the other sign does not compile, and the behavior is
+      undefined for a run-time one. No bound is clamped: a negative start gives negative indices.
+      The members `begin` and `end` of `kwk::slicer` call it, which makes a slicer whose bounds are
+      independent of the extent an iterable range.
 
       @param slc the slicer.
       @return the run of the selected indices.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp run_alone
     **/
     //================================================================================================================
     template<typename B, typename E, typename S>
@@ -186,13 +272,17 @@ namespace kwk
     //================================================================================================================
     /**
       @ingroup kiwaku_developer_slicing
-      @brief Computes the run a slice of a slice selects without an extent
+      @brief Computes, without an extent, the run that a slice of a slice selects
 
       The outer slicer is resolved without an extent, and the inner one against the number of
-      indices the outer one selects.
+      indices the outer one selects, so the inner slicer may have a `kwk::extremum` bound. The
+      members `begin` and `end` of `sub_slicer` call it.
 
-      @param slc the slicer of the slice of a slice.
+      @param slc the `sub_slicer`.
       @return the run of the selected indices.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp run_alone_sub_slicer
     **/
     //================================================================================================================
     template<typename O, typename I> constexpr run run_alone(sub_slicer<O, I> const& slc) noexcept;
@@ -202,23 +292,28 @@ namespace kwk
   /**
     @class slicer
     @ingroup meta-utility
-    @brief Sub-range selector : `slicer{start, stop, step}` selects a strided run of indices.
+    @brief Selector of evenly spaced indices of a dimension, between a start and a stop
 
-    The selected indices are `start`, `start + step`, and the next ones at the same distance, before
-    the stop, which is excluded. A bound past the dimension is clamped to it, and a range without an
-    index gives an empty slice, as in NumPy.
+    The selected indices are `start`, `start + step`, and so on, up to the stop, which is
+    excluded. A bound past the dimension is clamped to it, and an empty range gives an empty
+    slice, as in NumPy. With a negative step, the indices decrease toward the stop.
 
-    If the step is negative, the indices decrease from the start to the stop. If a bound is
-    `kwk::_`, the slice extends to the end of the dimension in the direction of the step. `kwk::end`
-    is the extent of the dimension. A negative bound is a position before the first index, since
-    `kwk::end - i` already counts from the end.
+    A bound written `kwk::_` extends the slice to the end of the dimension in the direction of the
+    step. `kwk::end` is the extent of the dimension. A negative bound is a position before the
+    first index, since `kwk::end - i` already counts from the end.
 
-    A slicer is an iterable range if no bound depends on the extent. The step is different from
-    zero.
+    Bounds and step are stored in a `kwk::__::compressed_tuple`, where constants such as `2_c`,
+    wildcards, and `kwk::end` take no storage. A `static_assert` fails unless
+    `kwk::__::integral_bound_v` is true for each bound type and for the step type. The step
+    is nonzero: a `static_assert` checks constant steps, and a `KIWAKU_ASSUME` checks run-time
+    steps.
+
+    Slicers whose bounds are independent of the extent are iterable ranges.
 
     @tparam Start the start type (an integral value, a `kwk::extremum`, or the `kwk::_` wildcard).
     @tparam Stop  the stop type (an integral value, a `kwk::extremum`, or the `kwk::_` wildcard).
-    @tparam Step  the step type (an integral value or the `kwk::_` wildcard).
+    @tparam Step  the step type (an integral value, or the `kwk::_` wildcard, which stands for
+                  `1_c`).
 
     ## Example:
     @include doc/slicer.cpp
@@ -456,13 +551,19 @@ namespace kwk
     //================================================================================================================
     /**
       @ingroup kiwaku_developer_slicing
-      @brief The slicer of a slice of a slice
+      @brief Slicer of a slice taken from another slice
 
       It selects, among the indices of the outer slicer, those at the positions the inner slicer
-      selects. It is an iterable range when the outer slicer is one.
+      selects. It is an iterable range when the outer slicer is one. The subscript of a
+      `kwk::slicer` or of a `sub_slicer` returns one, with its argument converted by
+      `kwk::to_slicer`. The class stores both slicers, since the run of the inner one depends on the
+      extent the outer one is applied to.
 
-      @tparam Outer the type of the slicer of the first slice.
+      @tparam Outer the slicer type of the first slice.
       @tparam Inner the type of the slicer applied to the first slice.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp sub_slicer
     **/
     //================================================================================================================
     template<typename Outer, typename Inner> struct sub_slicer
@@ -501,13 +602,30 @@ namespace kwk
     //================================================================================================================
     /**
       @ingroup kiwaku_developer_slicing
-      @brief The slicer of one index of a dimension, given by its 0-based coordinate
+      @brief Slicer of a single index, given by its 0-based coordinate in the dimension
 
-      The coordinate is the one the stages of a pipeline compute for a subscript. It is neither
-      resolved against the extent nor clamped to it. The sliced dimension has the extent 1 and keeps
-      its stride.
+      In a collection's [slicing subscript](@ref kwk_dev_collection_slice), each argument that is
+      an index rather than a slicer becomes an `index_slicer`. To compute the coordinate of each
+      such index, the collection passes a position to its [accessor](@ref kwk_dev_accessor). Along
+      an axis subscripted by an index, the coordinate of this position is the index as written, and
+      along every other axis it is the accessor's base index. The accessor applies its base index
+      and its boundary to this position. `leading_rank_v` locates the axis of each index among the
+      flat axes, and the `index_slicer` stores the coordinate the accessor computes along that
+      axis.
 
-      @tparam Index the type of the coordinate.
+      A slicer's bounds are 0-based whatever the base index. An index beside a slicer is a
+      position, to which the base index and the boundary apply. The coordinate is not clamped to
+      the extent, unlike the run of `kwk::to_slicer(i)` in a layout's subscript. A
+      `KIWAKU_ASSUME` checks that the coordinate is in the dimension. It fails for any coordinate
+      outside the dimension, and a boundary such as `kwk::extend` can give one.
+
+      No run is computed for the class: `kwk::slice_extent` returns 1 for it, `kwk::slice_stride`
+      the stride of its dimension, and `axis_origin` its coordinate.
+
+      @tparam Index the coordinate type.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp index_slicer
     **/
     //================================================================================================================
     template<typename Index> struct index_slicer
@@ -562,15 +680,44 @@ namespace kwk
       return run_within(out, run_over(slc.inner, out.count));
     }
 
-    //! @ingroup kiwaku_developer_slicing
-    //! @brief Whether a type is a compile-time constant equal to `N`
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Checks if a type is a compile-time constant equal to `N`
+
+      The trait is false for a type that is not a compile-time constant, whatever the value of its
+      objects. `canonical_slicer_v` is defined from it, with the constant 0 for the start and the
+      constant 1 for the step.
+
+      @tparam T the type to test.
+      @tparam N the value to compare with.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp constant_equal_v
+    **/
+    //================================================================================================================
     template<typename T, auto N> inline constexpr bool constant_equal_v = false;
     template<kwk::concepts::static_constant T, auto N>
     inline constexpr bool                      constant_equal_v<T, N> = T::value == N;
 
-    //! @ingroup kiwaku_developer_slicing
-    //! @brief Whether the type of a slicer selects a whole dimension, the one selection of a nested
-    //!        axis
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Checks from a slicer's type alone whether the slicer selects a whole dimension
+
+      The trait is true for a `kwk::slicer` whose start is `kwk::_` or the constant 0, whose stop is
+      `kwk::_` or `kwk::end`, and whose step is the constant 1. It is false for a slicer that
+      selects the whole dimension by run-time values, and for every other type. A slice keeps a
+      [nested dimension](@ref kwk_dev_extents_nested) whole, since no other selection is allowed
+      on it. A `static_assert` in `kwk::slice_extent` checks the trait on the slicer of such a
+      dimension.
+
+      @tparam S the type to test.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp canonical_slicer_v
+    **/
+    //================================================================================================================
     template<typename S> inline constexpr bool canonical_slicer_v     = false;
     template<typename B, typename E, typename S>
     inline constexpr bool canonical_slicer_v<slicer<B, E, S>> =
@@ -578,8 +725,21 @@ namespace kwk
         (is_wildcard_v<E> || std::same_as<E, std::remove_cv_t<decltype(kwk::end)>>) &&
         constant_equal_v<S, 1>;
 
-    //! @ingroup kiwaku_developer_slicing
-    //! @brief Whether the step of a slicer is known at compile time
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Checks if a slicer's step is known at compile time
+
+      The trait of a `sub_slicer` is the conjunction over its two slicers. The trait of any type
+      other than a `kwk::slicer` or a `sub_slicer` is true, an `index_slicer` included. `axis_step`
+      returns a slicer of such a type unchanged.
+
+      @tparam S the type to test.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp static_step_v
+    **/
+    //================================================================================================================
     template<typename S> inline constexpr bool static_step_v = true;
     template<typename B, typename E, typename S>
     inline constexpr bool static_step_v<slicer<B, E, S>> = kwk::concepts::static_constant<S>;
@@ -591,13 +751,23 @@ namespace kwk
       @ingroup kiwaku_developer_slicing
       @brief Resolves the step of a slicer against the extent of a dimension
 
-      A slicer with a static step, and any slicer of a nested dimension, is returned unchanged. A
-      run-time step gives a slicer with wildcard bounds and the step of the run of `slc`, which is 1
-      for a slice of fewer than two indices.
+      For a run-time step, the result has wildcard bounds and the step of the run that `run_over`
+      computes for `slc`. That step is 1 if the slice has fewer than two indices.
+      `kwk::slice_stride` multiplies the stride by the step that a slicer stores. A slice of fewer
+      than two indices by a run-time step thus keeps the stride of its dimension. `stepped` calls
+      the function on each dimension.
+
+      A slicer with a static step is returned as is, even for fewer than two indices. Its step
+      stays a constant, so the step of the slice is a constant in the type of its stride. A slicer
+      of a [nested dimension](@ref kwk_dev_extents_nested) is returned as is too, since
+      `kwk::slice_stride` does not multiply a nested stride.
 
       @param dim the extent of the dimension.
       @param slc the slicer.
       @return a slicer whose step is the step of the slice.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp axis_step
     **/
     //================================================================================================================
     template<typename Dim, typename S> constexpr auto axis_step(Dim const& dim, S const& slc)
@@ -609,11 +779,19 @@ namespace kwk
     //================================================================================================================
     /**
       @ingroup kiwaku_developer_slicing
-      @brief Resolves the step of each slicer of a slice against its dimension
+      @brief Resolves each slicer's step against the extent of the dimension it slices
+
+      The subscript of a [layout](@ref kwk_dev_layout_slice) passes the result to `kwk::restride`,
+      which computes the stride of the slice. For a collection read along a curve, the member
+      `placed_view` computes from the result the steps of a slice's
+      [placement](@ref kwk_dev_base_space_placement), whose type is `placement_t`.
 
       @param shp the sliced shape.
       @param slicers the slicers, one per dimension.
       @return the results of `axis_step`, one per dimension.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp stepped
     **/
     //================================================================================================================
     template<typename Shape, typename Slicers>
@@ -628,12 +806,17 @@ namespace kwk
       @ingroup kiwaku_developer_slicing
       @brief Computes the first index of a slice along one dimension
 
-      A nested dimension gives one zero per axis. The index is a compile-time constant when the
-      slicer and the extent are static.
+      The result is one zero per flat axis for a [nested dimension](@ref kwk_dev_extents_nested),
+      and a compile-time constant if the slicer and the extent are static. `kwk::origin` calls the
+      function on each dimension of a shape to compute the first position of a
+      [layout slice](@ref kwk_dev_layout_slice).
 
       @param dim the extent of the dimension.
       @param slc the slicer.
       @return the first index.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp axis_origin
     **/
     //================================================================================================================
     template<typename Dim, typename S> constexpr auto axis_origin(Dim const& dim, S const& slc)
@@ -644,8 +827,23 @@ namespace kwk
       else return static_cast<kwk::config::index_type>(run_over(slc, to_int64(dim)).first);
     }
 
-    //! @ingroup kiwaku_developer_slicing
-    //! @brief Returns the coordinate of an `index_slicer`, the first index of its slice
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Returns the coordinate of an `index_slicer`, the first index of its slice
+
+      The coordinate is returned as stored, without a resolution against the extent, since a
+      `KIWAKU_ASSUME` of the collection checks that it is in the dimension before the
+      `index_slicer` is built. `kwk::origin` selects this overload for an index
+      written beside a slicer.
+
+      @param slc the slicer of the index.
+      @return the coordinate.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp axis_origin_index_slicer
+    **/
+    //================================================================================================================
     template<typename Dim, typename I>
     constexpr auto axis_origin(Dim const&, index_slicer<I> const& slc)
     {
@@ -656,11 +854,19 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup meta-utility
-    @brief The number of indices a slicer selects along dimension `dim`
+    @brief The number of indices a slicer selects in a dimension
 
-    The extent of the slice, a compile-time constant when `dim` and the bounds of the slicer are.
+    For a `kwk::slicer` or a `kwk::__::sub_slicer`, the result is the count of the run that
+    `kwk::__::run_over` computes on the extent `dim`. It is a `kwk::constant` when `dim` and the
+    slicer are static, and otherwise an integer of the type of `dim`, or a
+    `kwk::config::size_type` when `dim` is a constant. For a `kwk::__::index_slicer`, the result is
+    `kwk::fixed<1>`.
 
-    @param dim the (integral or nested) dimension descriptor.
+    A [nested](@ref kwk_dev_extents_nested) `dim` is returned unchanged, and a `static_assert`
+    requires that its slicer select it whole, as `kwk::__::canonical_slicer_v` defines.
+    `kwk::reshape` calls the function on each dimension of a shape.
+
+    @param dim the extent of the dimension, or a nested extent.
     @param slc the slicer.
     @return the number of selected indices.
   **/
@@ -697,11 +903,15 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup meta-utility
-    @brief The stride of a dimension sliced by `slc`
+    @brief Computes the stride of a dimension after a slice
 
-    The dimension's stride multiplied by the slicer's step (unchanged for a nested axis).
+    The result is `strd` multiplied by the step of a `kwk::slicer`, or by both steps of a
+    `kwk::__::sub_slicer`, and `strd` itself for a `kwk::__::index_slicer` or for a nested stride.
+    The function multiplies `strd` by a constant step without conversion, and by a run-time step
+    converted to `kwk::config::size_type`. A layout's subscript calls the function through
+    `kwk::restride`, on the slicers that `kwk::__::stepped` returns.
 
-    @param strd the dimension's stride.
+    @param strd the stride of the dimension.
     @param slc the slicer.
     @return the stride of the sliced dimension.
   **/
@@ -729,16 +939,18 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup meta-utility
-    @brief The element offsets of a sliced sub-view, one per dimension
+    @brief The first position of a slice, one coordinate per dimension
 
-    The position each slicer starts at along its dimension — the offset to re-point the
-    sub-view's storage onto the sliced region.
+    Each coordinate is the result of `kwk::__::axis_origin` on an extent of `s` and on its slicer.
+    The second overload converts each slicer with `kwk::to_slicer` first. A layout's subscript
+    returns this position together with the slice's layout. The sliced layout starts
+    at the slot that this position has in the original layout.
 
     @tparam Shape the shape type.
     @tparam S the slicer types, one per dimension.
     @param s the shape.
     @param sl the slicers.
-    @return a tuple of per-dimension start positions.
+    @return a `kumi::tuple` of the first coordinates, one per dimension.
   **/
   //====================================================================================================================
   template<kwk::concepts::shape Shape, concepts::slicer... S>

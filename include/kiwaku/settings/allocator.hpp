@@ -75,9 +75,24 @@ namespace kwk
 
   namespace __
   {
-    //! @ingroup kiwaku_developer_builder
-    //! @brief Whether a bag owns its region: it contains `kwk::allocator` or the mark that
-    //!        `kwk::table` appends
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief True when a bag contains `kwk::allocator` or the mark that `kwk::table` appends, that
+             is, when the bag owns its region
+
+      The builder reads the trait at each step that differs between a table and a view. An owning
+      bag receives a new region, which the builder fills from the source, whereas any other bag
+      receives storage that starts at its source's pointer. The builder's constraint accepts
+      two kinds of bag only when they own their region: a bag without a source or a callable, and a
+      bag whose source is a temporary that owns its elements.
+
+      @tparam Bag the bag type.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp owns_region_of
+    **/
+    //==================================================================================================================
     template<typename Bag>
     inline constexpr bool owns_region_of =
         decltype(get<kwk::__::deduce_allocator>(std::declval<Bag const&>()))::has_value ||

@@ -28,15 +28,23 @@ namespace kwk
     // Forward-declared : `config::preprocess_source` names it in a qualified template-id.
     template<collection_like C, bool Expiring = false> struct collection_source_option;
 
-    //====================================================================================================================
+    //==================================================================================================================
     /**
       @ingroup kiwaku_developer_builder
       @brief A view taken out of a temporary owning collection
 
-      Its one use is the source of a table, as an rvalue : it has no element access, and an
-      expiring view as the source of a view does not compile.
+      Its only use is as an rvalue source of a table. It has no element access, and an
+      expiring view as the source of a view does not compile. A partial index, a slice, and
+      `kwk::get<I>` return it in place of the view when the collection is
+      [not borrowable](@ref kwk_dev_collection_ownership), since the elements of the view are
+      destroyed with the collection at the end of the expression.
+
+      @tparam V the type of the view.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp expiring_view
     **/
-    //====================================================================================================================
+    //==================================================================================================================
     template<collection_like V> class expiring_view
     {
     public:
@@ -59,11 +67,11 @@ namespace kwk
   {
     //====================================================================================================================
     /**
-      @brief The collection source : the held collection, a shallow by-pointer hold.
+      @brief The conversion of a collection given to `kwk::source`
 
-      Only own collections qualify — the holder needs the public accessors. `from` returns the
-      option, not a bag : the collection's layout facts are not pre-bagged, the builder assembles
-      them from the collection's public interface at build time (`kwk::collection::options`).
+      The specialization applies to **KIWAKU** collections alone. Its `from` returns a
+      `collection_source_option` that stores a pointer to the collection, in place of a base bag.
+      The builder reads the options from the collection's member `options()`.
     **/
     //====================================================================================================================
     template<typename T>
@@ -97,7 +105,7 @@ namespace kwk
 
   namespace __
   {
-    //====================================================================================================================
+    //==================================================================================================================
     /**
       @ingroup kiwaku_developer_builder
       @brief The source option that refers to a collection by a pointer
@@ -106,10 +114,19 @@ namespace kwk
       elements are writable depends on `C` alone: a `const` option over a `C` that is not `const`
       still gives a writable region.
 
-      @tparam C the type of the collection.
+      For a collection `c`, it is the value of `kwk::source = c` and the source option of the bag
+      that `c.options()` returns. The builder reads the collection through `collection()` and
+      takes the base bag from its member `options()`. For a memory source `x`, the value of
+      `kwk::source = x` is the [base bag](@ref kwk_dev_builder_sources) of the source. The source
+      option of that bag stores the pointer, as `pointer_option` does for a pointer source.
+
+      @tparam C the collection type.
       @tparam Expiring `true` for a temporary collection that owns its elements.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp collection_source_option
     **/
-    //====================================================================================================================
+    //==================================================================================================================
     template<collection_like C, bool Expiring> struct collection_source_option
     {
       using element_type    = C;
@@ -130,15 +147,26 @@ namespace kwk
       C*           col_;
     };
 
-    //====================================================================================================================
+    //==================================================================================================================
     /**
       @ingroup kiwaku_developer_builder
-      @brief Whether a type is a source option that refers to a collection
+      @brief Tests whether a type is a source option that refers to a collection
 
-      A source option of a memory region has the same identifier and no member `collection()`. A
-      type without an identifier, such as a bag of options, gives `false`.
+      A source option of a memory region also has `source_id` as its identifier, and has no member
+      `collection()`. A type without an identifier, such as a bag of options, gives `false`.
+
+      The concept `is_collection_source_option` is defined as the result of the function. The
+      concept `bag_holds_collection<Bag>` applies it to the value of `kwk::source` in a bag, and is
+      true for a bag whose source is a collection. The builder tests `bag_holds_collection` to
+      choose between the base bag of a memory source and the bag that the collection returns.
+
+      @tparam T the type to test.
+      @return `true` when `T` is such an option.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp is_collection_source_option_of
     **/
-    //====================================================================================================================
+    //==================================================================================================================
     template<typename T> constexpr bool is_collection_source_option_of()
     {
       using t_t = std::remove_cvref_t<T>;
@@ -170,9 +198,29 @@ namespace kwk
       using type = T;
     };
 
-    //! @ingroup kiwaku_developer_builder
-    //! @brief Returns the type of the value of an optional source option, as a `type_value`,
-    //!        `void` when the option is absent
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Returns an empty class that wraps the source option type of a lookup result, or that
+             wraps `void` for an empty result
+
+      `M` is the `maybe` type that the lookup of `kwk::source` in a bag returns. The result is a
+      `type_value<T>`, which is an empty class whose member `type` is `T`. The alias
+      `source_slot_t<M>` is that `T`.
+
+      The alias gives the class of the source option from the bag type alone. Three entities read
+      it and branch on that class:
+        - the concept `bag_holds_collection`.
+        - the specialization of `expiring_source_v` for a bag.
+        - the builder function `populate_region`, which fills a table.
+
+      @tparam M the type of the lookup result.
+      @return an empty `type_value` whose member `type` is the type of the value.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp slot_value_of
+    **/
+    //==================================================================================================================
     template<typename M> constexpr auto slot_value_of()
     {
       if constexpr(requires(M const& m) { m.value; })
@@ -202,8 +250,28 @@ namespace kwk
     // A collection stores the folded storage order as a pack member (derived once at
     // construction) : a view / table reads it off the held collection, never re-derived.
 
-    //! @ingroup kiwaku_developer_builder
-    //! @brief The types of the components that a view or a table reads from a collection source
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief The types of the components that a view or a table reads from a collection source
+
+      `kind_t` is the kind of the collection. For a collection `c`, the other aliases are the types
+      of its components, without reference or qualifier:
+        - `shape_t`, `stride_t`, and `order_t`: the types of `c->shape()`, `c->stride()`, and
+          `c->order()`.
+        - `axes_t`, `topo_t`, and `acc_t`: the types of `c->axes()`, `c->topology()`, and
+          `c->accessor()`.
+
+      The builder functions read the component types of a collection source from these aliases.
+      `collection_transform` and `check_collection_init` compare them with the option types of the
+      call.
+
+      @tparam C the collection type.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp source_components
+    **/
+    //==================================================================================================================
     template<collection_like C> struct source_components
     {
       using kind_t   = std::remove_cvref_t<C>::value_type;
@@ -215,8 +283,25 @@ namespace kwk
       using acc_t    = std::remove_cvref_t<decltype(std::declval<C const&>()->accessor())>;
     };
 
-    //! @ingroup kiwaku_developer_builder
-    //! @brief Reads the offset option of a bag as a flat position, 0 without the option
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Reads the offset option of a bag as a flat position, 0 without the option
+
+      The [offset](@ref kwk_dev_builder_view_offset) is the slot of the source at which a view or
+      a table over a collection starts. The builder reads it for three purposes:
+        - to replace the pointer, the callable, or the [bundle](@ref kwk_dev_record_bundle) of
+          the source by one that starts at the offset.
+        - to check that the collection fits in the region of the source.
+        - to fill a table from the elements after the offset.
+
+      @param bag the bag.
+      @return the offset, as a `kwk::config::position_type`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp rebase_offset_of
+    **/
+    //==================================================================================================================
     template<typename Bag> constexpr auto rebase_offset_of(Bag const& bag)
     {
       return static_cast<kwk::config::position_type>(

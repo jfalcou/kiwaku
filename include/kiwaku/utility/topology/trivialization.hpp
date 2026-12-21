@@ -45,9 +45,16 @@ namespace kwk
 
       \f$A_a(n) = \lceil n / a \rceil \, a\f$
 
+      `aligned_prefix`, `elements_prefix`, and `unit` call it to start the values of each leaf and
+      each nested record on their alignment, and to round the size of a block. The bytes that these
+      roundings add are the [padding](@ref kwk_dev_record_padding) of a region.
+
       @param n the number of bytes.
       @param a the alignment, a power of two.
       @return the smallest multiple of `a` that is at least `n`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp align_up
     **/
     constexpr std::size_t align_up(std::size_t n, std::size_t a) noexcept
     {
@@ -56,22 +63,35 @@ namespace kwk
 
     /**
       @ingroup kiwaku_developer_space
-      @brief Computes the byte at which the values of a leaf start in a block of a record
+      @brief Computes the byte at which a leaf's values start in a record block
 
-      A block has `k` consecutive values of each leaf, leaf after leaf, and the values of a leaf
-      start on the alignment of that leaf:
+      A block has `k` consecutive values of each leaf, leaf after leaf, and each leaf's values
+      start at an offset that is a multiple of its alignment:
 
-      \f$X_0 = 0, \quad X_{j+1} = A_{a_j}(X_j) + k \, s_j, \qquad \mathrm{ap}(R, I, k) =
-      \begin{cases} A_{a_I}(X_I) & I < \lvert R \rvert \\ A_{a_{\max}}(X_{\lvert R \rvert}) &
-      I = \lvert R \rvert \end{cases}\f$
+      \f$X_0 = 0, \quad X_{j+1} = A_{a_j}(X_j) + k \, \lvert V_j \rvert, \qquad
+      \mathrm{ap}(R, I, k) = \begin{cases} A_{a_I}(X_I) & I < n_R \\ A_{a_{\max}}(X_{n_R}) &
+      I = n_R \end{cases}\f$
 
-      with \f$s_j\f$ the size of the leaf \f$j\f$ and \f$a_j\f$ its alignment.
+      In this formula:
+        - \f$V_0, \ldots, V_{n_R - 1}\f$ are the leaves of the record \f$R\f$, in the order of
+          `kwk::leaves_t`.
+        - \f$\lvert V_j \rvert\f$ is the size of \f$V_j\f$.
+        - \f$a_j\f$ is the alignment of \f$V_j\f$.
+        - \f$a_{\max}\f$ is the largest \f$a_j\f$.
 
-      @tparam Record the record.
-      @tparam I the index of the flattened leaf, or the number of leaves of the record.
+      `unit` calls it with a block level as `k` to compute the size of a block, and `origin` calls
+      it the same way to compute the origin of a leaf in that block. Without a block level, the
+      whole region is one block: `origin` and `region_bytes` call it with the number of slots in
+      the region.
+
+      @tparam Record the record \f$R\f$.
+      @tparam I the index of the leaf in `kwk::leaves_t<Record>`, or the number of leaves.
       @param k the number of values of each leaf in the block.
-      @return the byte of the first value of the leaf `I`. When `I` is the number of leaves, the
-              number of bytes of the block, rounded up to the largest alignment of a leaf.
+      @return the byte offset of the first value of leaf `I`. When `I` is the number of leaves, the
+              block size in bytes, rounded up to the largest leaf alignment.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp aligned_prefix
     **/
     template<typename Record, std::size_t I>
     constexpr std::size_t aligned_prefix(kwk::config::position_type k) noexcept
@@ -100,7 +120,7 @@ namespace kwk
       if constexpr(I < N) return align_up(acc, alignof(kumi::element_t<I, Leaves>));
       else
       {
-        // The largest leaf alignment : the final round-up of the group's full footprint — folded
+        // The largest leaf alignment : the final round-up of the group's full footprint, folded
         // only where it is consumed (per-leaf origins align to their own leaf instead).
         constexpr std::size_t maxa =
             kumi::fold_left([](std::size_t a, auto d) { return a > d.second ? a : d.second; },
@@ -117,14 +137,26 @@ namespace kwk
 
     /**
       @ingroup kiwaku_developer_space
-      @brief The nesting depth of a flattened leaf in a record
+      @brief The nesting depth of a leaf in a record
 
-      \f$\mathrm{depth}(R, J) = 0\f$ for a record without a nested record, else
-      \f$1 + \mathrm{depth}(R_{g_J}, j_J)\f$, with \f$g_J\f$ the top-level element of `R` that
-      contains the leaf `J` and \f$j_J\f$ the index of the leaf in that element.
+      \f$\mathrm{depth}(R, J) = 0\f$ when \f$R\f$ is a scalar or a record without a nested record,
+      else \f$1 + \mathrm{depth}(F_{g_J}, j_J)\f$, with \f$F_{g_J}\f$ the field of \f$R\f$ that
+      contains the leaf \f$J\f$ and \f$j_J\f$ the index of the leaf in that field. The depth counts
+      the records with a nested record on the path from \f$R\f$ to the leaf, so a scalar field of a
+      record with a nested record has depth 1.
 
-      @tparam R the record.
-      @tparam J the index of the flattened leaf.
+      The fields of a record alternate on the outermost block level of a
+      [paced region](@ref kwk_dev_record_nested). The fields of a nested record alternate on the
+      level below.
+
+      `step` and `slot_at` read the \f$d + 1\f$ outermost block levels of the region for a leaf of
+      depth \f$d\f$, or all of them when the region has fewer.
+
+      @tparam R the record \f$R\f$, or the type of a leaf.
+      @tparam J the index of the leaf in `kwk::leaves_t<R>`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp depth
     **/
     template<typename R, std::size_t J> struct depth
     {
@@ -137,8 +169,21 @@ namespace kwk
       static constexpr std::size_t value =
           1 + depth<element_value_t<R, top_element<R, J>()>, local_leaf<R, J>()>::value;
     };
-    //! @ingroup kiwaku_developer_space
-    //! @brief The nesting depth of the flattened leaf `J` in the record `R`
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_space
+      @brief The nesting depth of the leaf `J` in the record `R`
+
+      The variable is the member `value` of `depth<R, J>`. `step` and `slot_at` read it to bound
+      the number of block levels they go through for the leaf.
+
+      @tparam R the record, or the type of a leaf.
+      @tparam J the index of the leaf in `kwk::leaves_t<R>`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp depth_v
+    **/
+    //==================================================================================================================
     template<typename R, std::size_t J> inline constexpr std::size_t depth_v = depth<R, J>::value;
 
     // One step of the descent : the top-level element of `R` containing the leaf `J`, with the
@@ -160,16 +205,24 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_space
-      @brief The record whose blocks of a level contain a flattened leaf
+      @brief The record or the leaf whose blocks of a block level contain a given leaf
 
-      The member `type` is the record `R` at the level `Top`. One level below, it is the top-level
-      element of the record of the level above that contains the leaf, or that record itself when
-      it contains no record. The member `leaf` is the index of the leaf in `type`.
+      The member `type` is written \f$R_L\f$ at the level \f$L\f$, and it is the record \f$R\f$ at
+      the level `Top`. At the level \f$L - 1\f$, it is the field of \f$R_L\f$ that contains the leaf
+      when \f$R_L\f$ has a nested record, and \f$R_L\f$ otherwise. That field is the type of the
+      leaf when the leaf is a field of \f$R_L\f$. The member `leaf` is the index of the leaf in
+      `type`.
+
+      `step` and `slot_at` pass `type` to `unit` at each block level they read. `unit` then returns
+      the byte size of one block at that level for the leaf.
 
       @tparam R the record of the region.
-      @tparam J the index of the flattened leaf in `R`.
+      @tparam J the index of the leaf in `kwk::leaves_t<R>`.
       @tparam L the index of the block level, at most `Top`.
       @tparam Top the index of the outermost block level.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp descent_at
     **/
     //==================================================================================================================
     template<typename R, std::size_t J, std::size_t L, std::size_t Top> struct descent_at
@@ -194,20 +247,24 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_space
-      @brief Whether the block levels of a region follow the nesting of its record
+      @brief Trait that is `true` when the block levels of a region follow the nesting of its record
 
       A region is paced under three conditions:
         - the record contains a record.
         - the final extent of the shape is a shape whose own final extent is a shape.
-        - the interleaving groups the fields over a block level of the shape at least, which
+        - the interleaving groups the fields over at least one block level of the shape, which
           `kwk::aos` never does.
 
-      Under `kwk::soa`, a paced region has a level per block level of the shape, without the
-      outermost level when the shape starts with an extent that is not a shape.
+      `make_levels` and `make_level` read the trait to count the
+      [block levels](@ref kwk_dev_base_space_levels) of a region and to size each one. A region that
+      is not paced has one block level at most, whatever the nesting of its record.
 
       @tparam Record the record of the region.
       @tparam Inter the interleaving of the storage order.
       @tparam Shp the type of the shape.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp pacing_v
     **/
     //==================================================================================================================
     template<typename Record, typename Inter, concepts::shape Shp>
@@ -269,16 +326,24 @@ namespace kwk
       @ingroup kiwaku_developer_space
       @brief Finds the smallest step of a stride that divides a region into whole blocks
 
-      \f$\ell = \min \{ s_b : \sum_{s_i < s_b} (e_i - 1) s_i < s_b, \, s_b \mid s_i \text{ for } s_i
-      \ge s_b, \, \prod_{s_i < s_b} e_i \ge \mathrm{count} \}\f$: the axes with a smaller step stay
-      inside one block and count `count` positions at least together, and the step divides every
-      step that is not smaller. An axis of extent 1 has one position and takes no part.
+      \f$\ell = \min \{ s_b : e_b > 1, \, s_b > 0, \, \sum_{i \in I_b} (e_i - 1) s_i < s_b, \,
+      \prod_{i \in I_b} e_i \ge \mathrm{count}, \, s_b \mid s_i \text{ for } e_i > 1, s_i \ge s_b
+      \}\f$, with \f$I_b = \{ i : e_i > 1, \, s_i < s_b \}\f$, and \f$\ell = 0\f$ when no step
+      satisfies the conditions. The axes with a smaller step stay inside one block and together
+      have at least `count` positions, and the step divides every step that is not smaller. An axis
+      of extent 1 has one position and takes no part.
+
+      `make_level` calls it on the flat extents and steps of a collection, and takes the step it
+      returns as the slot count of each block in the region.
 
       @tparam M the number of flat axes.
       @param extents the flat extents \f$e_i\f$, in the order of `strides`.
       @param strides the flat steps \f$s_i\f$, in elements.
       @param count the least number of positions of a block.
       @return the step \f$\ell\f$, or 0 when no step satisfies the three conditions.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp block_boundary
     **/
     template<std::size_t M>
     constexpr std::size_t block_boundary(std::array<std::size_t, M> const& extents,
@@ -322,13 +387,21 @@ namespace kwk
       @ingroup kiwaku_developer_space
       @brief Computes one block level of a region, as a constant or as a stored value
 
-      The level is the step that `block_boundary` finds for the block level `L`. When it finds
-      none, the whole region is one block, and the level is the number of slots that the stride
-      spans over the shape, 1 at least.
+      The level \f$\ell_L\f$ is the step that `block_boundary` finds with the count
+      \f$\max(\lambda_0, \ldots, \lambda_L)\f$, with \f$\lambda_0, \lambda_1, \ldots\f$ the block
+      levels of the shape that `block_levels` returns. The count is \f$\lambda_0\f$ for the single
+      level of `kwk::aosoa`. When `block_boundary` finds no step, or when one of these block levels
+      is 0, the whole region is one block. The level is then the
+      [cosize](@ref kwk_dev_layout_measures) of the stride over the shape, or 1 when that cosize
+      is 0.
 
       The result is a `kwk::constant` in two cases, and a `kwk::config::size_type` otherwise:
         - the stride and the shape are static.
         - the stride is static, and `block_boundary` finds the level from the static extents alone.
+
+      `make_levels` calls it once per [block level](@ref kwk_dev_base_space_levels) of a region. A
+      constant level takes no storage in the `region_t` of a collection, and any other level is
+      stored in it.
 
       @tparam Record the record of the region.
       @tparam Inter the interleaving of the storage order.
@@ -336,6 +409,9 @@ namespace kwk
       @param shp the shape of the collection.
       @param stride the stride of the collection.
       @return the level, in elements.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp make_level
     **/
     template<typename Record, typename Inter, std::size_t L, concepts::shape Shp, typename Stride>
     constexpr auto make_level([[maybe_unused]] Shp const&    shp,
@@ -360,15 +436,31 @@ namespace kwk
       @ingroup kiwaku_developer_space
       @brief Computes the block levels of a region
 
-      A block level counts the elements after which the fields of a record alternate. The result
-      has the single constant level 1 when the fields alternate at each element, and no level when
-      each field is one run over the whole region.
+      A [block level](@ref kwk_dev_base_space_levels) is the number of elements after which the
+      fields of a record alternate. The levels depend on the interleaving:
+        - `kwk::aos`: the single constant level 1, as the fields alternate at each element.
+        - `kwk::soa`: no level, as each field is one run over the whole region.
+        - `kwk::aosoa`: one level from `make_level`, or no level over a shape with a single block
+          level.
+        - `kwk::soa` in a region for which `pacing_v` is `true`: one level from `make_level` per
+          block level of the shape, without the outermost one when the shape starts with an extent
+          that is not a shape.
+
+      Under `kwk::aosoa`, a paced region has the single level of a region that is not paced.
+
+      The builder calls it for a table of records and for a view of records over a pointer or a
+      range, and gives the result to the `region_t` of the collection. `kwk::make_bundle` and
+      `kwk::region_bytes` call it too, to compute the origin of each leaf and the size of the
+      region.
 
       @tparam Record the record of the region.
       @tparam Inter the interleaving of the storage order.
       @param shp the shape of the collection.
       @param stride the stride of the collection.
       @return a `compressed_tuple` of the levels, in elements, innermost first.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp make_levels
     **/
     template<typename Record, typename Inter, concepts::shape Shp, typename Stride>
     constexpr auto make_levels(Shp const& shp, Stride const& stride) noexcept
@@ -385,18 +477,32 @@ namespace kwk
 
     /**
       @ingroup kiwaku_developer_space
-      @brief Whether each axis of a view stays on one side of every block level of a region
+      @brief Checks whether each axis of a view stays inside one block or steps by whole blocks, at
+             every block level of a region
 
-      \f$(o \bmod \ell) + \sum_{s_i < \ell} (e_i - 1) s_i < \ell\f$ and \f$\ell \mid s_i\f$ for
-      \f$s_i \ge \ell\f$, for each level \f$\ell\f$: the axes with a step smaller than a block stay
-      in the block where the view starts, and the other axes step by whole blocks. An axis of
-      extent 1 takes no part. An empty shape and a region without a level give `true`.
+      \f$(k_0 \bmod \ell) + \sum_{i \in I_\ell} (e_i - 1) s_i < \ell\f$ and \f$\ell \mid s_i\f$ for
+      every \f$i\f$ with \f$e_i > 1\f$ and \f$s_i \ge \ell\f$, for each level \f$\ell\f$, with
+      \f$I_\ell = \{ i : e_i > 1, \, s_i < \ell \}\f$: the axes with a step smaller than a block
+      stay in the block where the view starts, and the other axes step by whole blocks. An axis of
+      extent 1 takes no part. An empty shape and a region without a level give `true`. The steps
+      are read as `std::size_t`, and the [builder](@ref kwk_dev_builder_checks) rejects a negative
+      step.
+
+      When the result is `true`, the byte step from the slot \f$k_0\f$ to a position of the view is
+      the sum of the byte steps of its coordinates, which the position form of `step` computes. A
+      [view over a collection of records](@ref kwk_dev_base_space_views) addresses the region of
+      that collection axis by axis, with the block levels of the collection. The builder function
+      `check_window` calls `keeps_levels` in a `KIWAKU_ASSUME` for such a view when the region is
+      not linear.
 
       @param levels the block levels of the region.
-      @param shp the shape of the view, of flat extents \f$e_i\f$.
-      @param stride the stride of the view, of flat steps \f$s_i\f$ in elements of the region.
-      @param start the slot \f$o\f$ of the region where the view starts.
+      @param shp the shape of the view, with flat extents \f$e_i\f$.
+      @param stride the stride of the view, with flat steps \f$s_i\f$ in elements of the region.
+      @param start the slot \f$k_0\f$ of the region where the view starts.
       @return `true` when the view satisfies both conditions for every level.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp keeps_levels
     **/
     template<typename Levels, concepts::shape Shp, typename Stride>
     constexpr bool keeps_levels(Levels const& levels,
@@ -432,39 +538,86 @@ namespace kwk
 
     /**
       @ingroup kiwaku_developer_space
-      @brief Computes the number of bytes of one block of a record at a block level
+      @brief Computes the byte size of one record block at a block level
 
-      \f$u(R, L) = \begin{cases} \mathrm{ap}(R, \lvert R \rvert, \ell_L) & L = 0 \text{ or } R
-      \text{ flat} \\ A_{a_R}(P_{\lvert R \rvert}(R, L)) & \text{nested} \end{cases}\f$
+      \f[
+        u(R, L) = \begin{cases}
+          \mathrm{ap}(R, n_R, \ell_L) & R \text{ scalar or flat}, \ \ell_L \ne 1 \\
+          A_{a_R}(\mathrm{ap}(R, n_R, 1)) & R \text{ scalar or flat}, \ \ell_L = 1 \\
+          \mathrm{ap}(R, n_R, \ell_0) & R \text{ nested}, \ L = 0, \ \ell_0 \ne 1 \\
+          u_1(R, 1) & R \text{ nested}, \ L = 0, \ \ell_0 = 1 \\
+          A_{a_R}(P_{N_R}(R, L)) & R \text{ nested}, \ L \ge 1
+        \end{cases}
+      \f]
 
-      the flat leaves back-to-back at the finest level, the children's sub-blocks over that level
-      otherwise, rounded up to the alignment \f$a_R\f$ of the record. A block of one element is the
-      record in its C++ layout, each nested record with its own padding.
+      In this formula:
+        - \f$n_R\f$ is the number of leaves of \f$R\f$.
+        - \f$N_R\f$ is the number of fields of \f$R\f$.
+        - \f$a_R\f$ is the `alignof` of \f$R\f$.
+        - \f$P_{N_R}(R, L)\f$ is the number of bytes that `elements_prefix` computes over all the
+          fields of \f$R\f$.
+        - \f$u_1\f$ is the unit \f$u\f$ computed with the block levels of `one_record`.
 
-      @tparam R the record.
+      A nested record has a field that is a record.
+
+      A block of one element at level 0 has the size of the record as a C++ structure, each nested
+      record with its own padding. The rounding to \f$a_R\f$ changes the size only when \f$a_R\f$
+      exceeds the largest leaf alignment, as for a structure declared with `alignas`.
+
+      Three functions use the unit:
+        - `region` multiplies the unit by a number of blocks.
+        - `step` multiplies the unit by the number of blocks before a slot.
+        - `slot_at` divides a byte step by the unit.
+
+      A `static_assert` of the builder compares the unit of one record with its `sizeof` for an
+      array-of-structures view over an array of that record.
+
+      @tparam R the record, or the type of a leaf.
       @tparam L the index of the block level, innermost first.
       @param levels the block levels of the region.
       @return the number of bytes of the block.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp unit
     **/
     template<typename R, std::size_t L> constexpr std::size_t unit(auto const& levels) noexcept;
 
-    //! @ingroup kiwaku_developer_space
-    //! @brief The block levels of a single record
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_space
+      @brief Block levels of a single record
+
+      The type has two constant levels equal to 1: a block of either level is one element. When
+      the innermost level of a region is 1, `unit` computes the size of a nested record over this
+      type, which gives each nested record the layout of the C++ structure. The builder trait
+      `whole_record_v` calls `unit` over it to compare the unit of one record with its `sizeof`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp one_record
+    **/
+    //==================================================================================================================
     using one_record =
         compressed_tuple<kwk::constant<std::size_t {1}>, kwk::constant<std::size_t {1}>>;
 
     /**
       @ingroup kiwaku_developer_space
-      @brief Computes the number of bytes of a run of elements of a record at a block level
+      @brief Computes the byte size of a run of record elements at a block level
 
-      \f$r(R, W, L) = \lceil W / \ell_L \rceil \, u(R, L)\f$: the unit of the level, repeated for
-      every \f$\ell_L\f$ elements of `W`, the last block counted whole.
+      \f$\rho(R, W, L) = \lceil W / \ell_L \rceil \, u(R, L)\f$: the unit of the level, repeated
+      for every \f$\ell_L\f$ elements of `W`, the last block counted whole.
 
-      @tparam R the record.
+      `elements_prefix` calls it for each field of a nested record, over the elements of one block
+      at the level above. `region_bytes` calls it at the outermost level, over the slots of the
+      whole region.
+
+      @tparam R the record, or the type of a leaf.
       @tparam L the index of the block level, innermost first.
       @param W the number of elements.
       @param levels the block levels of the region.
       @return the number of bytes.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp region
     **/
     template<typename R, std::size_t L>
     constexpr std::size_t region(std::size_t W, auto const& levels) noexcept
@@ -475,16 +628,23 @@ namespace kwk
 
     /**
       @ingroup kiwaku_developer_space
-      @brief Computes the bytes of the first fields of a nested record in a block
+      @brief Computes the number of bytes that the first fields of a nested record occupy in a block
 
-      \f$P_0 = 0, \quad P_{G+1} = A_{a_G}(P_G) + r(R_G, \ell_L, L - 1)\f$, with \f$R_G\f$ the
-      top-level element \f$G\f$ of the record and \f$a_G\f$ its alignment.
+      \f$P_0(R, L) = 0, \quad P_{G+1}(R, L) = A_{b_G}(P_G(R, L)) + \rho(F_G, \ell_L, L - 1)\f$,
+      with \f$F_G\f$ the field \f$G\f$ of the record \f$R\f$ and \f$b_G\f$ its alignment.
+
+      In a block of a [paced region](@ref kwk_dev_record_nested), each field of the record is a run
+      of blocks of the level below. `unit` calls the function over all the fields to compute the
+      size of the block. `origin` calls it over the fields that precede the field of the leaf.
 
       @tparam R the record.
-      @tparam L the index of the block level, 1 at least.
-      @tparam G the number of top-level elements counted.
+      @tparam L the index of the block level, at least 1.
+      @tparam G the number of fields counted.
       @param levels the block levels of the region.
-      @return the number of bytes \f$P_G\f$.
+      @return the number of bytes \f$P_G(R, L)\f$.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp elements_prefix
     **/
     template<typename R, std::size_t L, std::size_t G>
     constexpr std::size_t elements_prefix(auto const& levels) noexcept
@@ -509,14 +669,9 @@ namespace kwk
     }
 
     /**
-      @brief The aligned byte origin of the `J`-th flattened leaf of a record `R` at block level
-             `L`
+      @brief Computes the byte offset of a leaf's first value in a block at a block level
 
-      \f$o(R, J, L) = \begin{cases} \mathrm{ap}(R, J, \ell_L) & L = 0 \text{ or } R \text{ flat} \\
-      A_{a_g}(P_g(R, L)) + o(R_g, j_J, L - 1) & \text{nested} \end{cases}\f$
-
-      with \f$g\f$ the top-level element of the leaf: the aligned end of the preceding elements,
-    plus the origin of the leaf in its own element.
+      The function computes \f$o(R, J, L)\f$ by the formula of `origin`.
     **/
     template<typename R, std::size_t J, std::size_t L>
     constexpr std::size_t group_origin(auto const& levels) noexcept
@@ -542,15 +697,41 @@ namespace kwk
       @ingroup kiwaku_developer_space
       @brief Computes the byte at which the values of a leaf start in a region
 
-      The origin is the aligned prefix of the leaf in the outermost block, or in the whole region
-      of `span` slots without any block level. It is a `kwk::constant` when the region has block
-      levels that are all constants.
+      Let \f$W\f$ be the `span`. The origin \f$o_J\f$ is \f$\mathrm{ap}(R, J, W)\f$ without a block
+      level, and \f$o(R, J, T)\f$ with the levels \f$\ell_0, \ldots, \ell_T\f$:
 
-      @tparam Record the record of the region.
-      @tparam J the index of the flattened leaf.
+      \f[
+        o(R, J, L) = \begin{cases}
+          \mathrm{ap}(R, J, \ell_L) & R \text{ scalar or flat} \\
+          \mathrm{ap}(R, J, \ell_0) & R \text{ nested}, \ L = 0, \ \ell_0 \ne 1 \\
+          o_1(R, J, 1) & R \text{ nested}, \ L = 0, \ \ell_0 = 1 \\
+          A_{b_g}(P_g(R, L)) + o(F_g, j_J, L - 1) & R \text{ nested}, \ L \ge 1, \ g = g_J
+        \end{cases}
+      \f]
+
+      In this formula:
+        - \f$F_g\f$ is the field of \f$R\f$ that contains the leaf.
+        - \f$b_g\f$ is the alignment of \f$F_g\f$.
+        - \f$j_J\f$ is the leaf's index in \f$F_g\f$.
+        - \f$P_g(R, L)\f$ is the number of bytes that `elements_prefix` computes over the fields
+          before \f$F_g\f$.
+        - \f$o_1\f$ is the origin \f$o\f$ computed with the block levels of `one_record`.
+
+      The origin is a `kwk::constant` when the region has block levels that are all constants.
+
+      `kwk::make_bundle` calls it once per leaf and gives the result to the
+      [fiber](@ref kwk_dev_record_fiber) of the leaf. A constant origin is a template argument of
+      the fiber, and any other origin is stored in it.
+
+      @tparam Record the record \f$R\f$ of the region.
+      @tparam J the index of the leaf in `kwk::leaves_t<Record>`.
       @param levels the block levels of the region.
-      @param span the number of slots of the region, read without a block level alone.
+      @param span the number of slots in the region, which the function reads only when the region
+                  has no block level.
       @return the origin, in bytes from the start of the region.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp origin
     **/
     template<typename Record, std::size_t J, typename Levels>
     constexpr auto origin([[maybe_unused]] Levels const& levels,
@@ -565,19 +746,34 @@ namespace kwk
 
     /**
       @ingroup kiwaku_developer_space
-      @brief Computes the byte step of a leaf from the start of a region to a slot
+      @brief Computes the byte step of a leaf from the first slot of a region to a slot
 
-      \f$\mathrm{step}_J(k) = \sum_{L = p}^{T} q_L \, u_L + r \, \lvert J \rvert\f$, where \f$q_L\f$
-      is the number of blocks of level \f$L\f$ in the rest of \f$k\f$ by the coarser levels,
-      \f$u_L\f$ the footprint of one block of the sub-object of the leaf at that level, \f$p =
-      \max (T - \mathrm{depth}(J), 0)\f$ the finest level that separates the leaf from its siblings,
-      and \f$r\f$ the rest by the level \f$p\f$.
+      Without a block level, \f$\mathrm{step}_J(k) = k \, \lvert V_J \rvert\f$, with
+      \f$\lvert V_J \rvert\f$ the size of the leaf. With the levels \f$\ell_0, \ldots, \ell_T\f$,
+      the function reads the levels \f$T\f$ down to
+      \f$L_J = T - \min(\mathrm{depth}(R, J), T)\f$:
 
-      @tparam Record the record of the region.
-      @tparam J the index of the flattened leaf.
+      \f[
+        r_{T+1} = k, \quad q_L = \lfloor r_{L+1} / \ell_L \rfloor, \quad
+        r_L = r_{L+1} \bmod \ell_L, \qquad
+        \mathrm{step}_J(k) = \sum_{L = L_J}^{T} q_L \, u(R_L, L) + r_{L_J} \, \lvert V_J \rvert
+      \f]
+
+      with \f$R_L\f$ the type `descent_at<R, J, L, T>::type`.
+
+      The read of an element adds the [byte step](@ref kwk_dev_record_trivialization) of each leaf
+      to the origin of the leaf, which gives the address of its value. `region_t::step` calls the
+      function with the levels of the region and the slot of the element, and `projected_stride`
+      calls it on each step of a stride.
+
+      @tparam Record the record \f$R\f$ of the region.
+      @tparam J the index of the leaf in `kwk::leaves_t<Record>`.
       @param levels the block levels of the region.
-      @param slot the slot, in elements from the start of the region.
+      @param slot the slot \f$k\f$, in elements from the first slot of the region.
       @return the byte step of the leaf.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp step_slot
     **/
     template<typename Record, std::size_t J, typename Levels>
     constexpr std::size_t step([[maybe_unused]] Levels const& levels,
@@ -605,14 +801,33 @@ namespace kwk
 
     /**
       @ingroup kiwaku_developer_space
-      @brief Computes the slot whose first leaf is a number of bytes after the start of a region
+      @brief Computes the slot whose first leaf is at a given byte offset from the start of a region
 
-      The function is the inverse of the byte step of the first leaf.
+      Without a block level, the slot is \f$\lfloor b / \lvert V_0 \rvert \rfloor\f$ for the byte
+      count \f$b\f$. With the levels \f$\ell_0, \ldots, \ell_T\f$, and \f$R_L\f$ and \f$L_0\f$ as
+      in `step` for the leaf 0:
 
-      @tparam Record the record of the region.
+      \f[
+        b_{T+1} = b, \quad q_L = \lfloor b_{L+1} / u(R_L, L) \rfloor, \quad
+        b_L = b_{L+1} \bmod u(R_L, L), \qquad
+        \mathrm{slot} = \sum_{L = L_0}^{T} q_L \, \ell_L
+                      + \lfloor b_{L_0} / \lvert V_0 \rvert \rfloor
+      \f]
+
+      The slot of \f$b = \mathrm{step}_0(k)\f$ is \f$k\f$, as \f$q_L\f$ is then the number of
+      blocks of level \f$L\f$ before the slot \f$k\f$.
+
+      The builder function `first_slot` calls it on the first leaf's origin in a collection of
+      records, to find the slot of the region where the collection starts. A view with
+      `kwk::offset` over a region that is not linear counts its byte steps from that slot.
+
+      @tparam Record the record \f$R\f$ of the region.
       @param levels the block levels of the region.
-      @param bytes the byte step of the first leaf at the slot.
+      @param bytes the byte count \f$b\f$, a byte step of the leaf 0.
       @return the slot.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp slot_at
     **/
     template<typename Record, typename Levels>
     constexpr std::size_t slot_at(Levels const& levels, std::size_t bytes) noexcept
@@ -636,18 +851,29 @@ namespace kwk
 
     /**
       @ingroup kiwaku_developer_space
-      @brief Computes the byte step of a leaf from the start of a region to a position, axis by
-             axis
+      @brief Computes the byte step of a leaf to a position, as the sum of the byte steps of its
+             coordinates
 
-      \f$\sum_i p_i \, \mathrm{step}_J(s_i)\f$, modulo \f$2^{64}\f$ so that a negative coordinate
-      steps backward.
+      The function computes \f$\sum_i p_i \, \mathrm{step}_J(s_i)\f$ in `std::size_t`, modulo
+      \f$2^w\f$ for a `std::size_t` of \f$w\f$ bits, so a negative coordinate steps backward. With
+      \f$k_0\f$ the slot where a view starts, the sum is
+      \f$\mathrm{step}_J(k_0 + \sum_i p_i s_i) - \mathrm{step}_J(k_0)\f$ when no step \f$s_i\f$ is
+      negative and `keeps_levels` is true at \f$k_0\f$.
+
+      In a region that is not linear, the byte step of a leaf is not proportional to the slot. For
+      such a region, the read of an element passes the element's coordinates and the collection's
+      stride to `region_t::step`, which calls this function. When a finder or a curve computes the
+      slot, the read passes that slot to `region_t::step` instead.
 
       @tparam Record the record of the region.
-      @tparam J the index of the flattened leaf.
+      @tparam J the index of the leaf in `kwk::leaves_t<Record>`.
       @param levels the block levels of the region.
       @param position the coordinates \f$p_i\f$ of an element, counted from 0.
       @param stride the step \f$s_i\f$ of each axis, in elements.
       @return the byte step of the leaf.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp step_position
     **/
     template<typename Record, std::size_t J, typename Levels, typename Position, typename Stride>
     constexpr std::size_t
@@ -686,23 +912,33 @@ namespace kwk
 
     /**
       @ingroup kiwaku_developer_space
-      @brief Computes the stride of the view of one leaf of a collection of records
+      @brief Computes the field view stride of one leaf in a collection of records
 
-      Each step is the byte step of the leaf along an axis over the size of the leaf, rounded down
-      along an axis of extent 1. The size of the leaf divides the byte step of every other axis,
-      which a `static_assert` checks over static types and a `KIWAKU_ASSUME` otherwise. An empty
-      shape has no position to place, so it takes the canonical stride of the shape.
+      Each step is \f$\lfloor \mathrm{step}_J(s_i) / \lvert V_J \rvert \rfloor\f$, with \f$s_i\f$
+      the step of the collection and \f$\lvert V_J \rvert\f$ the size of the leaf. The size of the
+      leaf must divide the byte step of every axis whose extent is not 1. Over static types, a
+      `static_assert` tests this condition, and a `KIWAKU_ASSUME` asserts it otherwise. An axis of
+      extent 1 has the single coordinate 0, so the rounding of its step changes no address. An
+      empty shape has no position to place, so its stride is the canonical stride of the shape
+      under `order`. The function uses `order` in this case alone.
 
       The stride is fully static over a static shape, static strides and static block levels.
 
+      A [field view](@ref kwk_dev_record_field) is a scalar collection that reads the values of one
+      leaf in the memory of a collection of records. `kwk::get<I>` gives the result as
+      `kwk::of_stride` to the builder of a field view.
+
       @tparam Record the record of the collection.
-      @tparam J the index of the flattened leaf.
+      @tparam J the index of the leaf in `kwk::leaves_t<Record>`.
       @tparam Order the storage order of the view.
       @param levels the block levels of the region.
       @param shp the shape of the collection.
       @param parent_stride the stride of the collection.
       @param order the storage order of the view.
-      @return the stride, in elements of the leaf, nested as the shape.
+      @return the stride, in elements of the leaf, nested like the shape.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp projected_stride
     **/
     template<typename Record,
              std::size_t J,
@@ -751,15 +987,26 @@ namespace kwk
 
     /**
       @ingroup kiwaku_developer_space
-      @brief Computes the number of bytes of a region of records
+      @brief Computes the byte size of a region of records
 
-      The region takes the bytes of its outermost blocks, with the last one counted whole. Without
-      any block level, it takes one run per leaf.
+      The result is:
+        - 0 when \f$W = 0\f$.
+        - \f$\mathrm{ap}(R, n_R, W)\f$ without a block level.
+        - \f$\rho(R, W, T) = \lceil W / \ell_T \rceil \, u(R, T)\f$ with the levels
+          \f$\ell_0, \ldots, \ell_T\f$. The factor \f$\lceil W / \ell_T \rceil\f$ is the number of
+          outermost blocks that cover the \f$W\f$ slots, the last one counted whole.
 
-      @tparam Record the record of the region.
+      `kwk::region_bytes` calls it with the levels that `make_levels` computes and with the
+      [cosize](@ref kwk_dev_layout_measures) of the stride over the shape. A table of records
+      allocates that number of bytes.
+
+      @tparam Record the record \f$R\f$ of the region.
       @param levels the block levels of the region.
-      @param span the number of slots of the region.
-      @return the number of bytes, 0 for a span of 0.
+      @param span the slot count \f$W\f$ of the region.
+      @return the number of bytes, 0 when `span` is 0.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/trivialization_internals.cpp region_bytes
     **/
     template<typename Record, typename Levels>
     constexpr std::size_t region_bytes([[maybe_unused]] Levels const& levels,

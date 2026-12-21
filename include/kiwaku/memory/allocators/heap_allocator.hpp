@@ -26,9 +26,14 @@ namespace kwk
     @ingroup memory
     @brief Aligned heap allocator
 
-    Allocates and deallocates aligned memory, through `std::aligned_alloc` and `std::free`, or
-    `_aligned_malloc` and `_aligned_free` on Windows. `heap` models the
-    `kwk::concepts::allocator` concept.
+    `heap` is the object of `kwk::heap_allocator`, an empty class that models
+    `kwk::concepts::allocator`. Its functions `allocate` and `deallocate` take the allocator as
+    `heap_allocator const&`, which accepts the `constexpr` object `heap`. They allocate and free
+    aligned memory through `std::aligned_alloc` and `std::free`, or `_aligned_malloc` and
+    `_aligned_free` on Windows.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/storage_internals.cpp heap
   **/
   //====================================================================================================================
   inline constexpr heap_allocator heap = {};
@@ -38,12 +43,20 @@ namespace kwk
     @ingroup memory
     @brief Allocates data on the heap
 
-    An alignment below the one of `std::max_align_t` is raised to it.
+    A zero-byte request returns a null pointer. For any other request, the function raises the
+    alignment to the larger of `alignment` and `alignof(std::max_align_t)`, then rounds the size up
+    to a multiple of that alignment for `std::aligned_alloc`. A size whose rounding overflows a
+    `std::size_t` gives a null pointer. The Windows version passes the size and the raised
+    alignment to `_aligned_malloc` without the rounding. No code checks that `alignment` is a power
+    of two.
 
     @param n the number of bytes to allocate.
     @param alignment the alignment of the region, a power of two.
-    @return a pointer to the newly allocated memory (`nullptr` for a zero-byte request or on
-    failure).
+    @return a pointer to the newly allocated memory, or a null pointer for a zero-byte request or
+            on failure.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/storage_internals.cpp heap_allocate
   **/
   //====================================================================================================================
   [[nodiscard]] inline void*

@@ -25,7 +25,7 @@ namespace kwk
     @ingroup utility
     @brief    Layout Management utilities
 
-    No storage order is stored here : a compile-time permutation, always retrievable from above.
+    A layout contains no storage order, which a collection keeps as a component of its own.
 
     ## Example:
     @include doc/layout.cpp
@@ -35,18 +35,20 @@ namespace kwk
   //====================================================================================================================
   /**
     @defgroup kiwaku_developer_layout Layouts
-    @brief Classes of a layout and functions flattening a nested shape or a nested record
+    @brief Layout and axis classes, and functions on nested shapes and records
 
-    A [layout](@ref kwk_dev_layout) is the pair of the [shape and the stride](@ref kwk_dev_extents)
-    of a collection. Its axes and its storage order are components of the collection too.
+    A [layout](@ref kwk_dev_layout) pairs the [shape and the stride](@ref kwk_dev_extents) of a
+    collection. The collection's axes and storage order are components separate from its layout.
 
-    The classes are the layout, the tuple that stores extents or steps, the axes, and the axis
-    mappings of a storage order.
-
-    The functions are of three kinds:
-    - the shape and the stride that a partial index leaves are computed from those of a collection.
-    - every step of a stride is multiplied or divided by a factor.
-    - a nested shape or a nested [record](@ref kwk_dev_record) is flattened to its leaves.
+    The layout implementation consists of:
+    - the layout class with its identifier, and a function to test whether a layout is compact.
+    - axis classes, together with the axis mapping that each storage order uses.
+    - a tuple that stores extents or steps, and the stored form of each extent.
+    - the shape and the stride left by a partial index, and the first flat axis of a top-level
+      extent.
+    - the scaling of a stride by a factor, and its nesting.
+    - the leaves or fields of a [record](@ref kwk_dev_record), and a function to nest a flat tuple
+      of leaves as its record is nested.
   **/
   //====================================================================================================================
 
@@ -118,8 +120,25 @@ namespace kwk
       }
     }
 
-    //! @ingroup kiwaku_developer_layout
-    //! @brief The number of flat axes before the dimension `I` of a nested shape
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief The number of flat axes before the dimension `I` of a nested shape
+
+      A [nested extent](@ref kwk_dev_extents_nested) of a shape counts for as many flat axes as it
+      has flat extents, so the top-level extent `I` is not always the flat axis `I`. A collection's
+      [slicing subscript](@ref kwk_dev_collection_slice) uses the trait when its argument `I` is an
+      index and another argument is a slicer. Since the accessor computes one coordinate per flat
+      axis, the subscript takes the coordinate of the flat axis `leading_rank_v<T, I>` as the
+      coordinate of the index, and stores it in an `index_slicer`.
+
+      @tparam T the type of the shape.
+      @tparam I the index of a top-level extent in the shape.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp leading_rank_v
+    **/
+    //==================================================================================================================
     template<typename T, std::size_t I>
     inline constexpr std::size_t leading_rank_v = []<std::size_t... J>(std::index_sequence<J...>)
     {
@@ -132,15 +151,25 @@ namespace kwk
       @ingroup kiwaku_developer_layout
       @brief Computes the shape that a partial index of a collection leaves
 
-      The first `K` flat extents are removed. When the final top-level extent of `s` is nested, the
-      result depends on the extents that remain:
-        - with extents before the nested extent, the result keeps the nesting of `s`.
-        - with the whole nested extent alone, the result has it as its single top-level extent.
-        - with a part of the nested extent, the result is flat.
+      A [partial index](@ref kwk_dev_collection_partial) has fewer indices than the collection has
+      flat axes, and returns a view of the elements it selects. The collection gives this shape to
+      the view.
+
+      The first `K` flat extents are removed, and the result's nesting depends on the extents that
+      remain:
+        - when the last top-level extent is not nested, or when extents remain before it, the
+          result keeps the nesting of `s`. Only a nested extent that loses some of its extents
+          changes, and the extents it keeps become top-level extents.
+        - when the last top-level extent is nested and every extent before it is removed, the
+          result has it as its single top-level extent.
+        - when some extents of a nested last top-level extent are removed too, the result is flat.
 
       @tparam K the number of indices, each of which removes a flat extent.
       @param s the shape of the collection.
       @return the shape of the elements that the partial index selects.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp inner_shape
     **/
     //==================================================================================================================
     template<std::size_t K, kwk::concepts::shape Shape> constexpr auto inner_shape(Shape const& s)
@@ -155,15 +184,25 @@ namespace kwk
       @ingroup kiwaku_developer_layout
       @brief Computes the stride that a partial index of a collection leaves
 
-      The first `K` flat steps are removed. When the final top-level step of `s` is nested, the
-      result depends on the steps that remain:
-        - with steps before the nested step, the result keeps the nesting of `s`.
-        - with the whole nested step alone, the result has it as its single top-level step.
-        - with a part of the nested step, the result is flat.
+      A [partial index](@ref kwk_dev_collection_partial) has fewer indices than the collection has
+      flat axes, and returns a view of the elements it selects. The collection gives this stride
+      to the view.
+
+      The first `K` flat steps are removed, and the result's nesting depends on the steps that
+      remain:
+        - when the last top-level step is not nested, or when steps remain before it, the result
+          keeps the nesting of `s`. Only a nested step that loses some of its steps changes, and
+          the steps it keeps become top-level steps.
+        - when the last top-level step is nested and every step before it is removed, the result
+          has it as its single top-level step.
+        - when some steps of a nested last top-level step are removed too, the result is flat.
 
       @tparam K the number of indices, each of which removes a flat step.
       @param s the stride of the collection.
       @return the stride of the elements that the partial index selects.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp inner_stride
     **/
     //==================================================================================================================
     template<std::size_t K, kwk::concepts::stride Stride>
@@ -180,8 +219,13 @@ namespace kwk
       @ingroup kiwaku_developer_layout
       @brief Multiplies every step of a stride by a factor and keeps its nesting
 
-      The tensor product `A * B` of two layouts calls `scale_stride(s, f)` with the stride of `A`
-      and the number of elements of `B`.
+      `scale_stride(s, f)` returns a stride with the nesting of `s`, in which each step is the
+      step of `s` times `f`. The tensor product `A * B` of two layouts calls `scale_stride(s, f)`
+      with the stride of `A` and the number of elements of `B`. In the product, two neighbors
+      along an axis of `A` are then `f` times as many slots apart as in `A`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp scale_stride
     **/
     //==================================================================================================================
     struct scale_stride_
@@ -210,8 +254,14 @@ namespace kwk
       @ingroup kiwaku_developer_layout
       @brief Divides every step of a stride by a factor and keeps its nesting
 
-      The division `A / B` of two layouts calls `unscale_stride(s, f)` with the first block of the
-      stride of `A` and the number of elements of `B`.
+      `unscale_stride(s, f)` returns a stride with the nesting of `s`, in which each step is the
+      step of `s` divided by `f` with C++ integer division. The division `C / B` of two
+      layouts calls `unscale_stride(s, f)` with the first top-level element of the stride of `C`
+      and the number of elements of `B`. When `C` is the tensor product `A * B`, this element is
+      the stride of `A` scaled by `scale_stride`, so `C / B` has the stride of `A`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp unscale_stride
     **/
     //==================================================================================================================
     struct unscale_stride_
@@ -234,8 +284,6 @@ namespace kwk
       }
     } inline constexpr unscale_stride;
 
-    // Elementwise (Euclidean) remainder of `a`'s leaves by `b`'s leaves : `b` broadcast from a
-    // single leaf, else the leaf counts must match.
     template<kumi::concepts::product_type A, kumi::concepts::product_type B>
     constexpr auto leaf_remainder(A const& a, B const& b)
     {
@@ -270,16 +318,21 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_layout
-      @brief Whether a shape and a stride form a compact layout
+      @brief Tests whether a shape and a stride form a compact layout
 
       A layout is compact when its positions map one to one onto the slots 0 to `size() - 1`. The
       function tests two conditions on each flat axis whose extent is above 1:
         - its step is the product of the extents above 1 of the axes with a smaller step.
         - no other axis whose extent is above 1 has the same step.
 
+      `kwk::is_compact` calls the function with the shape and the stride of a layout.
+
       @param shp the shape of the layout.
       @param strd the stride of the layout.
       @return `true` when every tested axis satisfies both conditions.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp compact_mapping
     **/
     //==================================================================================================================
     template<kwk::concepts::shape Shape, kwk::concepts::stride Stride>
@@ -322,15 +375,37 @@ namespace kwk
     /**
       @class layout_t
       @ingroup layout-utility kiwaku_developer_layout
-      @brief A pair of a shape and the stride that lays it out
+      @brief Pair of the shape and the stride that place a collection's positions in memory
 
-      A layout places elements in flat storage, strided per-axis; its cosize is the span both imply.
+      Each position in the shape has a slot in memory. On each flat axis, a position's coordinate
+      is multiplied by that axis's step, and the slot is the sum of these products.
 
-      @tparam Shape the shape of the layout.
-      @tparam Stride the stride that lays the shape out.
+      Every collection has a layout, which the [builder](@ref kwk_dev_builder) constructs. A
+      collection's [accessor](@ref kwk_dev_accessor) computes a position's slot from `shape()`
+      and `stride()`, while no layout member computes a slot.
+
+      The class has three private bases:
+      - `Shape`.
+      - `Stride`.
+      - a `kwk::__::self_property` whose identifier is `kwk::__::layout_id`.
+
+      Like shapes and strides, the class is declared with `KIWAKU_STRUCT_ABI`. A layout stores
+      what its shape and its stride store, without any storage order or offset.
+
+      The only constructor takes a shape and a stride, and does not check that the extent count
+      matches the step count. When it builds a collection, the builder rejects a shape whose
+      extent count differs from the stride's step count.
+
+      `kwk::layout<Shape, Stride>` is an alias of the class.
+
+      The trait `kwk::layout_t<T>` is a separate template from this class. It gives the layout
+      type of a collection type `T`.
+
+      @tparam Shape the layout's shape type.
+      @tparam Stride the layout's stride type.
 
       ## Example:
-      @include doc/layout.cpp
+      @snippet{trimleft} doc/developer/layout_internals.cpp layout_t
     **/
     //====================================================================================================================
     template<kwk::concepts::shape Shape, kwk::concepts::stride Stride>
@@ -357,14 +432,14 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief The shape this layout is responsible for.
+        @brief Type of the shape
       **/
       //================================================================================================================
       using shape_type  = Shape;
 
       //================================================================================================================
       /**
-        @brief The stride this layout is responsible for.
+        @brief Type of the stride
       **/
       //================================================================================================================
       using stride_type = Stride;
@@ -381,6 +456,14 @@ namespace kwk
       using Shape::shape;
       using Stride::stride;
 
+      //================================================================================================================
+      /**
+        @brief Returns the layout itself
+
+        A collection derives from its layout, so `c->layout()` calls this member and returns the
+        layout of the collection `c`.
+      **/
+      //================================================================================================================
       // Returns the layout's own sub-object (never an enclosing object) : the cast runs here so it
       // can reach layout_t through the enclosing collection's *private* bases.
       template<typename Self>
@@ -390,10 +473,35 @@ namespace kwk
         return kwk::__::forward_like<Self>(static_cast<self_t&>(self));
       }
 
+      //================================================================================================================
+      /**
+        @brief Number of flat extents of the shape
+
+        The member `ndim` of a shape counts a nested extent as one extent, so the shape
+        \f$((2, 3), 4)\f$ has an `ndim` of 2, and its layout has an `ndim` of 3.
+      **/
+      //================================================================================================================
       static constexpr size_type                   ndim = flat_ndim;
 
+      //================================================================================================================
+      /**
+        @brief Number of positions of the layout, the size of its shape
+      **/
+      //================================================================================================================
       [[nodiscard]] KIWAKU_ABI constexpr size_type size() const noexcept { return shape().size(); }
 
+      //================================================================================================================
+      /**
+        @brief Cosize of the stride over the shape, `stride().cosize(shape())`
+
+        If no step is negative, the cosize is the number of slots that the elements span, both ends
+        included. A negative step can make these two numbers differ. In a 4-by-6 row-major layout,
+        the layout of columns 5, 3, and 1 has the stride \f$(6, -2)\f$ and a cosize of 15, while
+        its elements span 23 slots.
+
+        @return the cosize, which is a `size_type`.
+      **/
+      //================================================================================================================
       // Span of the underlying storage : the interval [0, cosize).
       [[nodiscard]] KIWAKU_ABI constexpr size_type cosize() const noexcept
       {
@@ -402,14 +510,24 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Slice a layout with a set of slicers, one per dimension.
+        @brief Returns the first position and the layout of a slice
 
-        Returns (origin, sliced layout) : the slicers reshape the shape and restride the stride, so
-        the sub-view strides the same underlying storage.
+        The subscript takes one argument per top-level extent, at least one of which is not an
+        index, and converts each with `kwk::to_slicer`. Its result is a `kumi::tuple` of two
+        elements:
+        - the first position of the slice, which `kwk::origin` computes.
+        - the layout of the slice. `kwk::reshape` computes its shape, and `kwk::restride`
+          computes its stride from the slicers returned by `kwk::__::stepped`.
 
-        @tparam S the slicer types, one per dimension.
-        @param s the slicers.
-        @return a `kumi::tuple` of (position, `layout_t`) for the sliced sub-view.
+        The layout of the slice has no offset. The
+        [slicing subscript](@ref kwk_dev_collection_slice) of a collection computes the slot of
+        the first position and builds a view there.
+
+        @tparam S the slicer types.
+        @param s the slicers, one per top-level extent.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/layout_internals.cpp layout_slice
       **/
       //================================================================================================================
       template<typename Self, kwk::concepts::slicer... S>
@@ -430,10 +548,13 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Transform a layout according to a tiling scheme.
+        @brief Returns the result of a tiler's solver called on this layout and a tile
 
-        @param t the tiler describing the tiling scheme.
-        @return the tiled layout.
+        The tile is the layout of a default-constructed `TShape` and a default-constructed
+        `TStride`. A collection has no subscript that takes a tiler.
+
+        @param t the tiler.
+        @return the layout that the solver of `t` returns.
       **/
       //================================================================================================================
       template<typename Self, typename T, typename TShape, typename TStride>
@@ -444,15 +565,25 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Partially index a layout with a run of coordinates.
+        @brief Splits a layout according to the number of integral subscript arguments
 
-        Consumes one top-level mode per coordinate : fewer than `ndim` yields the (consumed,
-        remaining) split at the mode boundary, exactly `ndim` the layout itself.
+        Only the number of arguments determines the result, never their values:
+        - with `ndim` arguments, the result is the layout itself.
+        - with fewer arguments, the result is a `kumi::tuple` of two layouts. The shape and the
+          stride are cut after as many top-level elements as there are arguments, or after the
+          first element if the first extent is nested.
+        - with more arguments, the result is `void`.
 
-        @tparam Self the layout's own type (value, lvalue or rvalue reference).
-        @tparam Idxs the coordinate types (integral arithmetic values).
-        @param self the layout to index.
-        @return the layout with `ndim` coordinates, else the (consumed, remaining) split.
+        A collection never calls the subscript. The view of a
+        [partial index](@ref kwk_dev_collection_partial) takes its shape from
+        `kwk::__::inner_shape` and its stride from `kwk::__::inner_stride`.
+
+        @tparam Self the type of the layout.
+        @tparam Idxs the index types, integral values.
+        @param self the layout.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/layout_internals.cpp layout_split
       **/
       //================================================================================================================
       template<typename Self, kwk::concepts::integral_arithmetic_value... Idxs>
@@ -479,14 +610,16 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Block-diagonal direct sum of two layouts.
+        @brief Direct sum of two layouts, a two-block layout
 
-        Two top-level blocks : `lhs` at offset 0, `rhs` right after, each a genuine block with its
-        nesting preserved, as with `merge` / `&&`.
+        The shape of the result has two [blocks](@ref kwk_dev_layout_algebra). The first is the
+        shape of `lhs`, and the second is the shape of `rhs`. The stride of the result has the
+        stride of `lhs` and the stride of `rhs` as its two blocks, in the same order, with their
+        nesting and their steps unchanged. `merge(lhs, rhs)` and `lhs && rhs` return the same
+        layout.
 
-        @param lhs the leading block.
-        @param rhs the trailing block.
-        @return the two-block nested layout.
+        @param lhs the first block.
+        @param rhs the second block.
       **/
       //================================================================================================================
       template<typename OtherShape, typename OtherStride>
@@ -501,14 +634,14 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Inverse of the block-diagonal direct sum.
+        @brief First block of a layout, the inverse of the direct sum
 
-        Given `C == A + B`, `C - B` strips the trailing (second) block and returns the leading
-        one : the algebraic inverse of `+`, `(A + B) - B == A`.
+        The shape and the stride of the result are the first top-level elements of `lhs.shape()`
+        and `lhs.stride()`. The operator does not read `rhs`, so `(A + B) - B` is `A` for every
+        `B`.
 
-        @param lhs the two-block layout.
-        @param rhs the trailing block to strip (selects the overload only).
-        @return the leading block of `lhs`.
+        @param lhs the layout whose first block is returned.
+        @param rhs any layout, whose value does not change the result.
       **/
       //================================================================================================================
       template<typename OtherShape, typename OtherStride>
@@ -523,14 +656,15 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Tensor (direct) product of two layouts.
+        @brief Tensor product of two layouts
 
-        `B` is the minor (Kronecker) factor : one step of `A` sweeps an entire `B` block, so the
-        result is contiguous when both factors are.
+        The shape of the result has the shape of `lhs` as its first block and the shape of `rhs`
+        as its second. Its stride also has two blocks. The first is the stride of `lhs`, with each
+        step multiplied by the element count of `rhs` through `kwk::__::scale_stride`. The second
+        is the stride of `rhs`. The product of two compact layouts is compact.
 
-        @param lhs the major (outer) factor.
-        @param rhs the minor (inner) factor.
-        @return the tensor-product layout.
+        @param lhs the outer factor.
+        @param rhs the inner factor.
       **/
       //================================================================================================================
       template<typename OtherShape, typename OtherStride>
@@ -545,14 +679,15 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Tiled divide, algebraic inverse of the tensor product `*`.
+        @brief Division of a layout by the inner factor of a tensor product
 
-        Given `C == A * B`, strips the trailing block and divides the coarse stride back down by
-        `size(B)`, recovering `A`.
+        The shape of the result is the first block of `lhs.shape()`. Its stride is the first block
+        of `lhs.stride()`, with each step divided by the element count of `rhs` through
+        `kwk::__::unscale_stride`. The result depends only on the element count of `rhs`, and
+        `(A * B) / B` is `A`.
 
-        @param lhs the two-block tensor product.
-        @param rhs the minor block to divide out.
-        @return the recovered coarse block.
+        @param lhs the tensor product.
+        @param rhs the inner factor.
       **/
       //================================================================================================================
       template<typename OtherShape, typename OtherStride>
@@ -570,14 +705,18 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Shape remainder / complement (leftover after tiling).
+        @brief Remainders of a layout's extents by another layout's extents
 
-        The shape is the elementwise (Euclidean) remainder of the leaves (`rhs` broadcast from a
-        single mode); the stride keeps `lhs`'s own, so leftovers stay at their memory positions.
+        The result has a flat shape. Each flat extent of `lhs` is replaced by its remainder, with
+        the C++ operator `%`:
+        - by the extent of `rhs`, if `rhs` has a single flat extent.
+        - otherwise by the flat extent of `rhs` at the same place. A `static_assert` then fails
+          unless both layouts have the same number of flat extents.
 
-        @param lhs the tiled layout.
-        @param rhs the tile.
-        @return the flat leftover layout.
+        The result has the flat stride of `lhs`.
+
+        @param lhs the layout whose extents are divided.
+        @param rhs the layout whose extents are the divisors.
       **/
       //================================================================================================================
       template<typename OtherShape, typename OtherStride>
@@ -591,14 +730,15 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Blocked (logical) composition of two layouts.
+        @brief Two-block layout, the same as the direct sum
 
-        Nested two-block layout : each factor keeps its own (unscaled) extent and stride — the
-        same structure as the block-diagonal sum.
+        The shape of the result has the shape of `lhs` as its first block and the shape of `rhs`
+        as its second. Its stride has the stride of `lhs` and the stride of `rhs` as its two
+        blocks, in the same order, with their nesting and their steps unchanged.
+        `operator&&` calls the function, and `operator+` returns the same layout.
 
-        @param lhs the leading block.
-        @param rhs the trailing block.
-        @return the two-block nested layout.
+        @param lhs the first block.
+        @param rhs the second block.
       **/
       //================================================================================================================
       template<typename OtherShape, typename OtherStride>
@@ -613,7 +753,7 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Blocked (logical) composition, alias of `merge(A, B) == A && B` (see `merge`).
+        @brief Two-block layout, the result of `merge(lhs, rhs)`
       **/
       //================================================================================================================
       template<typename OtherShape, typename OtherStride>
@@ -625,14 +765,14 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Concatenation (disjoint union of modes).
+        @brief Concatenation of the blocks of two layouts
 
-        Concatenates the modes into a single flat shape/stride, preserving internal nesting : no
-        stride is scaled (unlike the tensor product `*`).
+        The result's shape has the top-level elements of `lhs.shape()` followed by the
+        top-level elements of `rhs.shape()`, with no level of nesting around either. Its stride
+        follows the same rule, and no step changes.
 
-        @param lhs the leading factor.
-        @param rhs the trailing factor.
-        @return the concatenated flat layout.
+        @param lhs the layout whose blocks come first.
+        @param rhs the layout whose blocks come last.
       **/
       //================================================================================================================
       template<typename OtherShape, typename OtherStride>
@@ -645,9 +785,10 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Coalesce (flatten) : merge all modes into one flat shape/stride pair, dropping
-      nesting.
-        @return the flat layout, one mode per leaf.
+        @brief Layout with the flat extents and the flat steps of the layout
+
+        The result has a flat shape and a flat stride, one extent and one step per flat axis. Unary
+        `operator*` returns the same layout.
       **/
       //================================================================================================================
       constexpr auto coalesce() const noexcept
@@ -658,13 +799,16 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Unary `*` is a synonym for `coalesce` (flatten the nested structure).
-
-        @return the flat layout, one mode per leaf.
+        @brief Layout with the flat extents and the flat steps, the result of `coalesce()`
       **/
       //================================================================================================================
       constexpr auto operator*() const noexcept { return coalesce(); }
 
+      //================================================================================================================
+      /**
+        @brief Writes the shape, then `" : "`, then the stride of the layout
+      **/
+      //================================================================================================================
       template<typename CharT, typename Traits>
       friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                            layout_t const& s) noexcept
@@ -724,15 +868,28 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup layout-utility
-    @brief Checks whether a layout is compact (its address map is a bijection onto `[0, size())`).
+    @brief Tests whether a layout maps its positions to distinct slots from 0 to `size() - 1`
 
-    The mixed-radix rule : each mode of extent > 1 has a stride equal to the product of the
-    extents of all modes with strictly smaller strides, and no two modes share a stride.
+    `kwk::__::compact_mapping` runs the test on the flat extents and the flat steps. The result is
+    exact for a layout with at least one position.
 
-    @tparam Shape type of the layout's shape
-    @tparam Stride type of the layout's stride
-    @param t the layout to analyse
-    @return `true` if the address map is a bijection onto `[0, t.size())`
+    | Shape | Stride | Result | Reason |
+    |-------|--------|--------|--------|
+    | \f$(2, 3)\f$ | \f$(3, 1)\f$ | true | row-major |
+    | \f$(2, 3)\f$ | \f$(1, 2)\f$ | true | column-major |
+    | \f$(2, 3)\f$ | \f$(1, 1)\f$ | false | 1 is the step of two axes |
+    | \f$(2, 2, 3)\f$ | \f$(3, 2, 3)\f$ | false | 3 is the step of two axes, cosize and size 12 |
+    | \f$(2, 3)\f$ | \f$(-1, 3)\f$ | false | the smallest step is -1, cosize and size 6 |
+    | \f$(1, 3)\f$ | \f$(0, 1)\f$ | true | an axis of extent 1 is not tested |
+    | \f$(2, (2, 3))\f$ | \f$(6, (3, 1))\f$ | true | the test runs on the flat extents and steps |
+
+    @tparam Shape the shape type of the layout.
+    @tparam Stride the stride type of the layout.
+    @param t the layout.
+    @return `true` if the layout is compact.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/layout_internals.cpp compact_mapping
   **/
   //====================================================================================================================
   template<kwk::concepts::shape Shape, kwk::concepts::stride Stride>

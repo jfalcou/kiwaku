@@ -37,9 +37,21 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief Identifier of the option that names the source of a collection
 
-      `kwk::source = data` calls `kwk::config::preprocess_source<T>::from(data)` and stores the
-      result as the value of the option. The assignment is deleted for a type without that
-      specialization.
+      `kwk::source = data` calls `kwk::config::preprocess_source<T>::from(data)`, where `T` is the
+      type that the compiler deduces for the forwarding reference: `X&` for an lvalue of type `X`,
+      and `X` for an rvalue. The result is the value of the option:
+        - for a memory source, the [base bag](@ref kwk_dev_builder_sources) of the source, which
+          contains a source option of its own.
+        - for a collection, the `collection_source_option` of the collection.
+
+      The assignment is deleted for a type without a specialization of
+      `kwk::config::preprocess_source`.
+
+      The constant `kwk::source` is an instance of the class. A source option has the class as its
+      `identifier_type`, and the builder looks up the source of a bag by this identifier.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp source_id
     **/
     //==================================================================================================================
     struct source_id : kumi::identifier<source_id>
@@ -95,8 +107,29 @@ namespace kwk
 
   namespace __
   {
-    //! @ingroup kiwaku_developer_builder
-    //! @brief Whether a source is a temporary that owns its elements, which a table alone accepts
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Is true when a source is a temporary that owns its elements
+
+      The primary template is `false`. **KIWAKU** specializes it with these values:
+        - for `array_option<R>` and `range_option<R>`: `true` unless `R` models
+          `std::ranges::borrowed_range`.
+        - for `collection_source_option<C, true>`: `true`.
+
+      An rvalue `std::vector` or `std::array` therefore expires, whereas an rvalue `std::span` does
+      not. The value for an option `kwk::source = x` is the value for its base bag. The value for a
+      bag is the value for the source option that the bag contains.
+
+      Only a table accepts an expiring source, since the constraints of `kwk::view` and of the
+      builder exclude it unless the bag owns its region.
+
+      @tparam T the type of a source option, of an option `kwk::source = x`, or of a bag.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp expiring_source_v
+    **/
+    //==================================================================================================================
     template<typename T> inline constexpr bool expiring_source_v = false;
   }
 }

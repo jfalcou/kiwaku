@@ -15,11 +15,16 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief View factory : builds a borrowed (non-owning, zero-copy) collection.
+    @brief Function object that builds a view, a collection that borrows the elements of its
+           source
 
-    `kwk::source` borrows a C array, vector, pointer, or range via a deduced layout/accessor chain.
-    A temporary owning range or collection as `kwk::source` does not compile. A call without a
-    `kwk::source` or a `kwk::callable` does not compile either.
+    The call gives the builder its options. The storage of a view over memory is a pointer to the
+    first byte of the source, and a source of `const` elements gives a view whose elements are
+    read-only. A call with `kwk::allocator` gives the builder an owning bag, and returns a table.
+
+    The options contain `kwk::source` or `kwk::callable`. The source is neither a
+    `kwk::__::expiring_view` nor a temporary that owns its elements, such as a `std::vector` given
+    by `std::move`. `kwk::table` accepts both as its source.
 
     ## Example:
     @include doc/container.cpp
@@ -38,10 +43,11 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief Concrete type of a `kwk::view` over `Source` with the given `Opts`.
+    @brief The type that `kwk::view` returns for a source of the type `Source` and options of
+           the types `Opts`
 
-    @tparam Source the type of the data source.
-    @tparam Opts the setting field types passed to `kwk::view`.
+    @tparam Source the type of the source.
+    @tparam Opts the option types.
   **/
   //====================================================================================================================
   template<typename Source, kumi::concepts::field... Opts>

@@ -17,8 +17,21 @@ namespace kwk
 {
   namespace __
   {
-    //! @ingroup kiwaku_developer_accessor
-    //! @brief The rule of `kwk::clamp`, which maps each coordinate to the nearest index of its axis
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Rule of `kwk::clamp`, which maps each coordinate to the nearest index of its axis
+
+      `kwk::clamp` is `kwk::bounds<clamp_t>()`, the boundary stage that a pipeline runs before its
+      sink. The call operator maps a position whose nesting matches the shape. `domain` returns the
+      window of the shape, which starts at 0 along every axis and has the extents of the shape.
+      `is_restriction_leaf_v` is true for the class, and for `wrap_t` and `mirror_t`, which are the
+      rules of `kwk::wrap` and `kwk::mirror`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp clamp_t
+    **/
+    //==================================================================================================================
     struct clamp_t
     {
       template<kumi::concepts::product_type P, auto... shp>
@@ -133,7 +146,13 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup accessor
-    @brief Mirror boundary : reflects every index about `[0, extent)`.
+    @brief Boundary that reflects each coordinate about the first and the last index of its axis
+
+    The reflection repeats neither the first nor the last index: over an extent of 4, the
+    coordinates -1 and 4 give 1 and 2. An extent of 0 or 1 gives the coordinate 0.
+
+    ## Example:
+    @include doc/boundary.cpp
   **/
   //====================================================================================================================
   inline constexpr auto mirror = bounds<kwk::__::mirror_t>();

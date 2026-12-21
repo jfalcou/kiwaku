@@ -9,21 +9,23 @@
 
 //! @page kwk_dev_rationale Rationale
 //!
-//! Each design decision of **KIWAKU** comes with the reason behind it, which tells where the
-//! decision stops applying. Changing any of them changes the public interface and the components
-//! that depend on it.
+//! Each **KIWAKU** design decision follows from a stated reason, and does not constrain code to
+//! which that reason does not apply. Changing any of these decisions changes the public interface
+//! and the components that depend on it.
 //!
 //! @section kwk_dev_rationale_class One class for every collection
 //!
 //! `kwk::collection<Opts...>` derives from the types of `Opts...`, and tables, views, and
-//! generators are packs of that class. Slices, field views, and views over collections all go
-//! through the [builder](@ref kwk_dev_builder), which receives the collection as the source of
-//! the bag.
+//! generators are specializations of that class template that differ in their pack.
 //!
 //! The collection is then the only description of itself: nothing else can go out of date when
-//! the code changes, and `operator->` reads every component directly. When all the values of a
-//! component are constants of the type, the component is an empty base class and takes no byte,
-//! so that a view of static shape is as large as a pointer.
+//! the code changes, and `operator->` reads every component directly.
+//!
+//! When all of a component's values are constants of its type, the component is an empty base
+//! class and occupies no storage. A view of static shape is therefore as large as a pointer.
+//!
+//! Slices, field views, and views over collections all go through the
+//! [builder](@ref kwk_dev_builder), which receives the collection as the bag's source.
 //!
 //! @section kwk_dev_rationale_order Storage order in the pack
 //!
@@ -33,26 +35,27 @@
 //!
 //! The order stays in the pack because the builder reads it again when a collection is used as
 //! a source. `kwk::to_stride` computes the canonical stride of a view from its shape and from the
-//! axis mapping, and the type of the bundle depends on the interleaving. Views therefore keep the
-//! storage order of the collection they read, and the builder refuses any other.
+//! axis mapping, and the bundle type depends on the interleaving. Views therefore keep the
+//! storage order of the collection they read, and a view that names any other order does not
+//! compile.
 //!
-//! @section kwk_dev_rationale_domain One index domain for the fields of a record
+//! @section kwk_dev_rationale_domain One index domain for record fields
 //!
-//! All the leaves of a record share the shape and the stride of the collection, which count
-//! elements. Bytes are computed apart: a [fiber](@ref kwk_dev_record_fiber) stores the type of
-//! the leaf and the byte where the values start, and the byte step between two elements comes
+//! All of a record's leaves share the collection's shape and stride. Both are measured in
+//! elements. Byte offsets are computed separately. A [fiber](@ref kwk_dev_record_fiber) stores the
+//! leaf type and the byte where the values start, and the byte step between two elements comes
 //! from the [region](@ref kwk_dev_base_space).
 //!
 //! Since the accessor and the slicers compute on elements, they run unchanged on scalars and on
-//! records. `kwk::get<I>` returns a scalar collection that keeps the shape of the collection of
-//! records it reads.
+//! records. `kwk::get<I>` returns a scalar collection that keeps the shape of the record
+//! collection it reads.
 //!
 //! @section kwk_dev_rationale_soa Structure of arrays by default
 //!
-//! `kwk::order::row_major` is the default storage order, and it interleaves as `kwk::soa`: the
-//! values of each leaf are contiguous in the region, and the bundle stores a fiber per flattened
-//! leaf, including the leaves of nested records. `kwk::order::aos` and `kwk::order::aosoa` select
-//! the two other interleavings.
+//! `kwk::order::row_major` is the default storage order, and its interleaving is `kwk::soa`. The
+//! values of each leaf are then contiguous in the region. The bundle stores one fiber per
+//! flattened leaf, including the leaves of nested records. `kwk::order::aos` and
+//! `kwk::order::aosoa` select the two other interleavings.
 //!
 //! Loops over a field of an SoA table then read contiguous memory, and the field views of such
 //! tables keep the canonical stride. In an array of structures, records are laid out as C++
@@ -61,18 +64,17 @@
 //!
 //! @section kwk_dev_rationale_region Block levels in the region
 //!
-//! Block levels belong to the region of a table of records, the
-//! [base space](@ref kwk_dev_base_space), and each layout over that region is only a reading of
-//! it. Views over part of the region keep the block levels of the table, whatever shape and
-//! stride they are given. A view whose axis runs from a block to the next breaks a precondition
-//! of the builder.
+//! Block levels belong to the region of a table of records. That region is the
+//! [base space](@ref kwk_dev_base_space), and each layout over it describes one way to read it.
+//! Views over part of the region keep the table's block levels, whatever shape and stride they are
+//! given. A view whose axis runs from one block to the next breaks a builder precondition.
 //!
-//! Where an element is in memory depends on the blocks of the table that allocated the region,
+//! An element's memory location depends on the blocks of the table that allocated the region,
 //! and slicing changes the shape and the stride without moving any byte. Curves follow the
-//! same rule: the slot of an element is computed from where it is in the whole table. Slices of
-//! such tables store the extents of the table in their region, and a
-//! [placement](@ref kwk_dev_base_space_placement), which maps their coordinates to those of the
-//! table.
+//! same rule: an element's slot is computed from its position in the whole table. A slice of
+//! such a table stores the table's extents in its region. It also stores a
+//! [placement](@ref kwk_dev_base_space_placement), which maps the slice coordinates to the table
+//! coordinates.
 //!
 //! @section kwk_dev_rationale_pipeline Accessor as a pipeline of stages
 //!
@@ -80,10 +82,12 @@
 //! `operator|` composes. Each stage is a class with a call operator, and the pipeline neither
 //! reads nor writes memory.
 //!
-//! Boundaries, quantizers, and traversals are then values of options and not variants of the
+//! Boundaries, quantizers, and traversals are then option values and not variants of the
 //! collection class. Adding one means writing a class that follows the
-//! [contract of a stage](@ref kwk_dev_accessor_contract). Reading and writing an element call
-//! the same function, so both always resolve to the same slot.
+//! [stage contract](@ref kwk_dev_accessor_contract).
+//!
+//! Reading and writing an element call the same function, so both always resolve to the same
+//! slot.
 //!
 //! @section kwk_dev_rationale_modes Two addressing modes
 //!
@@ -97,10 +101,10 @@
 //!
 //! @section kwk_dev_rationale_generator Generator without storage
 //!
-//! Generators store a callable in the pack and nothing else to read. Reading an element computes
+//! A generator's pack contains a callable and no storage. Reading an element computes
 //! the slot as for any other collection, then calls the callable with it.
 //!
-//! Where the values come from is thus independent of the accessor, and boundaries and base
+//! The source of the values is thus independent of the accessor, and boundaries and base
 //! indices apply to functions exactly as they apply to memory.
 //!
 //! @section kwk_dev_rationale_errors Errors
@@ -112,13 +116,13 @@
 //! | result of an allocation | `KIWAKU_ASSERT` | checked in every build |
 //!
 //! The library never throws and never returns `std::expected`, because breaking a precondition
-//! is a defect of the calling code. `KIWAKU_ASSUME` costs nothing in release builds, which
-//! reading an element requires. Programs replace the report of a failed check through
-//! `kiwaku/configuration.hpp`.
+//! is a defect of the calling code. Reading an element requires checks that cost nothing in
+//! release builds, and `KIWAKU_ASSUME` is such a check. `kiwaku/configuration.hpp` lets a program
+//! define its own handler for a failed check.
 //!
 //! Refusals by constraint are tested with `TTS_EXPECT_NOT_COMPILES`. When the refusal is a
-//! `static_assert` inside a function body, the test is a unit of `test/failure`, since `requires`
-//! expressions do not see errors inside bodies.
+//! `static_assert` inside a function body, the test is a unit of `test/failure`, since an error
+//! inside a function body lies outside the immediate context of a `requires` expression.
 //!
 //! @section kwk_dev_rationale_numeric Integer types
 //!
@@ -137,30 +141,35 @@
 //! @section kwk_dev_rationale_ownership Ownership and copies
 //!
 //! Tables own their elements: they construct them when they are built, and destroy them in the
-//! destructor. Copying a table copies the elements, so that the copy never reads the memory of
-//! the original. Views own nothing, and copying a view gives another view of the elements.
+//! destructor. Copying a table copies the elements, so that the copy never reads the original's
+//! memory. Views own nothing, and copying a view gives another view of the elements.
 //!
-//! @section kwk_dev_rationale_numpy Behavior of NumPy
+//! @section kwk_dev_rationale_numpy NumPy behavior
 //!
 //! Where no other decision applies, the library behaves as NumPy does, since users already know
-//! it. Slices clamp their bounds to the extent, empty ranges give empty slices, negative steps
-//! stop at the stop, and slicing a slice gives a slice.
+//! it:
 //!
-//! Negative bounds of slicers depart from NumPy. A negative index is a position before the first
-//! index, since collections with a halo store elements at the position \f$-n\f$, so a negative
-//! bound does not count from the end, which `kwk::end - n` does. Slicers clamp such a bound to the
-//! first index, or to the position before it when the step is negative, and no slice selects a
-//! position of a halo.
+//! - slices clamp their bounds to the extent.
+//! - empty ranges give empty slices.
+//! - with a negative step, the indices decrease toward the stop.
+//! - slicing a slice gives a slice.
+//!
+//! Negative slicer bounds behave differently from NumPy. Collections with a halo store elements
+//! at the position \f$-n\f$, so a negative index is a position before the first index. A negative
+//! bound therefore does not count from the end, and `kwk::end - n` counts from the end instead.
+//! Slicers clamp such a bound to the first index, or to the position before it when the step is
+//! negative, and no slice selects a halo position.
 //!
 //! @section kwk_dev_rationale_traits Traits
 //!
 //! Traits that match a pattern are `inline constexpr` variable templates with the suffix `_v`,
 //! specialized where they recurse. They are never class templates or `consteval` functions, which
-//! both take longer to compile. The
-//! [metaprogramming guidelines of EVE](https://jfalcou.github.io/eve/metaprog_rationale.html)
-//! are the reference for the other forms.
+//! both take longer to compile.
 //!
-//! @section kwk_dev_rationale_compilers Constraints of the compilers
+//! Other metaprogramming code follows
+//! [EVE's metaprogramming guidelines](https://jfalcou.github.io/eve/metaprog_rationale.html).
+//!
+//! @section kwk_dev_rationale_compilers Compiler constraints
 //!
 //! | Rule | Compiler behavior it avoids |
 //! |------|-----------------------------|

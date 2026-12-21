@@ -48,10 +48,16 @@ namespace kwk::__
     @ingroup kiwaku_developer_layout
     @brief The empty base of a `compressed_tuple` whose types are all empty
 
-    The class is distinct for each list of types: two bases of one type, such as `kumi::tuple<>`,
-    cannot both take no storage in the same object.
+    A `compressed_tuple` derives from a `kumi::tuple` of its non-empty types, and from this class
+    when it has none, as for a shape whose extents are all static. The class is distinct for each
+    list of types: two bases of one type, such as `kumi::tuple<>`, cannot both take no storage in
+    the same object. A layout derives from its shape and from its stride, and its size is 1 when
+    both are static and their lists of constants differ.
 
     @tparam Ts the types of the `compressed_tuple`.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/layout_internals.cpp empty_product
   **/
   //====================================================================================================================
   template<typename... Ts> struct empty_product
@@ -68,18 +74,25 @@ namespace kwk::__
   //====================================================================================================================
   /**
     @ingroup kiwaku_developer_layout
-    @brief A tuple that stores its elements of non-empty type alone
+    @brief A tuple that stores only its elements of non-empty type
 
-    A shape stores its extents in this tuple, and so do a stride for its steps and a region for
-    its block levels. A value known at compile time is an element of empty type, a `kwk::constant`
-    for instance, which takes no storage. For that element, `get<I>` returns a default-constructed
+    A shape stores its extents in this tuple, which its member `self()` returns. A stride stores
+    its steps in such a tuple, and a region its block levels. A slicer, an extremum, a ratio, and a
+    fiber derive from it too.
+
+    A value known at compile time is stored as an element of empty type, which takes no storage.
+    `kwk::constant` is such a type. For that element, `get<I>` returns a default-constructed
     object. It returns the stored value for every other element.
 
-    The static member `mapping` gives each element its index among the stored elements, or -1
-    when its type is empty. The constructor converts each argument to the type of its stored
-    element. A `KIWAKU_ASSUME` checks that an integral argument fits in that type.
+    The static members `rank` and `stored_rank` count the elements and the stored elements. The
+    static member `mapping` gives each element its index among the stored elements, or -1 when
+    its type is empty. The constructor converts each argument to the type of its stored element.
+    A `KIWAKU_ASSUME` declares the precondition that each integral argument fits in that type.
 
     @tparam Ts the type of each element.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/layout_internals.cpp compressed_tuple
   **/
   //====================================================================================================================
   template<typename... Ts> struct compressed_tuple : mixed_type<Ts...>
@@ -227,12 +240,20 @@ namespace kwk::__
     @ingroup kiwaku_developer_layout
     @brief Nests the elements of a product type as another product type is nested
 
-    The elements of `t` are flattened and regrouped with the nesting of `Target`. The result has
-    the size of `T`, which a `static_assert` checks, and is `t` converted by `std::bit_cast`.
+    The elements of `t` are flattened and regrouped with the nesting of `Target`. The result is `t`
+    converted by `std::bit_cast`, and has the size of `T`. A `static_assert` stops the compilation
+    when the regrouped type and `T` differ in size.
+
+    `kwk::to_stride` computes the steps of a shape as a flat stride, and calls this function to
+    nest them as the shape is nested. `projected_stride` does the same for the stride of a
+    [field view](@ref kwk_dev_record_field).
 
     @tparam Target the product type that gives the nesting, with as many leaves as `T`.
     @param t the product type to convert.
     @return the elements of `t`, nested as `Target`.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/layout_internals.cpp layout_cast
   **/
   //====================================================================================================================
   template<kumi::concepts::product_type Target, kumi::concepts::product_type T>

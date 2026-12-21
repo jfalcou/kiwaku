@@ -18,9 +18,13 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief Generator factory : builds a function-backed (no-allocation) collection.
+    @brief Function object that builds a generator, a collection whose elements a callable
+           computes
 
-    The callable `f` maps a flat index to a value; reads evaluate on the fly, no allocation.
+    The call passes the option `kwk::callable = f` to the builder, followed by the call's options.
+    A generator has no storage. Reading an element calls `f` with the slot of the element and
+    never with its position: over the shape `{3_c, 4_c}`, the element at the position
+    \f$(2, 3)\f$ is `f(11)`. `f` is invocable with a `kwk::config::position_type`.
 
     ## Example:
     @include doc/generator.cpp
@@ -39,10 +43,11 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief Concrete type of a `kwk::generator` built with callable `F` and `Opts`.
+    @brief The type that `kwk::generator` returns for a callable of type `F` and options of types
+           `Opts`
 
-    @tparam F the callable type mapping a flat index to a value.
-    @tparam Opts the setting field types passed to `kwk::generator`.
+    @tparam F the callable's type.
+    @tparam Opts the option types.
   **/
   //====================================================================================================================
   template<typename F, kumi::concepts::field... Opts>

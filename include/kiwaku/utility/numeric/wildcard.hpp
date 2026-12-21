@@ -14,9 +14,12 @@ namespace kwk
   /**
     @class wildcard_t
     @ingroup numeric-utility
-    @brief The wildcard type : an unknown (dynamic) extent.
+    @brief The type of the wildcard `kwk::_`, which stands for a run-time extent
 
-    The type behind `kwk::_` : unequal to any concrete value, propagates through multiplication.
+    The class is empty. As a shape template argument, `kwk::_` stands for a run-time extent. As a
+    constructor argument, it leaves an extent at its default value, so a shape never stores the
+    wildcard. Two wildcards compare equal, and a wildcard differs from any other value. The
+    product of a wildcard and any value is a wildcard.
 
     ## Example:
     @include doc/numeric.cpp

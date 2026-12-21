@@ -28,9 +28,14 @@ namespace kwk
       @brief The callable of a view that starts at an offset in a collection with a generator
 
       The call adds the offset to its index and calls the wrapped callable with the sum: such a
-      view has no pointer to move to its first element.
+      view has no pointer to move to its first element. The builder wraps a function-backed
+      source's callable in it when the bag contains `kwk::offset`. A slice and a partial index of a
+      generator add that option.
 
       @tparam C the type of the wrapped callable, called with a `kwk::config::position_type`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp offset_callable
     **/
     //==================================================================================================================
     template<typename C> struct offset_callable : private C
@@ -70,14 +75,21 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_builder
-      @brief The option of `kwk::callable`, and the component that computes the elements of a
-             generator
+      @brief The `kwk::callable` option, and the component that computes a generator's elements
 
       The callable is a private base class of the option. The member `generator()` returns a copy
       of the callable, and `value_type` is the type that the callable returns for a
       `kwk::config::position_type`, without its reference and its qualifiers.
 
-      @tparam C the type of the callable.
+      `kwk::callable = f` returns the option. The builder stores the option in a function-backed
+      collection's pack, and takes the option's `value_type` as the collection's kind when the bag
+      has no `kwk::kind`. Reading an element of that collection calls the result of `generator()`
+      with the element's slot.
+
+      @tparam C the callable's type.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp callable_option
     **/
     //==================================================================================================================
     template<typename C> struct callable_option : private C

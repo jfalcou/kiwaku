@@ -40,9 +40,20 @@ namespace kwk
 {
   namespace __
   {
-    //! @ingroup kiwaku_developer_builder
-    //! @brief Removes the leading axis, which counts the fields, from the shape of an initializer
-    //!        list of records
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Removes the leading field axis from the shape of an initializer list of records
+
+      For a record kind, an initializer list given to `kwk::table` has an inner list per field, so
+      its shape starts with the number of fields. The remaining extents are the shape of the table.
+      In `fold_shape`, this function object gives that shape when the call has no shape option, and
+      the number of records to compare with the shape option otherwise.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp drop_field_axis
+    **/
+    //==================================================================================================================
     inline constexpr auto drop_field_axis = [](auto const& as_written)
     { return kwk::as_shape(kumi::pop_front(as_written.self())); };
 
@@ -51,11 +62,18 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief Checks that the pointers of a source with one pointer per field are in one region
 
-      The behavior is undefined unless each pointer is the first one plus the offset of its field in
-      the bundle.
+      A view over such a source stores the first pointer alone, and reads each field at the origin
+      that its bundle gives to the field. `storage_part` calls the function for that view. A table
+      copies the elements from each pointer, and its source is not checked.
+
+      The function checks with a `KIWAKU_ASSUME` that each pointer is the first one plus the offset
+      of its field in the bundle.
 
       @param bundle the bundle of the view.
       @param pointers the pointers of the source, one per field.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp check_pointer_source
     **/
     //==================================================================================================================
     template<typename Bundle, kumi::concepts::product_type Pointers>
@@ -78,14 +96,22 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_builder
-      @brief Whether an array-of-structures view steps over an array of a record by the size of
-             the record
+      @brief Whether an array-of-structures view steps over an array of records by the record size
 
-      The step of the view is the size of the fields of the record and their padding. Every other
-      interleaving gives `true`.
+      The trait is `true` for every interleaving other than `kwk::aos`. An array-of-structures view
+      steps by the size of the record's fields plus their padding. A class with a member that is
+      not a field can be larger than this size, and the trait is then `false`, because the view
+      does not step from one object of the array to the next.
+
+      For a view whose source is a pointer to the record of its kind, `storage_part` checks the
+      trait in a `static_assert`.
 
       @tparam Record the record of the view.
       @tparam Order the storage order of the view.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp account
+      @snippet{trimleft} doc/developer/builder_internals.cpp whole_record_v
     **/
     //==================================================================================================================
     template<typename Record, typename Order>
@@ -100,16 +126,22 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_builder
-      @brief Whether a table built without an allocator option stores its region inside the
-             collection
+      @brief Whether a table built without `kwk::allocator` stores its region inside the collection
 
       The value is `true` when the shape and the stride are fully static and the region has at most
-      `kwk::config::stack_limit()` bytes.
+      `kwk::config::stack_limit()` bytes. `static_region_bytes_v` computes the region size in bytes
+      with `kwk::region_bytes` at compile time. `make_storage` reads the trait to select the
+      [storage](@ref kwk_dev_storage_selection) of such a table. When the trait is `true`, the
+      storage is a blob with a `kwk::stack_allocator` of the region size, and otherwise a blob with
+      `kwk::heap_allocator`.
 
-      @tparam E the kind of the collection.
-      @tparam Shp the type of the shape.
-      @tparam Stride the type of the stride.
-      @tparam Order the type of the storage order.
+      @tparam E the collection kind.
+      @tparam Shp the shape type.
+      @tparam Stride the stride type.
+      @tparam Order the storage order type.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp inline_region_v
     **/
     //==================================================================================================================
     template<typename E, typename Shp, typename Stride, typename Order>
@@ -125,22 +157,32 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief Builds the storage of a memory-backed collection from its options
 
-      A bag that owns its region gives a new blob. Its allocator is the allocator option of the bag.
-      Without that option, it is a `kwk::stack_allocator` if the shape and the stride are static and
-      the region has at most `kwk::config::stack_limit()` bytes, and `kwk::heap_allocator`
-      otherwise.
+      `storage_part` calls the function for every collection that is not function-backed, with the
+      number of bytes that `kwk::region_bytes` computes for a table and 0 for a view.
+
+      A bag that owns its region gives a new blob. With `kwk::allocator`, the blob allocator is a
+      default-constructed object of the type of the bag's `kwk::allocator` option, never a copy of
+      that option. A static shape with `kwk::allocator = kwk::heap` therefore gives a region on the
+      heap. Without `kwk::allocator`, the blob allocator is:
+        - a `kwk::stack_allocator` if the shape and the stride are static and the region has at
+          most `kwk::config::stack_limit()` bytes.
+        - `kwk::heap_allocator` otherwise.
 
       Any other bag gives a blob that borrows the pointer of its source, which is the pointer of the
       first field for a source with a pointer per field. The blob is writable if the pointee is not
-      `const`. Only the selected case is instantiated, and a view instantiates no allocator.
+      `const`, so a view over a `const` collection is read-only. The selection depends on the types
+      alone: only the selected case is instantiated, and a view instantiates no allocator.
 
-      @tparam E the kind of the collection.
-      @tparam Shp the type of the shape.
-      @tparam Stride the type of the stride.
-      @tparam Order the type of the storage order.
+      @tparam E the collection kind.
+      @tparam Shp the shape type.
+      @tparam Stride the stride type.
+      @tparam Order the storage order type.
       @param bag the options of a collection that is not function-backed.
       @param byte_size the number of bytes of an owned region.
       @return the blob.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp make_storage
     **/
     //==================================================================================================================
     template<typename E,
@@ -200,7 +242,12 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_builder
-      @brief Builds the pipeline of a collection from its addressing options
+      @brief Builds a collection's pipeline from the bag's addressing options
+
+      `layout_part` calls the function for a bag without the pipeline option.
+      `kwk::collection::options()` adds that option, whose value is the whole
+      [accessor](@ref kwk_dev_accessor) of the collection. A collection built over another
+      collection therefore takes the accessor of its source.
 
       The pipeline has, in this order:
         - the stage of the `kwk::continuous` option, when the bag has one.
@@ -210,6 +257,9 @@ namespace kwk
 
       @param bag the options.
       @return the pipeline.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp make_view_accessor
     **/
     //==================================================================================================================
     template<typename Bag> constexpr auto make_view_accessor(Bag const& bag)
@@ -342,14 +392,24 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief Derives the source option of a view that starts at an offset of a scalar collection
 
-      A function-backed source gives its callable, shifted by `off`. A memory-backed source gives
-      its pointer, moved by `off` elements of its kind. The result is empty without an offset and
-      for a source of records.
+      `collection_transform` calls the function, and the option it returns replaces the source or
+      the callable that the merged options inherit from the collection. A view at an
+      [offset](@ref kwk_dev_builder_view_offset) then reads the same memory, or calls the same
+      callable, from a later slot.
+
+      A function-backed source gives an `offset_callable` over its callable. A memory-backed source
+      gives a `pointer_option` over the bytes of its storage. This pointer starts `off` times the
+      size of the kind after the first byte. The view keeps the kind of the source, which the
+      merged options name. The result is empty without an offset and for a source of records.
 
       @tparam Rebase whether the options name an offset.
       @param col the source collection.
-      @param off the offset, a flat number of elements along the stride of the source.
+      @param off the offset, in [slots](@ref kwk_dev_collection_members) after the first element of
+             the source.
       @return a tuple of the option, or an empty tuple.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp rebased_value_source
     **/
     //==================================================================================================================
     template<bool Rebase, typename ColRef>
@@ -374,8 +434,23 @@ namespace kwk
       }
     }
 
-    //! @ingroup kiwaku_developer_builder
-    //! @brief Computes the flat slot of the region at which a collection of records starts
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Computes the flat slot of the region at which a collection of records starts
+
+      A table starts at [slot](@ref kwk_dev_collection_members) 0 of its region. A view over a
+      collection of records has the region of its source. The view starts at the slot that
+      `slot_at` computes from the origin of its first leaf. `rebased_product_bundle` and
+      `check_window` add the offset of a new view to this slot.
+
+      @param col the collection of records.
+      @return the slot.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp first_slot
+    **/
+    //==================================================================================================================
     template<collection_like Col> constexpr std::size_t first_slot(Col const& col)
     {
       return kwk::__::slot_at<typename source_components<Col>::kind_t>(
@@ -387,15 +462,23 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief Derives the bundle option of a view over a collection of records
 
-      Without an offset, the bundle is the one of the source. With one, each origin moves by the
-      byte step of its leaf from the first slot of the source to the slot `off` after it. The result
-      is empty for a table, and when the source is scalar or function-backed.
+      A view over a collection of records keeps the pointer of its source, and its bundle gives the
+      byte at which each leaf of its first element starts. `collection_transform` calls the
+      function, and the bundle it returns is the `kwk::topology` option of the view.
+
+      Without an offset, the bundle is the source's bundle. With an offset, the bundle keeps the
+      kind of the source's bundle and has run-time origins. Each origin moves by the byte distance
+      between its leaf at the source's first slot and its leaf at the slot `off` after the first.
+      The result is empty for a table, and when the source is scalar or function-backed.
 
       @tparam Rebase whether the options name an offset.
       @tparam OwnsRegion whether the built collection owns its region.
       @param col the source collection.
-      @param off the offset, in flat slots of the region of the source.
+      @param off the offset, in slots after the first slot of the source.
       @return a tuple of the option, or an empty tuple.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp rebased_product_bundle
     **/
     //==================================================================================================================
     template<bool Rebase, bool OwnsRegion, typename ColRef>
@@ -435,16 +518,24 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_builder
-      @brief Derives the region and the placement options of a view over a collection
+      @brief Derives the `of_region` and `placed` options of a view over a collection
 
-      The region is the one of the source. The placement is the one of the source, unless the
-      options already name one. A table takes neither, and a view takes only the components its
-      source has.
+      `collection_transform` calls the function, and `region_part` and `placement_part` read the
+      two options when the view is assembled. A view over a collection of records therefore has the
+      [block levels](@ref kwk_dev_base_space_views) of the table that owns its memory, whatever its
+      own shape and stride.
+
+      `of_region` names the `region_t` of the source. `placed` names the placement of the source,
+      unless the options already name one. A table takes neither, and a view takes only the
+      components its source has.
 
       @tparam OwnsRegion whether the built collection owns its region.
-      @tparam Merged the type of the options of the source merged with those of the user.
+      @tparam Merged the type of the source's options merged with the user's options.
       @param col the source collection.
       @return a tuple of the options the view takes.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp carried_space
     **/
     //==================================================================================================================
     template<bool OwnsRegion, typename ColRef, typename Merged>
@@ -473,15 +564,24 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief Replaces, in the merged options, the components a view derives from its source
 
-      The results of `rebased_value_source`, `rebased_product_bundle`, and `carried_space` replace
-      the options of the same identifiers, and the other options are kept. The stride option is
-      removed when the user names no stride and a shape of another type than the shape of the
-      source.
+      The builder's call operator calls the function for a bag whose source is a collection, after
+      it merges the source's options with the user's options and before it calls
+      `check_collection_init`.
 
-      @tparam User the type of the options of the user.
-      @param col the source collection, whose constness the pointer of the view keeps.
-      @param merged the options of the source merged with those of the user.
+      The results of `rebased_value_source`, `rebased_product_bundle`, and `carried_space` replace
+      the options with the same identifiers, and the other options are kept. The stride option is
+      removed when the user names no stride and a shape of a type other than the source's shape
+      type, and the view then has the [canonical stride](@ref kwk_dev_extents_order) of its shape.
+      The shapes are compared by their types, so a new shape of the same type as the source's shape
+      keeps the source's stride, whatever its extents.
+
+      @tparam User the type of the user's options.
+      @param col the source collection. A `const` source gives the view a pointer to `const`.
+      @param merged the source's options merged with the user's options.
       @return the options the collection is built from.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp collection_transform
     **/
     //==================================================================================================================
     template<typename ColRef, typename User, typename Merged>
@@ -517,17 +617,24 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_builder
-      @brief Checks that a view keeps the block levels of the region of its source
+      @brief Checks that a view keeps the block levels of its source's region
 
-      The axes of the view shorter than a block stay in the block the view starts in, and the others
-      step by whole blocks. The behavior is undefined otherwise. The check applies to a view of a
-      memory-backed source whose region is not linear.
+      `check_collection_init` calls the function with the shape, the stride, and the offset of the
+      collection it checks. The function checks the `keeps_levels` condition at the region slot
+      where the view starts.
+
+      The view's axes that are shorter than a block stay in the block the view starts in, and the
+      others step by whole blocks. A `KIWAKU_ASSUME` checks this condition for a view of a
+      memory-backed source whose region is not [linear](@ref kwk_dev_base_space_region).
 
       @tparam OwnsRegion whether the built collection owns its region.
       @param col the source collection.
       @param shp the shape of the view.
       @param stride the stride of the view.
-      @param off the offset of the view, in flat slots after the first slot of the source.
+      @param off the offset of the view, in slots after the first slot of the source.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp check_window
     **/
     //==================================================================================================================
     template<collection_like Col, bool OwnsRegion, typename Shp, typename Stride>
@@ -544,8 +651,22 @@ namespace kwk
             "structure : an axis of the view runs from one block to the next");
     }
 
-    //! @ingroup kiwaku_developer_builder
-    //! @brief Accepts, without a check, a finder of another type than `lookup`
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Accepts, without a check, a finder of a type other than `lookup`
+
+      `make_collection` calls `check_finder` on the finder of the bag. The other overload reads the
+      number of keys and the fallback of a `lookup`. Other finder classes need not define these
+      members, so this overload has an empty body.
+
+      @tparam Finder the type of the finder.
+      @tparam Shp the collection's shape type.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp check_finder
+    **/
+    //==================================================================================================================
     template<typename Finder, kwk::concepts::shape Shp>
     constexpr void check_finder(Finder const&, Shp const&)
     {
@@ -556,12 +677,19 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief Checks that a `lookup` finder resolves every key, and its fallback, to an element
 
+      `make_collection` calls the function on the finder of the bag, with the shape of the
+      collection. A `lookup` resolves a key to its rank among the keys, or to the fallback, and the
+      collection reads the element at that slot.
+
       The finder has at most as many keys as the collection has elements, and its fallback is less
       than that number of elements, unless the collection is empty. A finder with more keys than a
-      static shape has elements does not compile, and the behavior is undefined in the other cases.
+      static shape has elements does not compile, and a `KIWAKU_ASSUME` checks the other cases.
 
       @param finder the finder.
       @param shp the shape of the collection.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp check_finder_lookup
     **/
     //==================================================================================================================
     template<typename Key, std::size_t N, kwk::concepts::shape Shp>
@@ -583,14 +711,22 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief Checks the options of a collection built over another collection
 
-      The options of the user are checked for their compatibility with the source. The shape, the
-      stride, and the offset of the built collection are checked for their fit in the region of the
-      source. A check on the types of the options fails at compile time, and the behavior is
-      undefined if a check on their values fails.
+      The builder's call operator calls the function on the result of `collection_transform`,
+      before it builds any component of the collection.
+
+      The user options are checked for their [compatibility](@ref kwk_dev_builder_view) with the
+      source. The shape, the stride, and the offset of the built collection are checked for their
+      [fit](@ref kwk_dev_builder_view_fit) in the region of the source, whose length is the
+      [cosize](@ref kwk_dev_layout_measures) of its layout. A table over a collection is valid only
+      when the source has its canonical stride. The option types are checked by a `static_assert`,
+      and the option values by a `KIWAKU_ASSUME`.
 
       @param col the source collection.
-      @param user the options of the user, without the source.
+      @param user the user options, without the source.
       @param bag the merged options, after `collection_transform`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp check_collection_init
     **/
     //==================================================================================================================
     template<collection_like Col, typename User, typename Bag>
@@ -769,13 +905,22 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief Constructs the elements of a table from the elements of a source, one by one
 
+      `populate_region` calls the function for a table that one `std::memcpy` does not
+      [fill](@ref kwk_dev_builder_fill). `canon` is the table's stride. For a table with a finder,
+      `canon` is the [canonical stride](@ref kwk_dev_extents_order) of the table's shape, because
+      the elements of such a table are at the slots 0 to `size() - 1`.
+
       The element at a position is read from `face` at that position, and constructed at the slot
       that `canon` gives to the position. The slot is written through the topology of the table,
       and its accessor is not called.
 
-      @param coll the table, whose elements are not constructed yet.
+      @param coll the table, whose elements are not constructed yet or have trivially destructible
+             leaves.
       @param face the source, read as `face[i...]` with the coordinates of an element.
       @param canon the stride that gives the slot of a position in the table.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp flat_fill
     **/
     //==================================================================================================================
     template<typename Coll, typename Face, typename Canon>
@@ -799,12 +944,21 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_builder
-      @brief Returns the type of the single pointer of a source, as a `std::type_identity`
+      @brief Returns the type of a source's single pointer, as a `std::type_identity`
 
-      The type is `void` for a source without a `source_pointer` overload, such as an initializer
-      list, and for a source with one pointer per field.
+      The type is `void` for a source without a `source_pointer` overload, such as `il_option`, and
+      for a source with a pointer per field. `il_option` is the source option of an initializer
+      list.
+      `populate_region` reads it through the alias `raw_pointer_t<Src>`, the type inside the
+      `std::type_identity`. A single `std::memcpy` fills the table from that pointer when:
+        - the type is not `void`.
+        - the kind is a trivially copyable scalar.
+        - the table has a finder, or a static canonical stride.
 
-      @tparam Src the type of the source.
+      @tparam Src the source type.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp raw_pointer_of
     **/
     //==================================================================================================================
     template<typename Src> constexpr auto raw_pointer_of()
@@ -842,22 +996,47 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief The class of `kwk::builder`, the function object that builds a collection from a bag
 
-      The call operator takes a bag that contains a source or a callable, or that owns its region.
-      A bag without an owned region whose source is a temporary that owns its elements does not
-      satisfy the constraint of the operator.
+      The class is empty, and each of its members, the call operator included, is a static function
+      that performs one part of the [construction](@ref kwk_dev_builder_steps). `kwk::table`,
+      `kwk::view`, and `kwk::generator` gather their arguments in a bag and call `kwk::builder` on
+      it. The slices, the partial indices, and `kwk::get` of a collection do the same with a bag
+      that names the collection as its source.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/builder_internals.cpp builder_t
     **/
     //==================================================================================================================
     struct builder_t
     {
-      // One option bag -> one collection, in steps :
-      //   + source   : the `source` slot's payload — a family's base bag (every fact its
-      //                `preprocess_source::from` knows), a collection source's held option ;
-      //   + merge    : the base facts under the user's settings (right wins) ;
-      //   + transform: the rebase re-anchoring (a no-op without a rebase) ;
-      //   + check    : the collection's init validation — the option compatibility and the region
-      //                fit, a construction error (not a type error) ;
-      //   + derive   : the kind / shape / order / stride folds, once ;
-      //   + assemble : `make_collection`.
+      //================================================================================================================
+      /**
+        @ingroup kiwaku_developer_builder
+        @brief Builds a collection from a bag
+
+        The function merges the options of the bag over the
+        [base bag](@ref kwk_dev_builder_sources) of its source with `kwk::right_merge`, so an
+        option of the call replaces the option of the source with the same identifier. A bag whose
+        source is a collection then passes through `collection_transform` and
+        `check_collection_init`, and a bag without a source is used as it is. `make_collection`
+        assembles the collection from the merged bag and from four values that `derive_layout`
+        computes from it:
+          - the kind.
+          - the shape.
+          - the stride.
+          - the storage order.
+
+        Only a bag that contains a source or a callable, or that owns its region, satisfies the
+        constraint of the operator. A source that is a temporary owning its elements satisfies it
+        only in a bag that owns its region. A `static_assert` fails for `kwk::offset` with a source
+        that is not a collection.
+
+        @param bag the bag.
+        @return the collection.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp builder_call
+      **/
+      //================================================================================================================
       template<typename Bag>
         requires(!expiring_borrow_v<Bag> && backed_bag_v<Bag>)
       static constexpr auto operator()(Bag const& bag)
@@ -908,8 +1087,22 @@ namespace kwk
         }
       }
 
-      // The kind fold : the merged bag's kind slot (the base bag's, a user's `kwk::as<K>`
-      // overrides) ?: the callable's return type ?: real64.
+      //================================================================================================================
+      /**
+        @ingroup kiwaku_developer_builder
+        @brief Returns the kind option of a collection from its bag
+
+        `derive_layout` calls the function. The kind is the `kwk::kind` option of the bag. Without
+        it, the kind is the `value_type` of the `kwk::callable` option, and `kwk::real64` without
+        either.
+
+        @param bag the bag.
+        @return the kind, a `kind_option`.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp fold_kind
+      **/
+      //================================================================================================================
       template<typename Bag> static constexpr auto fold_kind(Bag const& bag)
       {
         auto const gen_opt  = get<kwk::callable>(bag);
@@ -919,10 +1112,28 @@ namespace kwk
         return get<kwk::kind>(bag).value_or(gen_kind.value_or(kwk::real64));
       }
 
-      // The shape fold : the merged bag's of_shape slot (the base bag's, a user's overrides) ?:
-      // the IL's as-written shape (its leading field axis dropped for a product kind) ?: the
-      // callable's ?: the unknown single-element shape. An initializer-list source is checked
-      // against the requested shape. The folded kind rides in : the product fact it carries.
+      //================================================================================================================
+      /**
+        @ingroup kiwaku_developer_builder
+        @brief Returns the shape of a collection from its bag
+
+        `derive_layout` calls the function with the bag and the kind that `fold_kind` returns. The
+        shape is the `kwk::of_shape` option of the bag. Without it, an initializer list given as
+        source gives the shape of its nesting. For a record kind, `drop_field_axis` removes the
+        field axis from this shape. Any other bag gives a shape of one extent `kwk::_`,
+        which is 0 when no option sets it, so a generator built without a shape has no element.
+
+        For an initializer list, a `KIWAKU_ASSUME` checks that a list of records has one inner list
+        per field. With a `kwk::of_shape` option, another checks that a list of scalars has that
+        shape, and that a list of records has as many records as that shape has elements.
+
+        @param bag the bag.
+        @return the shape.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp fold_shape
+      **/
+      //================================================================================================================
       template<typename Bag, typename Kind>
       static constexpr auto fold_shape(Bag const& bag, Kind const&)
       {
@@ -983,10 +1194,38 @@ namespace kwk
         return shp;
       }
 
-      // The stride fold and its checks : the merged bag's of_stride ?: the canonical over the
-      // folded shape and order. An explicit of_stride is a free embedding — its gates (flat
-      // depth, non-negative steps, cosize in domain, injectivity) run here, statically where the
-      // stride is fully static, at runtime otherwise.
+      //================================================================================================================
+      /**
+        @ingroup kiwaku_developer_builder
+        @brief Returns the stride of a collection from its bag, and checks the stride and the size
+               of the source
+
+        `derive_layout` calls this function, which returns the `kwk::of_stride` option of the bag,
+        or else the [canonical stride](@ref kwk_dev_extents_order) of the shape in its storage
+        order. Its `static_assert` requires one step per flat extent.
+
+        An explicit stride must also pass the [checks](@ref kwk_dev_builder_checks) on negative
+        steps and on a [cosize](@ref kwk_dev_layout_measures) outside `kwk::config::size_type`,
+        which run at compile time when their values are static. The cosize check takes the cosize
+        of an empty shape as 0 when the bag has `kwk::offset`. When the explicit stride is not
+        canonical, a `KIWAKU_ASSUME` fails if two positions share one slot. The function finds
+        such positions by marking every slot in a buffer from `std::malloc`, and `KIWAKU_ASSERT`
+        reports a failed allocation even if `NDEBUG` is defined.
+
+        The size of a source is given by a member `size()` or a static member `size`. When the
+        source has a size, a table may not exceed that many elements, nor may the cosize of a view.
+        For a view of records, the region size that `kwk::region_bytes` computes may not exceed the
+        size in bytes of that many records.
+
+        @param bag the bag.
+        @param shp the shape that `fold_shape` returns.
+        @param order the storage order.
+        @return the stride.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp fold_stride
+      **/
+      //================================================================================================================
       template<typename Bag, typename Kind, typename Shp, typename Order>
       static constexpr auto
       fold_stride(Bag const& bag, Kind const&, Shp const& shp, Order const& order)
@@ -1102,11 +1341,23 @@ namespace kwk
         return stride;
       }
 
-      // The layout phase : fold the four missing layout slots. Every source's base bag already
-      // carried its kind and shape into the merged bag's top-level slots, so no source-level fold
-      // remains — except the IL's as-written shape, which its base bag leaves to the builder (the
-      // rectangularity check runs on demand). The four folded values come back as a tuple : the
-      // assembly reads them once, the bag is never re-merged.
+      //================================================================================================================
+      /**
+        @ingroup kiwaku_developer_builder
+        @brief Computes the kind, shape, stride, and storage order of a collection from its options
+
+        The call operator calls the function on the merged bag, and gives its four results to
+        `make_collection`. `fold_kind`, `fold_shape`, and `fold_stride` compute the kind, the shape,
+        and the stride. The storage order is the `kwk::storage_order` option of the bag, and
+        `kwk::order::row_major` without it.
+
+        @param bag the bag.
+        @return a `kumi::tuple` of the kind, the shape, the stride, and the storage order.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp derive_layout
+      **/
+      //================================================================================================================
       template<typename Bag> static constexpr auto derive_layout(Bag const& bag)
       {
         auto const kind   = fold_kind(bag);
@@ -1147,11 +1398,37 @@ namespace kwk
         }
       }
 
-      // The storage slot : the region the bag's source selects — a slot the pack leaves out for a
-      // function-backed space, which owns no addressable region. `bundle` is the space's topology
-      // (already resolved by `layout_part`) : it gates the per-field pointer source's
-      // canonicality before the first field's anchor is taken (an owning table copies instead,
-      // so its pointers may live anywhere).
+      //================================================================================================================
+      /**
+        @ingroup kiwaku_developer_builder
+        @brief Builds the storage of a collection, as a tuple that is empty for a function-backed
+               collection
+
+        `make_collection` calls the function and puts its result first in the component pack.
+        A bag is function-backed when it contains `kwk::callable`, unless it owns its region and
+        contains the pipeline option. The bag of a table built over a generator is such a bag, and
+        that table fills a region of its own from the callable.
+
+        Any other bag gives the blob that `make_storage` builds from a byte size. That size is the
+        result of `kwk::region_bytes` for an owned region, and 0 for a borrowed one.
+
+        For a view of records, `check_pointer_source` checks a source with one pointer per field,
+        and a `static_assert` requires `whole_record_v` for a source that is a pointer to records.
+
+        @tparam Element the collection kind.
+        @tparam Shapetype the shape type.
+        @tparam Stridetype the stride type.
+        @tparam Ordert the storage order type.
+        @param bag the bag.
+        @param shp the shape.
+        @param stride the stride.
+        @param bundle the topology of the collection, which `layout_part` computes.
+        @return a tuple of the blob, or an empty tuple.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp storage_part
+      **/
+      //================================================================================================================
       template<typename Element,
                typename Shapetype,
                typename Stridetype,
@@ -1200,19 +1477,27 @@ namespace kwk
       //================================================================================================================
       /**
         @ingroup kiwaku_developer_builder
-        @brief Derives the region of a collection from its options
+        @brief Derives the `region_t` component of a collection, which describes the block levels
+               of its region
 
-        The region is the one the options name, which a view takes from its source and a slice
-        of a collection read along a curve from its table. Without it, a collection of records has
-        the block levels of its storage order over its shape and its stride, and a scalar
-        collection has no region.
+        `make_collection` calls the function and puts its result in the component pack, after
+        the storage.
 
-        @tparam Element the kind of the collection.
-        @tparam Ordert the type of the storage order.
+        A bag with the `of_region` option gives the `region_t` of that option. `carried_space` adds
+        the option for a view over a collection. The slice of a table read along a curve is built
+        with the option, which names a region whose extents are the table's shape. Without the
+        option, a collection of records has the block levels that `make_levels` computes from its
+        storage order, shape, and stride. A scalar collection without the option has no `region_t`.
+
+        @tparam Element the collection kind.
+        @tparam Ordert the storage order type.
         @param bag the options.
         @param shp the shape.
         @param stride the stride.
         @return a tuple of the region, or an empty tuple.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp region_part
       **/
       //================================================================================================================
       template<typename Element, typename Ordert, typename Bag, typename Shp, typename Stride>
@@ -1232,9 +1517,25 @@ namespace kwk
         }
       }
 
-      //! @ingroup kiwaku_developer_builder
-      //! @brief Reads the placement of a view from its options, as a tuple that is empty without
-      //!        the option
+      //================================================================================================================
+      /**
+        @ingroup kiwaku_developer_builder
+        @brief Reads the placement of a view from its options, as a tuple that is empty without
+               the option
+
+        The [placement](@ref kwk_dev_base_space_placement) is the place of a view in the table that
+        a space-filling curve covers. A slice of such a table stores the slice's placement in the
+        `placed` option. When a view over that slice is built without the option, `carried_space`
+        adds the slice's placement to the view's options. `make_collection` calls the function and
+        puts its result in the component pack, after the accessor.
+
+        @param bag the options.
+        @return a tuple of the placement, or an empty tuple.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp placement_part
+      **/
+      //================================================================================================================
       template<typename Bag> static constexpr auto placement_part(Bag const& bag)
       {
         if constexpr(decltype(get<__::placed>(bag))::has_value)
@@ -1242,11 +1543,35 @@ namespace kwk
         else return kumi::tuple<> {};
       }
 
-      // The layout slots : the (layout, topology, axes, accessor) quartet the pack assembles.
-      // The three carry-or-derive components resolve the same way : a carried slot (a
-      // sub-view / field view carries its parent's pipeline, and the topology of its region)
-      // ?: derived — the accessor from the bag's addressing stages (`make_view_accessor`), the
-      // bundle from the folded (kind, order, shape, stride), the axes from the shape.
+      //================================================================================================================
+      /**
+        @ingroup kiwaku_developer_builder
+        @brief Builds the layout, the topology, the axes, and the accessor of a collection
+
+        `make_collection` calls this function before any other part. Each component comes from an
+        option of the bag when present, and is derived from other options otherwise. A layout is
+        always `kwk::layout {shp, stride}`. A topology is taken from `kwk::topology`, or computed by
+        `kwk::make_topology` from the shape and the stride. Axes are taken from `kwk::of_axes`, or
+        derived from the shape type. An accessor is taken from the pipeline option, or built by
+        `make_view_accessor` from the bag.
+
+        A table whose sink follows a space-filling curve, when filled from a source or from a
+        collection's callable, must have a scalar kind and a canonical stride, which a
+        `static_assert` and a `KIWAKU_ASSUME` enforce.
+
+        @tparam Element the collection kind.
+        @tparam Shapetype the shape type.
+        @tparam Ordert the storage order type.
+        @param bag the bag.
+        @param shp the shape.
+        @param stride the stride.
+        @param order the storage order.
+        @return a `kumi::tuple` of the layout, the topology, the axes, and the accessor.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp layout_part
+      **/
+      //================================================================================================================
       template<typename Element,
                typename Shapetype,
                typename Ordert,
@@ -1279,8 +1604,23 @@ namespace kwk
         };
       }
 
-      // The callable slot (a function-backed space) — a slot the pack leaves out for a
-      // memory-backed one.
+      //================================================================================================================
+      /**
+        @ingroup kiwaku_developer_builder
+        @brief Reads the callable of a function-backed collection from its bag, as a tuple that is
+               empty for any other collection
+
+        `make_collection` calls the function and puts its result in the component pack, after
+        the finder. The callable is the `kwk::callable` option of a bag that is function-backed in
+        the sense of `storage_part`.
+
+        @param bag the bag.
+        @return a tuple of the callable option, or an empty tuple.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp generator_part
+      **/
+      //================================================================================================================
       template<typename Bag> static constexpr auto generator_part(Bag const& bag)
       {
         constexpr bool function_backed = function_backed_of<Bag>;
@@ -1288,13 +1628,40 @@ namespace kwk
         else return kumi::tuple<> {};
       }
 
-      // The single assembly of every space : the slot order is (storage, layout, bundle, axes,
-      // accessor, finder, callable, kind, order), a component the space does not carry is left
-      // out of the pack (the order always is carried — the folded storage order, stored once and
-      // read back through `->order()`). A function-backed space owns no storage (a packed blob
-      // would be dead weight) ; a space naming both a finder and a callable composes the two slots
-      // at the read (the key resolves through the finder to a flat index, the callable computes
-      // the value at it).
+      //================================================================================================================
+      /**
+        @ingroup kiwaku_developer_builder
+        @brief Assembles a collection from its bag and from the results of `derive_layout`
+
+        The call operator returns this function's result.
+
+        Five functions give the collection's components:
+          - `layout_part`.
+          - `storage_part`.
+          - `region_part`.
+          - `placement_part`.
+          - `generator_part`.
+
+        The bag's `kwk::finder` option is also a component, which the function passes to
+        `check_finder` before the assembly. The function concatenates the components in the
+        [pack order](@ref kwk_dev_builder_pack) and passes the result to `kwk::collection`, whose
+        deduction guide decays each component.
+
+        For a bag that owns its region, the table is built by the constructor that takes a
+        `populate_t`. The function passes to the constructor a callback that calls
+        `populate_region` on the new table.
+
+        @param bag the bag.
+        @param kind the kind.
+        @param shp the shape.
+        @param stride the stride.
+        @param order the storage order.
+        @return the collection.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp make_collection
+      **/
+      //================================================================================================================
       template<typename Bag, typename Kind, typename Shp, typename Stride, typename Order>
       static constexpr auto make_collection(Bag const&    bag,
                                             Kind const&   kind,
@@ -1345,6 +1712,43 @@ namespace kwk
         }
         else return kumi::apply(assemble, KIWAKU_FWD(pack));
       }
+
+      //================================================================================================================
+      /**
+        @ingroup kiwaku_developer_builder
+        @brief Constructs the elements of a new table from its bag
+
+        The collection constructor that takes a `populate_t` calls this function, through the
+        callback that `make_collection` passes to it. The elements depend on the bag. For a
+        function-backed bag, the function constructs nothing, and for a bag without a source or a
+        callable, it calls `default_construct_cells`. A table over a collection with a callable
+        stores at each slot the value that the callable returns for the slot. For a bag with a
+        source, the table stores at each position the source element of the same rank in the
+        [canonical walk](@ref kwk_dev_builder_fill), after skipping `kwk::offset` elements of a
+        collection source.
+
+        One `std::memcpy` copies every element when three conditions hold:
+          - the kind is a trivially copyable scalar.
+          - `raw_pointer_of` finds a single pointer in the source.
+          - the table has a finder, or a static and canonical stride.
+
+        Otherwise `flat_fill` constructs each element.
+
+        @tparam Element the collection kind.
+        @tparam Shapetype the shape type.
+        @tparam Stridetype the stride type.
+        @tparam Ordert the storage order type.
+        @param bag the bag.
+        @param shp the shape.
+        @param stride the stride.
+        @param order the storage order.
+        @param coll the table, whose elements are not constructed yet or have trivially
+               destructible leaves.
+
+        ## Example:
+        @snippet{trimleft} doc/developer/builder_internals.cpp populate_region
+      **/
+      //================================================================================================================
       template<typename Element,
                typename Shapetype,
                typename Stridetype,
@@ -1598,7 +2002,7 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The single construction authority for every KIWAKU collection
+    @brief The function object that builds every **KIWAKU** collection
 
     A bag without an allocator whose source is a temporary owning range or collection does not
     compile.

@@ -70,8 +70,23 @@ namespace kwk::__
   template<kwk::concepts::contiguous_static_range R>
   inline constexpr bool expiring_source_v<array_option<R>> = !std::ranges::borrowed_range<R>;
 
-  //! @ingroup kiwaku_developer_builder
-  //! @brief Returns the pointer to the first element of an array source
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief Returns the pointer to the first element of an array source
+
+    `array_option` is the source option of a C array, a `std::array`, or a `std::span<T, N>`. The
+    builder calls `source_pointer` without a qualifier on the source option of a bag, and
+    argument-dependent lookup selects this overload. The storage of a view starts at the pointer,
+    and a table copies its elements from it.
+
+    @param source the source option.
+    @return the pointer to the first element.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp source_pointer_array
+  **/
+  //====================================================================================================================
   template<typename T> constexpr auto source_pointer(array_option<T> const& source)
   {
     return source.data();

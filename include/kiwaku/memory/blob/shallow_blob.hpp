@@ -18,14 +18,18 @@ namespace kwk
   /**
     @class shallow_blob
     @ingroup memory
-    @brief A borrowed (non-owning) storage region.
+    @brief Backend of a blob that borrows its region
 
-    No allocation, no free : `Mutable` bakes the region's writability into the type.
+    The class is an aggregate with one data member, and declares neither a constructor nor a
+    destructor: it allocates and frees nothing. Its data member `base_` is the pointer to the first
+    byte of the region. `base_` is a `std::byte*` when `Mutable` is `true`, and a
+    `std::byte const*` otherwise. A
+    copy, a move, and `swap` act on the pointer alone. The builder gives this backend to a view.
 
-    @tparam Mutable whether the borrowed region is writable.
+    @tparam Mutable whether the borrowed region is writable, `true` by default.
 
     ## Example:
-    @include doc/memory.cpp
+    @snippet{trimleft} doc/developer/storage_internals.cpp shallow_blob
   **/
   //====================================================================================================================
   template<bool Mutable = true> struct shallow_blob

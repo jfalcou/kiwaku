@@ -69,8 +69,21 @@ namespace kwk::__
     friend constexpr auto to_str(storage_order_id) { return kwk::str {"Storage Order"}; }
   };
 
-  //! @ingroup kiwaku_developer_layout
-  //! @brief Identifier of the option that names the layout of a collection
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_layout
+    @brief Identifier of the option that names the layout of a collection
+
+    `self_property` is the base class of a value that is
+    [its own option](@ref kwk_dev_builder_options). A `kwk::layout<Shape, Stride>` derives from
+    `self_property` with `layout_id` as its identifier class. `to_str` returns the label of the
+    option, `"Layout"`. The builder reads no option of this identifier, since it computes a
+    collection's layout from its shape and its stride. The library defines no object of the class.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/layout_internals.cpp layout_id
+  **/
+  //====================================================================================================================
   struct layout_id : kumi::identifier<layout_id>
   {
     template<typename Layout> constexpr auto operator=(Layout&& l) const noexcept
@@ -81,8 +94,22 @@ namespace kwk::__
     friend constexpr auto to_str(layout_id) { return kwk::str {"Layout"}; }
   };
 
-  // Pass-through : an assembled accessor is not re-foldable, so the option bag carries it
-  // verbatim.
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_accessor
+    @brief Identifier of the option that names the pipeline of a collection
+
+    `self_property` is the base class of a value that is
+    [its own option](@ref kwk_dev_builder_options). A `kwk::pipeline` derives from
+    `self_property` with `accessor_id` as its identifier class. `to_str` returns the label of the
+    option, `"Accessor"`. The object `kwk::__::pipeline` is of this class. Its `operator=` returns
+    its argument unchanged, so the [builder](@ref kwk_dev_builder) receives the same pipeline from
+    `kwk::__::pipeline = p` as from `p`.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/layout_internals.cpp accessor_id
+  **/
+  //====================================================================================================================
   struct accessor_id : kumi::identifier<accessor_id>
   {
     template<typename Accessor> constexpr auto operator=(Accessor&& a) const noexcept

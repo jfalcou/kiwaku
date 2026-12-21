@@ -20,14 +20,22 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_accessor
-      @brief The option that gives a boundary to a collection, which `kwk::bounds` returns
+      @brief Option that gives a boundary to a collection and that `kwk::bounds` returns
 
-      The class derives from the rule and is the boundary stage of the pipeline, with the call
-      operator and the member `domain` of the rule. `kwk::is_restriction_v` and
-      `kwk::is_extension_v` of the option are the traits `is_restriction_leaf_v` and
-      `is_extension_leaf_v` of the rule.
+      The class is the boundary stage of the pipeline. It derives from the rule and inherits the
+      rule's call operator and member `domain`. For the option, `kwk::is_restriction_v` equals
+      `is_restriction_leaf_v` for the rule, and `kwk::is_extension_v` equals `is_extension_leaf_v`
+      for the rule.
 
-      @tparam T the class of the rule.
+      An object of the class is its own [option](@ref kwk_dev_builder_options), so a collection
+      built with `kwk::clamp` alone has the boundary of `kwk::boundary = kwk::clamp`. The
+      identifier `kwk::boundary` accepts an object of this class and no other, and the
+      [builder](@ref kwk_dev_builder) places it before the sink of the pipeline.
+
+      @tparam T the rule class.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp boundary_option
     **/
     //==================================================================================================================
     template<typename T> struct boundary_option : T
@@ -54,26 +62,59 @@ namespace kwk
       }
     };
 
-    //! @ingroup kiwaku_developer_accessor
-    //! @brief Whether a rule given to `kwk::bounds` maps every position into the extents, `false`
-    //!        unless specialized
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Whether a rule given to `kwk::bounds` maps every position into the extents, `false`
+             unless specialized
+
+      For a `boundary_option`, `kwk::is_restriction_v` has the value of this trait for the option's
+      rule. This trait is true for `clamp_t`, `wrap_t`, and `mirror_t`. The member `domain` of a
+      pipeline reads the `domain` of a boundary only when this trait or `is_extension_leaf_v` is
+      true for its rule.
+
+      @tparam T the rule class.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp is_restriction_leaf_v
+    **/
+    //==================================================================================================================
     template<typename T> inline constexpr bool is_restriction_leaf_v = false;
-    //! @ingroup kiwaku_developer_accessor
-    //! @brief Whether a rule given to `kwk::bounds` widens the extents, `false` unless specialized
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Whether a rule given to `kwk::bounds` widens the extents, `false` unless specialized
+
+      For a `boundary_option`, `kwk::is_extension_v` has the value of this trait for the option's
+      rule. This trait is true for `kwk::extend_t` and for `halo_t`, which is the rule class of
+      `kwk::halo`. The member `domain` of a pipeline reads the `domain` of a boundary only when this
+      trait or `is_restriction_leaf_v` is true for its rule.
+
+      @tparam T the rule class.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp is_extension_leaf_v
+    **/
+    //==================================================================================================================
     template<typename T> inline constexpr bool is_extension_leaf_v   = false;
   }
 
   //====================================================================================================================
   /**
     @ingroup accessor
-    @brief Builds a boundary stage from a rule strategy.
+    @brief Returns the boundary stage of a rule, the value that the option `kwk::boundary` takes
 
-    A rule maps `(position, shape)` leaf-wise and reports its identity window via
-    `domain(shape)` — static when type-only, const when stateful.
+    The rule class defines a call operator, which maps a position and a shape to coordinates axis
+    by axis. It also defines a `static` or `const` member `domain(shape)`, which returns the
+    `kwk::window` of the positions that the rule maps to themselves. `kwk::clamp`, `kwk::wrap`, and
+    `kwk::mirror` are the results of `bounds` for the library rules.
 
-    @tparam T the rule strategy type.
-    @param t the rule value to store ; default-constructed when omitted.
-    @return the boundary option wrapping the rule.
+    @tparam T the rule class.
+    @param t the rule, a default-constructed `T` when omitted.
+    @return the `kwk::__::boundary_option` of the rule.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/accessor_internals.cpp boundary_option
   **/
   //====================================================================================================================
   template<typename T> constexpr __::boundary_option<T> bounds(T t = {})
@@ -84,10 +125,19 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup accessor
-    @brief The identity window of a boundary condition.
+    @brief The box of the positions that a boundary or a pipeline accepts
 
-    The `{ base, box }` region a rule maps to itself : base 0 (restriction) or -N (`extend<N>`),
-    box the identity length E or E + 2N per axis. Inside the window needs no boundary logic.
+    The aggregate has two members: the tuple `base` is the first position, and the shape of the
+    layout `box` gives the number of positions along each axis. For a boundary and for a
+    `kwk::pipeline`, the member `domain` returns a window, which `kwk::__::make_window` and
+    `kwk::__::identity_window` build. A boundary maps each position of this window to itself.
+
+    @tparam Base the type of the first position.
+    @tparam Shape the shape of the box.
+    @tparam Stride the stride of the box.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/accessor_internals.cpp make_window
   **/
   //====================================================================================================================
   template<kumi::concepts::product_type Base,
@@ -109,14 +159,18 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_accessor
-      @brief Builds the window of the positions that a boundary accepts
+      @brief Builds the `kwk::window` of the positions that a boundary accepts
 
-      The box of the window is a set of positions and describes no memory, so its stride has the
-      step 1 along every axis.
+      The box of the window is a set of positions and describes no memory, so its stride is 1
+      along every axis. `identity_window` calls it with the results of its two functions,
+      and `kwk::extend_t` calls it for a halo that has one width per axis.
 
       @param base the first accepted position, a coordinate per axis.
       @param lengths the number of accepted positions along each axis.
       @return a `kwk::window` of base `base`, whose box is a layout of shape `lengths`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp make_window
     **/
     //==================================================================================================================
     template<kumi::concepts::product_type Base, kumi::concepts::product_type Lengths>
@@ -131,14 +185,22 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_accessor
-      @brief Builds the window of a boundary from the extents of a shape
+      @brief Builds the `kwk::window` of a boundary from the extents of a shape
+
+      The `domain` of a restriction calls it with the first position 0 and the extent as the
+      length, and a pipeline without a boundary does the same for the window of the shape. The
+      `domain` of `kwk::extend_t` with a single width calls it with the opposite of the width as
+      the first position, and the extent plus twice the width as the length.
 
       @param sh the shape.
       @param origin the function that returns the first accepted position along an axis from the
              extent of that axis.
       @param length the function that returns the number of accepted positions along an axis from
              the extent of that axis.
-      @return the `kwk::window` that `make_window` builds from both results, nested as the shape.
+      @return the `kwk::window` that `make_window` builds from both results, nested like the shape.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp identity_window
     **/
     //==================================================================================================================
     template<kwk::concepts::shape Shape, typename OriginF, typename LengthF>

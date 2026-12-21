@@ -17,9 +17,14 @@
   @brief Components describing the memory of a collection and the place of a view in it
 
   A region describes the [base space](@ref kwk_dev_base_space) of a collection: the block levels
-  of its records, and the extents of the table that a curve orders. A placement locates a slice of
-  that table in it. The functions compute the block levels of a region and, from them, the bytes
-  of each field of a [record](@ref kwk_dev_record).
+  of its records, and the extents of the table that a curve orders. A placement fixes where a slice
+  of that table lies in the region.
+
+  The functions compute the block levels of a region and, from them, the byte layout of every
+  [record](@ref kwk_dev_record) field.
+
+  `make_placement`, `as_coordinate`, `coordinate_sum`, and `coordinate_product` build the
+  coordinates of a placement.
 **/
 //======================================================================================================================
 
@@ -35,9 +40,9 @@ namespace kwk
   //==================================================================================================================
   /**
     @ingroup topology
-    @brief The topology of a scalar (uniform) space of kind `Kind` : the bare fiber at origin 0
+    @brief The fiber `kwk::fiber<Kind, 0>`, which is the topology of a collection of scalar kind
 
-    Empty and EBO-able (adds no bytes), never a one-fiber bundle.
+    The fiber is an empty class, and a scalar kind never has a bundle.
   **/
   //==================================================================================================================
   template<typename Kind> using as_fiber_t = kwk::fiber<Kind, 0>;
@@ -71,11 +76,16 @@ namespace kwk
   //==================================================================================================================
   /**
     @ingroup topology
-    @brief The byte size of a region of elements of kind `Kind` under `Order`, over a shape and a
-           stride
+    @brief Computes the size in bytes of a region with elements of kind `Kind` under `Order`, over
+           a shape and a stride
 
-    The single construction-time sizing fact of a region, read from the trivialization's
-    `region_bytes`.
+    A region of records uses the block levels computed by `kwk::__::make_levels`, and its size is
+    `kwk::__::region_bytes` evaluated with these levels and the
+    [cosize](@ref kwk_dev_layout_measures) of the stride. A scalar region occupies the cosize
+    multiplied by `sizeof(Kind)`: seven `float` values occupy 28 bytes.
+
+    The builder allocates this size for a table, and selects the table's storage type according to
+    this size.
   **/
   //==================================================================================================================
   template<typename Kind, typename Order, concepts::shape Shape, typename Stride>
@@ -93,10 +103,12 @@ namespace kwk
   //==================================================================================================================
   /**
     @ingroup topology
-    @brief The topology of a freshly-built region of elements of kind `Kind` under `Order`, over a
+    @brief Computes the topology of a region with elements of kind `Kind` under `Order`, over a
            shape and a stride
 
-    The value-level twin of `as_topology_t` : product `bundle` vs uniform bare `fiber` at origin 0.
+    The topology is the result of `kwk::make_bundle` for a record. For a scalar kind, it is the
+    fiber `kwk::as_fiber_t<Kind>` at the origin 0. The builder calls the function when the options
+    of a collection give no `kwk::topology`.
   **/
   //==================================================================================================================
   template<typename Kind, typename Order, concepts::shape Shape, typename Stride>

@@ -60,8 +60,35 @@ namespace kwk
 
     // Named `pipeline` (in `__`), not `kwk::pipeline` : the bare `pipeline` name is the
     // accessor's pipeline class type, and a namespace-scope constant would collide with it.
-    //! @ingroup kiwaku_developer_accessor
-    //! @brief Option naming the whole pipeline of a collection
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Option that sets a collection's whole pipeline
+
+      The [builder](@ref kwk_dev_builder) uses the `kwk::pipeline` given to this
+      [option](@ref kwk_dev_builder_options) as the collection's accessor. Without the option,
+      `make_view_accessor` assembles the accessor from the addressing options. The object has the
+      type `accessor_id`, which identifies the option. Its `operator=` returns its argument
+      unchanged, since a `kwk::pipeline` is its own option. The object is in `kwk::__` because the
+      accessor class already has the name `kwk::pipeline`.
+
+      A collection's member `options()` returns the options that a collection built over it starts
+      from. They contain the collection's pipeline under this option. `kwk::get<I>` puts the
+      pipeline under this option among a field view's options.
+
+      Over a collection source, a pipeline given to this option replaces the source's pipeline.
+      A builder call over a collection source does not compile with any of these options:
+        - `kwk::boundary`.
+        - `kwk::traversal`.
+        - `kwk::continuous`.
+        - `kwk::base_index`.
+        - `kwk::callable`.
+        - `kwk::finder`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp pipeline
+    **/
+    //==================================================================================================================
     inline constexpr accessor_id pipeline {};
   }
 
@@ -83,7 +110,8 @@ namespace kwk
     @ingroup settings
     @brief Traversal setting for kwk::table and kwk::view
 
-    `kwk::affine` : inner product of index and stride; `morton`/`hilbert` are space-filling orders.
+    `kwk::affine` computes the slot as the inner product of the position and the stride, and
+    `kwk::morton` and `kwk::hilbert` order the elements along a space-filling curve.
 
     ## Example:
     @include doc/coordinate.cpp

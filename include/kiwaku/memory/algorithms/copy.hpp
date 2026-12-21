@@ -20,10 +20,13 @@ namespace kwk
     @ingroup memory
     @brief Copies every cell of `in` into the cell of `out` at the same position.
 
-    Each collection is addressed from its own base index. `out` and `in` have the same shape: a
-    mismatch of static shapes does not compile, and a mismatch of dynamic shapes is undefined
-    behavior. A call whose `out` has read-only cells does not compile: a view over const data, or a
-    table of a const kind.
+    The function reads and writes each element through `operator[]` and never reads `data()`, so
+    it accepts any stride and any storage order. Each collection is addressed from its own base
+    index, and an element of a [record](@ref kwk_dev_record) is assigned leaf by leaf.
+
+    `out` and `in` have the same shape: a mismatch of static shapes does not compile, and a
+    mismatch of dynamic shapes is undefined behavior. A call whose `out` has read-only cells does
+    not compile: a view over const data, or a table of a const kind.
 
     The call is `noexcept` when both shapes are static and neither the access to a cell nor the
     assignment of a cell of `in` to a cell of `out` can throw.

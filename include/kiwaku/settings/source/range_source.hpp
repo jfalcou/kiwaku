@@ -77,8 +77,23 @@ namespace kwk::__
   template<kwk::concepts::contiguous_range R>
   inline constexpr bool expiring_source_v<range_option<R>> = !std::ranges::borrowed_range<R>;
 
-  //! @ingroup kiwaku_developer_builder
-  //! @brief Returns the pointer to the first element of a range source
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief Returns the pointer to the first element of a range source
+
+    `range_option` is the source option of a contiguous range whose size is a run-time value, such
+    as a `std::vector` or a `std::span<T>`. The builder calls `source_pointer` without a qualifier
+    on the source option of a bag, and argument-dependent lookup selects this overload. The
+    storage of a view starts at the pointer, and a table copies its elements from it.
+
+    @param source the source option.
+    @return the pointer to the first element.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp source_pointer_range
+  **/
+  //====================================================================================================================
   template<typename T> constexpr auto source_pointer(range_option<T> const& source)
   {
     return source.data();

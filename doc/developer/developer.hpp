@@ -21,7 +21,7 @@
 //! - @subpage kwk_dev_foundations
 //! - @subpage kwk_dev_rationale
 //!
-//! ### Reference of the internal entities
+//! ### Internal entity reference
 //!
 //! - @ref kiwaku_developer_storage
 //! - @ref kiwaku_developer_space

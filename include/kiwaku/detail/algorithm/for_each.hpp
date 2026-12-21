@@ -40,10 +40,17 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief Calls a function with the coordinates of each element of a shape
 
-      `for_each(f, d)` calls `f(i...)` once per element of the shape `d`, with one coordinate per
-      flattened extent. The coordinates start at 0 and are of the type `kwk::config::index_type`.
-      The first axis is the outermost loop, and a shape without extent gives one call without
-      argument.
+      The call `for_each(f, d)` invokes `f(i...)` once per element of the shape `d`, with a
+      coordinate per flattened extent. The coordinates start at 0 and are of the type
+      `kwk::config::index_type`. The first axis is the outermost loop, and a shape with no extents
+      gives a single call with no arguments.
+
+      The algorithms `kwk::copy` and `kwk::fill` and the function `for_each_cell` walk the shape of
+      a collection with it. The builder walks the positions of a shape with it to find two
+      positions that a stride maps to the same slot.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp for_each
     **/
     //==================================================================================================================
     struct for_each_t

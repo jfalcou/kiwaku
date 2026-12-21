@@ -40,13 +40,18 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_builder
-      @brief The option that gives a kind to a collection, which `kwk::as` returns
+      @brief The option that `kwk::as` returns, which gives a kind to a collection
 
       The class is empty. Its member `kind()` returns the object itself, `kind_t` is the kind, and
       `itemsize` is the size of the kind in bytes. Two options compare equal when their kinds are
-      the same type.
+      the same type. The option is its own `kumi::field`, identified by `kwk::kind`. The builder
+      stores it in the pack as the kind of the collection, which `t->kind()` returns for a
+      collection `t`.
 
       @tparam T the kind.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp kind_option
     **/
     //==================================================================================================================
     template<typename T> struct kind_option
@@ -93,9 +98,22 @@ namespace kwk
     template<typename... Ts>
     using as_alignment = std::integral_constant<std::size_t, kumi::_::max(alignof(Ts)...)>;
 
-    //! @ingroup kiwaku_developer_builder
-    //! @brief The alignment of the storage of a kind: `alignof(T)`, or the largest alignment of a
-    //!        field for a record
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief The storage alignment of a kind: `alignof(T)`, or the largest alignment of a field
+             for a record
+
+      The builder gives this alignment to the allocator of an owned region, and to
+      `kwk::stack_allocator` as its second argument for a region inside the table. A table's copy
+      constructor allocates the new table's region with this alignment.
+
+      @tparam T the kind.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp kind_alignment_v
+    **/
+    //==================================================================================================================
     template<typename T> inline constexpr std::size_t kind_alignment_v = alignof(T);
 
     template<kumi::concepts::product_type T>

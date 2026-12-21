@@ -20,12 +20,18 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup memory
-    @brief Stack based allocator
+    @brief Storage argument of a blob whose region is inside the object
 
-    Propagates the stack region's size and alignment.
+    `stack` is the object of `kwk::stack_allocator<Size, Alignment>`, an empty class. No function
+    `allocate` exists for the class, so it does not model `kwk::concepts::allocator`, and
+    `kwk::allocator = kwk::stack<16, 4>` does not compile. `kwk::__::as_storage` forwards its two
+    arguments to the backend `kwk::stack_blob<Size, Alignment>`.
 
-    @tparam Size the stack region size, in bytes.
-    @tparam Alignment the stack region alignment.
+    @tparam Size the region size in bytes.
+    @tparam Alignment the region alignment, `alignof(std::max_align_t)` by default.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/storage_internals.cpp stack
   **/
   //====================================================================================================================
   template<std::size_t Size, std::size_t Alignment>

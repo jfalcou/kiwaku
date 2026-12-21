@@ -9,29 +9,34 @@
 
 //! @page kwk_dev_accessor Accessor
 //!
-//! Accessors map the position given to `operator[]` to a slot, which ranks an element in memory,
-//! counted in elements from 0. They are objects of type `kwk::pipeline<Stages...>`, where stages
-//! run from left to right.
+//! Accessors map the position given to `operator[]` to a slot. A slot is the offset of an element
+//! in memory, counted in elements from 0. Accessors are objects of type `kwk::pipeline`, whose
+//! stages run from left to right.
 //!
-//! Positions are tuples of coordinates, one per axis of the shape, where each axis of a nested
-//! extent counts: three coordinates index a collection of shape \f$(2, (3, 4))\f$. Callers may
-//! give real coordinates and count them from a base index other than 0, and these coordinates may
-//! lie outside the extents. The stages before the last one turn such positions into integral
-//! coordinates that designate an element, counted from 0. The last stage, called the sink,
-//! computes the slot from these coordinates.
+//! A position is a tuple with one coordinate per axis of the shape. Each axis of a nested extent
+//! takes one coordinate, so a collection of shape \f$(2, (3, 4))\f$ takes three coordinates.
+//! Callers may give real coordinates and count them from a base index other than 0, and these
+//! coordinates may lie outside the extents. The stages before the last one turn such positions
+//! into integral coordinates that designate an element, counted from 0. The last stage computes
+//! the slot from these coordinates and is called the sink.
 //!
 //! @htmlinclude[block] developer/accessor-stages.svg
 //!
-//! Associative collections resolve keys with a finder, a separate component that replaces the
-//! chain. Both paths return a slot, and no stage reads memory: the
+//! Associative collections resolve keys with a finder. A finder is a separate component that
+//! replaces the chain. Both paths return a slot, and no stage reads memory: the
 //! [collection](@ref kwk_dev_collection) then reads the element at that slot, or calls the
 //! generator with it.
 //!
-//! `kiwaku/utility/accessor` contains the headers: `pipeline.hpp` defines the class,
-//! `quantizers.hpp` and `space.hpp` define the continuous stages, the folder `boundaries` contains
-//! the boundary rules and the folder `traversal` the sinks, and `associative.hpp` defines the
-//! finder. `kiwaku/settings/accessor.hpp` and `kiwaku/settings/base_index.hpp` define the options
-//! that select stages.
+//! `kiwaku/utility/accessor` contains the headers:
+//!
+//! - `pipeline.hpp` defines the class.
+//! - `quantizers.hpp` and `space.hpp` define the continuous stages.
+//! - the folder `boundaries` contains the boundary rules.
+//! - the folder `traversal` contains the sinks.
+//! - `associative.hpp` defines the finder.
+//!
+//! `kiwaku/settings/accessor.hpp` and `kiwaku/settings/base_index.hpp` define the options that
+//! select stages.
 //!
 //! @section kwk_dev_accessor_chain Chain of stages
 //!
@@ -42,35 +47,10 @@
 //! | boundary | `kwk::boundary` | `kwk::clamp`, `kwk::wrap`, `kwk::mirror`, `kwk::extend`, or `kwk::halo` over a rule | coordinates of an element |
 //! | sink | `kwk::traversal` | `kwk::affine`, `kwk::morton`, or `kwk::hilbert` | the slot |
 //!
-//! The builder assembles chains from options, in the function `make_view_accessor` of
-//! `kiwaku/container/builder.hpp`. Chain types list the continuous stage, the boundary, the sink,
-//! then the base, and only the sink is required:
-//!
-//! ```{.unparsed}
-//! kwk::pipeline< [continuous], [boundary], sink, [kwk::__::base_t<n>] >
-//! ```
-//!
-//! Collections built without any of these options use the chain
-//! `kwk::pipeline<kwk::__::affine_t>`. Base indices equal to 0 add no `base_t`, so `kwk::c_index`
-//! gives the default chain type.
-//!
-//! Although the base comes last in the type, the pipeline subtracts it earlier: after the
-//! continuous stage and before the boundary. Boundaries therefore receive coordinates counted
-//! from 0, whatever base index the collection uses.
-//!
-//! A `static_assert` inside the class refuses three chains:
-//!
-//! - two continuous stages, or a continuous stage that is not the first one.
-//! - two sinks, or a stage after the sink.
-//! - two bases, or a base that is not the last element of the type.
-//!
-//! `operator|` composes two operands, each a stage or a pipeline, into a pipeline without the
-//! builder, which unit tests use. It is a function template of `kwk::__` without a constraint,
-//! exported to `kwk`, so argument-dependent lookup finds it when one operand is a type of the
-//! library. The result keeps the base of the left operand and drops the base of the right one.
-//!
-//! Views built over a collection reuse the pipeline of that source: over a collection source, the
-//! builder refuses the four options of the table above and `kwk::finder`.
+//! `kwk::__::make_view_accessor` assembles the chain of a collection from these options, and
+//! `kwk::__::operator|` composes a chain without the [builder](@ref kwk_dev_builder). A
+//! collection built over another collection takes the chain of its source through the option
+//! `kwk::__::pipeline`.
 //!
 //! Over a shape of 3 by 4 with the row-major stride \f$(4, 1)\f$, the chain
 //! `kwk::floor | kwk::clamp | kwk::affine` resolves the position \f$(1.7, 9.2)\f$ in three steps.
@@ -80,54 +60,34 @@
 //!
 //! @include doc/developer/accessor.cpp
 //!
-//! @section kwk_dev_accessor_members Members of a pipeline
+//! @section kwk_dev_accessor_members Pipeline members
 //!
-//! | Member | Result |
-//! |--------|--------|
-//! | `resolve(position, shape, stride)` | the slot of a position |
-//! | `locate(position, shape)` | the coordinates the sink receives, after every other stage and the base |
-//! | `curve(place, extents)` | the slot of coordinates along the curve of a parametric sink that covers `extents` |
-//! | `domain(shape)` | a `kwk::window`, the box of the positions the chain accepts |
-//! | `indexes(dim, shape)` | a `kwk::slicer` over the positions of one axis of that box |
-//! | `stages()` | the tuple of the stages, the base included |
-//! | `base()` | the base of the chain, an empty `kwk::__::base_t<>` when it has none |
-//! | `base_origin()` | the base index as an integer, 0 without a base |
+//! `c->accessor()` returns the pipeline of a collection `c`. The collection calls
+//! `kwk::pipeline::resolve` for the slot of a position. A table that stores its records in blocks
+//! and a slice read along a curve call `kwk::pipeline::locate`, which returns the coordinates of an
+//! element. `c->indexes(d)` calls `kwk::pipeline::indexes`, which returns the positions along the
+//! axis `d` in the window that `kwk::pipeline::domain` returns. The static members `continuous` and
+//! `parametric_sink` appear in the constraints of `operator[]` and of the collection's slicing.
 //!
-//! Four static members describe the chain to the collection:
+//! @section kwk_dev_accessor_storage Stage storage
 //!
-//! - `continuous` is true when the chain contains a continuous stage. The collection then accepts
-//!   floating indices.
-//! - `parametric_sink` is true when the sink is a curve, which receives the shape in place of the
-//!   stride.
-//! - `has_base` is true when the chain contains a base.
-//! - `base_foldable` is true when the chain only contains a base and the affine sink.
+//! Library stages are empty, with four exceptions. `kwk::__::base_t` and `kwk::extend_t` are not
+//! empty when their value is known at run time, which their template argument `kwk::_` marks.
+//! `kwk::halo` and `kwk::continuous` are not empty when their callable stores a state. A
+//! `kwk::pipeline` of empty stages is an empty class.
 //!
-//! `resolve` and `locate` only accept floating positions on continuous chains. A `static_assert`
-//! refuses stages before the sink that return floating coordinates.
-//!
-//! @section kwk_dev_accessor_storage Storage of the stages
-//!
-//! Pipelines whose stages are all empty and default constructible are empty classes, which keep
-//! the tuple of stages as a `static constexpr` member. As soon as one stage stores a state, the
-//! whole tuple becomes a data member.
-//!
-//! Library stages are empty, with four exceptions: `kwk::__::base_t` and `kwk::extend_t` when
-//! their value is known at run time, written `kwk::_`, and `kwk::halo` and `kwk::continuous` when
-//! their callable stores a state. `sizeof` returns 1 for a pipeline made of the affine sink and
-//! `base_t<1>`, and `sizeof(kwk::config::size_type)` when `base_t<kwk::_>` replaces that base.
-//!
-//! @section kwk_dev_accessor_contract Contract of a stage
+//! @section kwk_dev_accessor_contract Stage contract
 //!
 //! Stages before the sink are called as `stage(position, shape)` on a `const` object. They return
-//! a position with integral coordinates, nested like the position they received, and the stages
-//! of the library return coordinates of type `kwk::config::index_type`. Every stage receives the
-//! shape that was given to `resolve`.
+//! a position with integral coordinates, nested like the position they received, and library
+//! stages return coordinates of type `kwk::config::index_type`. Every stage receives the shape
+//! that was given to `resolve`.
 //!
 //! Sinks are called as `sink(coordinates, stride)` and return the slot, whereas parametric sinks
 //! are called as `sink(coordinates, shape)`.
 //!
-//! Types declare their role by specializing variable templates defined in
-//! `kiwaku/traits/stage_traits.hpp`, which are all `false` by default:
+//! Specializing one of the variable templates of `kiwaku/traits/stage_traits.hpp` to `true` for a
+//! type gives the type its role in the pipeline. Each of these templates is `false` by default:
 //!
 //! | Trait | Role | Effect in the pipeline |
 //! |-------|------|------------------------|
@@ -137,16 +97,11 @@
 //! | `kwk::is_traversal_v` | sink | must be last, and receives the stride |
 //! | `kwk::is_parametric_v` | parametric sink | receives the shape in place of the stride |
 //!
-//! `kwk::is_boundary_v` is true for restrictions and extensions. Stages without a role are
-//! accepted before the sink: they run where the chain places them, and `domain` skips them. The
-//! builder creates no such chain, since `make_view_accessor` reads the four options of the
-//! [chain](@ref kwk_dev_accessor_chain) and no other.
-//!
 //! @section kwk_dev_accessor_continuous Continuous stage
 //!
-//! Continuous stages map each real coordinate \f$x\f$ to an integer. `quantizers.hpp` defines
-//! four quantizers as empty classes. They return integral coordinates unchanged, and compute
-//! without calling `<cmath>`, so they are `constexpr`.
+//! Continuous stages map each real coordinate \f$x\f$ to an integer. The four quantizers of
+//! `quantizers.hpp` are empty classes. They return integral coordinates unchanged, and they use no
+//! function of `<cmath>`, so they are `constexpr`:
 //!
 //! | Object | Result for a real \f$x\f$ | 2.5 | -2.5 |
 //! |--------|---------------------------|-----|------|
@@ -155,43 +110,40 @@
 //! | `kwk::round` | the nearest integer, a tie away from zero | 3 | -3 |
 //! | `kwk::nearest` | the nearest integer, a tie to the even one | 2 | -2 |
 //!
-//! `kwk::continuous = f` accepts any callable `f(position, shape)` that returns integral
-//! coordinates, and wraps it in a `kwk::__::continuous_t`, for which `kwk::is_continuous_v` is
-//! true.
+//! `kwk::continuous` wraps any other callable in a `kwk::__::continuous_t`.
 //!
-//! Quantizers bound nothing. Over an extent of 4, `kwk::nearest` maps the coordinate 3.5 to 4,
-//! one past the last element: continuous chains need a boundary whenever real coordinates can
-//! round out of the extents.
+//! Quantizers do not keep coordinates inside the extents. Over an extent of 4, `kwk::nearest` maps
+//! the coordinate 3.5 to 4, one past the last element: continuous chains need a boundary whenever
+//! real coordinates can round out of the extents.
 //!
 //! @section kwk_dev_accessor_base Base index
 //!
 //! The base index \f$b\f$ is the coordinate that designates the first element along every axis:
 //! 0 for `kwk::c_index`, 1 for `kwk::fortran_index`. The pipeline subtracts it from each
-//! coordinate, \f$p_k \mapsto p_k - b\f$.
+//! coordinate \f$p_k\f$, \f$p_k \mapsto p_k - b\f$, and `kwk::__::base_t` encodes it in the
+//! pipeline type.
 //!
-//! Because `kwk::base_index` takes a `kumi::index`, collections store their base as a constant in
-//! the pipeline type, which takes no storage. The class `kwk::__::base_t` also accepts a run-time
-//! value and one value per axis, which no option produces. Functions that read a base only read
-//! the first value and apply it to every axis.
-//!
-//! When the chain only contains a base and the affine sink, `resolve` runs no stage. With the
-//! stride \f$(s_k)\f$, it computes
+//! When the chain only contains a base and the affine sink, with the stride \f$(s_k)\f$, the slot
+//! is
 //!
 //! \f[
 //!   \mathrm{slot} = \sum_k (p_k - b)\,s_k = \sum_k p_k\,s_k - b \sum_k s_k,
 //! \f]
 //!
 //! where the last term depends on the stride alone. With the base 1 and the stride \f$(3, 1)\f$,
-//! the position \f$(2, 3)\f$ gives \f$2 \cdot 3 + 3 \cdot 1 - 1 \cdot (3 + 1) = 5\f$. With any
-//! other stage in the chain, the base is subtracted from each coordinate before the boundary.
+//! the position \f$(2, 3)\f$ gives \f$2 \cdot 3 + 3 \cdot 1 - 1 \cdot (3 + 1) = 5\f$.
 //!
-//! Slicers count their bounds from 0 whatever the base index, whereas indices written beside
-//! slicers are positions, to which the base and the boundary apply.
+//! Slicer bounds are counted from 0 whatever the base index, whereas indices written beside
+//! slicers are positions, to which the base and the boundary apply. The collection calls
+//! `kwk::pipeline::locate` on these indices, with the base index in place of each slicer. A
+//! `KIWAKU_ASSUME` then requires the coordinate of each index to designate an element, so a slice
+//! taken with an index in the halo of `kwk::extend` beside a slicer has undefined behavior.
 //!
 //! @section kwk_dev_accessor_boundary Boundaries
 //!
 //! Boundaries map each coordinate \f$t\f$ along an axis of extent \f$n\f$ to a coordinate that
-//! designates an element. Rules apply axis by axis, and keep positions nested as they were.
+//! designates an element. Rules apply axis by axis, and return a position with the same nesting as
+//! the position they receive.
 //!
 //! | Object | Result | Condition |
 //! |--------|--------|-----------|
@@ -209,8 +161,6 @@
 //! | `kwk::mirror` | 3 | 2 | 1 | 0 | 1 | 2 | 3 | 2 | 1 | 0 | 1 | 2 |
 //! | `kwk::extend<1>` | -1 | -1 | -1 | 0 | 1 | 2 | 3 | 4 | 4 | 4 | 4 | 4 |
 //!
-//! `kwk::mirror` reflects about the first and the last element without repeating them.
-//!
 //! The first three rules are restrictions: they always return an element of the shape.
 //! `kwk::extend<N>` is an extension: it accepts \f$N\f$ more positions on each side of an axis,
 //! and the sink turns negative coordinates into slots before the first element. These positions
@@ -219,29 +169,11 @@
 //!
 //! @htmlinclude[block] developer/accessor-halo.svg
 //!
-//! `kwk::extend` takes one width for every axis, or one width per axis. `kwk::halo(rule)` builds an
-//! extension from a callable `rule(t, n)` that returns the coordinate.
+//! `kwk::bounds` wraps a rule class in a `kwk::__::boundary_option`. The option `kwk::boundary`
+//! takes no other type. `kwk::halo` builds an extension from a function `rule(t, n)`.
 //!
-//! The option `kwk::boundary` accepts an object of type `kwk::__::boundary_option<Rule>` and no
-//! other. `kwk::bounds(rule)` wraps an object of a rule class in that type, and `kwk::clamp` is
-//! `kwk::bounds<kwk::__::clamp_t>()`. `boundaries/window.hpp` defines the wrapper and two traits
-//! of a rule class, `kwk::__::is_restriction_leaf_v` and `kwk::__::is_extension_leaf_v`.
-//! `kwk::is_restriction_v` and `kwk::is_extension_v` of the wrapper equal the traits of its rule.
-//!
-//! Boundaries define a member `domain(shape)`, which returns the box of accepted positions as a
-//! `kwk::window`: a first position and a length per axis. Restrictions return the box of the
-//! shape, and `kwk::extend<N>` returns the box that starts at \f$-N\f$ and spans
-//! \f$n + 2N\f$ positions.
-//!
-//! A `kwk::window` is an aggregate of two members: the tuple `base` is the first position, and
-//! the shape of the layout `box` contains the lengths.
-//! `kwk::__::identity_window(shape, origin, length)`, defined in `boundaries/window.hpp`, builds
-//! one from two callables, which return the first position and the length along an axis from the
-//! extent of that axis.
-//!
-//! Pipelines return the `domain` of their boundary, moved by the base index. `indexes(dim, shape)`
-//! returns the range that this box covers along one axis, which `c->indexes(dim)` returns for a
-//! collection `c`.
+//! The member `domain(shape)` of a boundary returns the `kwk::window` of the positions that it
+//! accepts, and `kwk::pipeline::domain` moves that window by the base index:
 //!
 //! | Chain over 5 elements | First position | Length |
 //! |-----------------------|----------------|--------|
@@ -252,22 +184,14 @@
 //!
 //! @section kwk_dev_accessor_affine Affine sink
 //!
-//! `kwk::affine` is the default sink. With the coordinates \f$(p_k)\f$ and the stride
-//! \f$(s_k)\f$ of the layout, both flattened, it returns
+//! `kwk::affine` is the default sink and an object of `kwk::__::affine_t`. It computes the slot
+//! from the coordinates and the stride, modulo \f$2^{64}\f$ with the default configuration.
+//! Reading an element multiplies the slot by the element size and adds the product to the
+//! pointer, modulo \f$2^{64}\f$ as well. A negative coordinate in a halo or a negative step in the
+//! stride therefore gives a slot that designates an address before the pointer.
 //!
-//! \f[
-//!   \mathrm{slot} = \sum_k p_k\,s_k.
-//! \f]
-//!
-//! Each factor is converted to `kwk::config::position_type`, the
-//! [type of a slot](@ref kwk_dev_rationale_numeric), before the product, so the sum is computed
-//! modulo \f$2^{64}\f$ with the default configuration. Negative coordinates inside a halo and
-//! negative steps therefore give the slot of the signed computation modulo \f$2^{64}\f$: the slot
-//! \f$-k\f$ is the value \f$2^{64} - k\f$, and the read multiplies it by the size of an element
-//! and adds it to the pointer modulo \f$2^{64}\f$ as well.
-//!
-//! The sink reads the stride and never the shape. The stride places elements in memory, and
-//! whether a position is valid depends only on the stages before the sink.
+//! The stride places elements in memory, and whether a position is valid depends only on the
+//! stages before the sink.
 //!
 //! @section kwk_dev_accessor_parametric Parametric sinks
 //!
@@ -279,9 +203,11 @@
 //! contains bit \f$t\f$ of every axis that has more than \f$t\f$ bits, with the last of these
 //! axes at the lowest bit. The groups follow one another from bit 0 without a gap. With \f$d\f$
 //! axes of the same extent, bit \f$t\f$ of the coordinate \f$p_k\f$ is therefore bit
-//! \f$t\,d + (d - 1 - k)\f$ of the slot. In a table of 2 by 8, the position \f$(i, j)\f$ is at
-//! slot \f$2\,i_0 + j_0 + 4\,j_1 + 8\,j_2\f$, where \f$j_t\f$ is bit \f$t\f$ of \f$j\f$: the
-//! position \f$(1, 5)\f$ is at slot \f$2 + 1 + 8 = 11\f$.
+//! \f$t\,d + (d - 1 - k)\f$ of the slot.
+//!
+//! In a 2-by-8 table, the position \f$(i, j)\f$ is at slot
+//! \f$2\,i_0 + j_0 + 4\,j_1 + 8\,j_2\f$, where \f$j_t\f$ is bit \f$t\f$ of \f$j\f$: the position
+//! \f$(1, 5)\f$ is at slot \f$2 + 1 + 8 = 11\f$.
 //!
 //! `kwk::hilbert` follows the Hilbert curve of a square table, whose two extents are the same
 //! power of two \f$n\f$. With row 0 at the top and column 0 on the left, the curve visits the
@@ -292,13 +218,9 @@
 //! \f$(0, n - 1)\f$.
 //!
 //! Both curves map the positions of a table of \f$N\f$ elements one to one onto the slots 0 to
-//! \f$N - 1\f$. The slots of a table of 4 by 4, row by row, are:
+//! \f$N - 1\f$. The slots of a 4-by-4 table, row by row, are:
 //!
 //! @htmlinclude[block] developer/accessor-curves.svg
-//!
-//! Both sinks check the condition on extents with a `KIWAKU_ASSUME`, and check that the largest
-//! slot fits in a `std::size_t`. A `static_assert` in `kwk::hilbert` refuses shapes that do not
-//! contain exactly two extents. Neither sink checks that coordinates are below the extents.
 //!
 //! Curves are defined over the shape of the table they order, so slices of that table cannot
 //! compute slots from their own shape. A slice therefore stores the extents of the table in its
@@ -309,12 +231,13 @@
 //! Six limits apply to collections with a parametric sink, each enforced by a constraint or by a
 //! `static_assert`:
 //!
-//! - partial indices, such as `m[1]` on a table of rank 2, are refused.
-//! - slices are refused when the elements are records, when a finder addresses them, and on a
-//!   temporary table.
+//! - partial indices, such as `m[1]` on a two-axis table, are refused.
+//! - slices are refused when the elements are records, when a finder addresses them, and when the
+//!   table is a temporary.
 //! - `kwk::get<I>` is refused.
 //! - views built over them with `kwk::offset`, or with another shape and no stride, are refused.
-//! - a slice is the source of neither a table nor a view that names a shape with `kwk::of_shape`.
+//! - a table cannot be built from a slice, and neither can a view that names a shape with
+//!   `kwk::of_shape`.
 //! - tables of records cannot be filled from a source.
 //!
 //! @section kwk_dev_accessor_finder Finder
@@ -323,22 +246,15 @@
 //! selected by the option `kwk::finder`, and never stages: reading a key calls
 //! `finder().resolve(key)` and does not call the pipeline.
 //!
-//! `kwk::associative(keys, fallback)` builds the only finder that the library defines, a
-//! `kwk::__::lookup<Key, N>`, which stores an array of \f$N\f$ keys and the fallback slot.
-//! `resolve` compares the key to each stored key in turn with `==`, and returns the rank of the
-//! first equal one, or the fallback when none is equal. Key \f$i\f$ therefore designates the
-//! element at slot \f$i\f$. The key is the first index given to `operator[]`, which may be a
-//! floating value.
+//! `kwk::associative(keys, fallback)` builds the only finder that the library defines. That finder
+//! is a `kwk::__::associative_option` over a `kwk::__::lookup`, and the builder checks it against
+//! the collection with `kwk::__::check_finder`.
 //!
-//! The builder checks each `lookup` against the collection: there are at most as many keys as
-//! elements, which a `static_assert` checks for static shapes and a `KIWAKU_ASSUME` otherwise, and
-//! the fallback is the slot of an element. Views over associative collections keep the finder of
-//! their source, and cannot take `kwk::offset`.
+//! @section kwk_dev_accessor_read Element access
 //!
-//! @section kwk_dev_accessor_read Read of an element
-//!
-//! Calling `operator[]` with as many indices as axes reads one element, through one of five
-//! paths selected at compile time, the first row that applies:
+//! Calling `operator[]` with as many indices as axes reads one element through one of five paths.
+//! The path is selected at compile time as the first of the five paths whose condition holds for
+//! the collection:
 //!
 //! | Collection | Slot or coordinates | Read |
 //! |------------|---------------------|------|
@@ -348,27 +264,29 @@
 //! | of records in blocks | `locate` | the topology at the coordinates, axis by axis |
 //! | any other | `resolve` | the topology at the slot |
 //!
-//! AoSoA tables take the fourth path. The byte step of a field is not a linear function of the
-//! slot there, and the [record](@ref kwk_dev_record_trivialization) is read from the coordinates
-//! and the stride, as the sum of one byte step per axis.
+//! AoSoA tables take the fourth path. In such a table, the byte step of a field is not a linear
+//! function of the slot. The address of a [record](@ref kwk_dev_record_trivialization) is computed
+//! from the coordinates and the stride instead, as the sum of one byte step per axis.
 //!
 //! @section kwk_dev_accessor_extension New stage
 //!
-//! New continuous stages are callables `(position, shape)` given to `kwk::continuous`. New
-//! boundaries are either rules `(t, n)` given to `kwk::halo`, or classes that define
+//! New continuous stages are callables `(position, shape)` given to `kwk::continuous`.
+//!
+//! New boundaries are either rules `(t, n)` given to `kwk::halo`, or classes that define
 //! `operator()(position, shape)` and `domain(shape)`, and that specialize
-//! `kwk::__::is_restriction_leaf_v` or `kwk::__::is_extension_leaf_v`. An object `rule` of such
-//! a class is given as `kwk::boundary = kwk::bounds(rule)`. The rules of the library apply a
-//! function `(t, n)` to each coordinate with `kwk::__::map_zipped(position, shape, f)`, defined
-//! in `recursion.hpp`, which keeps the nesting of the position.
+//! `kwk::__::is_restriction_leaf_v` or `kwk::__::is_extension_leaf_v`. In the library's own
+//! boundary classes, `operator()` applies a rule of this form to each coordinate with
+//! `kwk::__::map_zipped`. An object `rule` of a new boundary class is given as
+//! `kwk::boundary = kwk::bounds(rule)`.
 //!
 //! New sinks are classes that define `operator()` and specialize `kwk::is_traversal_v`, given to
 //! `kwk::traversal`. Sinks that compute the slot from the shape also specialize
-//! `kwk::is_parametric_v`. A sink returns a distinct slot for each position of the shape, below
-//! the number of slots of the collection, which is `stride.cosize(shape)` in a table.
+//! `kwk::is_parametric_v`. A sink returns a distinct slot for each position of the shape, and
+//! every slot is below the collection's slot count. In a table, that count is
+//! `stride.cosize(shape)`.
 //!
-//! The sink `snake_t` orders a table of rank 2 row by row, reading odd rows from the last column
+//! The sink `snake_t` orders a two-axis table row by row, reading odd rows from the last column
 //! to the first. A table built over the values 0 to 5 with this sink stores them in slot order,
-//! so the second row reads 5, 4, 3.
+//! so the second row contains 5, 4, 3.
 //!
 //! @include doc/developer/stage.cpp

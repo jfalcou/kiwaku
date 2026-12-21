@@ -24,10 +24,21 @@ namespace kwk
       @ingroup kiwaku_developer_accessor
       @brief The affine sink of a pipeline
 
-      The sink is the one of a collection built without `kwk::traversal`. Its call operator takes
-      a position with integral coordinates and a stride, and returns the slot: the sum of the
-      products of each flattened coordinate by the flattened step of its axis, each factor
-      converted to `kwk::config::position_type`. The sink never reads the shape.
+      The sink is used by a collection built without `kwk::traversal`. Its call operator takes a
+      position with integral coordinates and a stride, and returns the dot product of the
+      flattened coordinates and the stride steps. The shape is never read. `kwk::affine` is the
+      object of the class, and `kwk::is_traversal_v` is true for it.
+
+      `kwk::pipeline::resolve` calls the sink with the coordinates that `kwk::pipeline::locate`
+      returns, unless the pipeline contains this sink and a base alone, in which case the slot is
+      computed without a call.
+
+      Each factor is converted to `kwk::config::position_type` before the product. With the
+      default `std::size_t`, a negative coordinate in a halo or a negative step gives the signed
+      sum modulo \f$2^{64}\f$.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp affine_t
     **/
     //==================================================================================================================
     struct affine_t

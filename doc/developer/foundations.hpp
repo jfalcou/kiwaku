@@ -9,9 +9,10 @@
 
 //! @page kwk_dev_foundations Mathematical foundations
 //!
-//! The names of the components of **KIWAKU**, such as fiber, bundle, section, and trivialization,
-//! come from two theories: the containers of type theory and the fiber bundles of geometry. Each
-//! component is named after a notion of these theories, whose definitions are the standard ones.
+//! The component names of **KIWAKU** come from two theories: the containers of type theory and the
+//! fiber bundles of geometry. Fiber, bundle, section, and trivialization are among these names.
+//! Each component is named after a notion of one of these theories. These notions are defined as
+//! in the [references](@ref kwk_dev_foundations_references).
 //!
 //! @section kwk_dev_foundations_categories Categories and functors
 //!
@@ -23,10 +24,16 @@
 //!
 //! @section kwk_dev_foundations_containers Containers
 //!
-//! A strictly positive type is built from constant types \f$K\f$, type variables \f$X_i\f$, sums
-//! \f$U + V\f$, products \f$U \times V\f$, exponentials by a constant \f$K \Rightarrow U\f$, and
-//! the fixed points \f$\mu X.U\f$ and \f$\nu X.U\f$. Lists, arrays, matrices, and trees are
-//! strictly positive types.
+//! A strictly positive type is built from the following types and operations:
+//!
+//! - constant types \f$K\f$.
+//! - type variables \f$X_i\f$.
+//! - sums \f$U + V\f$.
+//! - products \f$U \times V\f$.
+//! - exponentials by a constant \f$K \Rightarrow U\f$.
+//! - the fixed points \f$\mu X.U\f$ and \f$\nu X.U\f$.
+//!
+//! Lists, arrays, matrices, and trees are strictly positive types.
 //!
 //! A container \f$S \triangleright P\f$ is a set of shapes \f$S\f$ with, for each shape
 //! \f$s \in S\f$, a set of positions \f$P(s)\f$. Its extension is the functor
@@ -40,16 +47,16 @@
 //! position of that shape. Every strictly positive type is the extension of a container (Abbott,
 //! Altenkirch, and Ghani, 2005).
 //!
-//! A **KIWAKU** collection is such an element. Its shape is a tuple of extents
-//! \f$s = (n_0, \dots, n_{d-1})\f$, its positions are the points of a box,
+//! A **KIWAKU** collection is such an element:
 //!
-//! \f[
-//!   P(s) = \{0, \dots, n_0 - 1\} \times \dots \times \{0, \dots, n_{d-1} - 1\},
-//! \f]
+//! - its shape is a tuple of extents \f$s = (n_0, \dots, n_{d-1})\f$.
+//! - its positions are the points of the box
+//!   \f$P(s) = \{0, \dots, n_0 - 1\} \times \dots \times \{0, \dots, n_{d-1} - 1\}\f$.
+//! - its element type \f$X\f$ is its kind.
+//! - it has \f$|P(s)| = \prod_k n_k\f$ elements.
 //!
-//! and \f$X\f$ is its kind, the type of its elements. The number of elements is
-//! \f$|P(s)| = \prod_k n_k\f$. **KIWAKU** builds its collections without the fixed points, so no
-//! collection type refers to itself: the library calls such a type non-self-referential.
+//! **KIWAKU** builds its collections without the fixed points, so no collection type refers to
+//! itself. Such a type is non-self-referential.
 //!
 //! When the kind is a product \f$X = X_0 \times \dots \times X_{n-1}\f$, the extension has two
 //! isomorphic forms,
@@ -59,8 +66,8 @@
 //!   \ \cong\ \prod_{p \in P(s)} X_0 \times \dots \times \prod_{p \in P(s)} X_{n-1}.
 //! \f]
 //!
-//! The left side is an array of structures, and the right side a structure of arrays. The storage
-//! order of a collection chooses between them, or a blocked form between the two.
+//! The left side is an array of structures, and the right side a structure of arrays. A
+//! collection's storage order selects one of them, or a blocked form between the two.
 //!
 //! @section kwk_dev_foundations_bundles Fiber bundles
 //!
@@ -76,9 +83,12 @@
 //! \f$\varphi\f$ is a local trivialization. The bundle is trivial when \f$E = B \times F\f$. A
 //! bundle that is not trivial is twisted: the M&ouml;bius band over the circle is the usual
 //! example. A section is a map \f$\sigma : B \to E\f$ with \f$\pi \circ \sigma = \mathrm{id}_B\f$,
-//! which chooses one point of the fiber over each point of the base. A vector bundle is a bundle
-//! whose fiber is a vector space. A fibered category generalizes a bundle to a family of objects
-//! that varies over a base category.
+//! which assigns to each point of the base one point of the fiber over it.
+//!
+//! A vector bundle is a bundle whose fiber is a vector space.
+//!
+//! A fibered category generalizes a bundle to a family of objects that varies over a base
+//! category.
 //!
 //! @section kwk_dev_foundations_sheaves Presheaves and sheaves
 //!
@@ -99,44 +109,46 @@
 //!   \mathcal{F}_p = \varinjlim_{p \in U} \mathcal{F}(U),
 //! \f]
 //!
-//! and its elements are germs. A site is a category with a Grothendieck topology, which states
-//! which families of morphisms are covers. On a site, the sheaf condition is descent along the
-//! covering families.
+//! and its elements are germs.
+//!
+//! A site is a category with a Grothendieck topology. This topology defines which families of
+//! morphisms are covers. On a site, the sheaf condition is descent along the covering families.
 //!
 //! @section kwk_dev_foundations_components Notion of each component
 //!
-//! | Component | Notion | Reading |
-//! |-----------|--------|---------|
-//! | shape | the shape \f$s\f$ of a container | its extents define the box of positions \f$P(s)\f$ |
-//! | kind | the type \f$X\f$ of a container, the fiber \f$F\f$ of a bundle | the type of the value at each position |
-//! | storage | the memory of the base space | the bytes of a region, without any structure |
-//! | block levels | the structure of the base space | the numbers of elements at which the fields of a record alternate in the region |
-//! | layout | a local trivialization | the box \f$U\f$ of the positions and the stride, the linear map from \f$U\f$ to the slots of the region |
-//! | fiber | the fiber \f$X_I\f$ of the bundle of one field | the type of a field and the byte at which its values start |
-//! | bundle | a product of fibers | the fibers of the fields of a record |
-//! | collection | a section | one value of the kind at each position |
-//! | view | the restriction of a section | the same values over a box \f$U' \subseteq U\f$ |
-//! | `kwk::get<I>` | the projection onto the fiber \f$X_I\f$ | the field \f$I\f$ of each element |
-//! | accessor | a map from \f$\mathbb{Z}^d\f$ or \f$\mathbb{R}^d\f$ into \f$P(s)\f$ | a position outside the box, or a real one, resolved to a position of the box |
-//! | builder | gluing | one collection assembled from options that agree |
+//! | Component | Entity | Notion | Reading |
+//! |-----------|--------|--------|---------|
+//! | shape | `kwk::__::shape_t` | the shape \f$s\f$ of a container | its extents define the box of positions \f$P(s)\f$ |
+//! | kind | `kwk::__::kind_option` | the type \f$X\f$ of a container, the fiber \f$F\f$ of a bundle | the type of the value at each position |
+//! | storage | `kwk::__::blob_t` | the memory of the base space | the bytes of a region, without any structure |
+//! | block levels | `kwk::__::region_t` | the structure of the base space | the numbers of elements at which the fields of a record alternate in the region |
+//! | layout | `kwk::__::layout_t` | a local trivialization | the box \f$U\f$ of the positions and the stride, the linear map from \f$U\f$ to the slots of the region |
+//! | fiber | `kwk::__::fiber_t` | the fiber \f$X_I\f$ of the bundle of one field | the type of a field and the byte at which its values start |
+//! | bundle | `kwk::__::bundle_t` | a product of fibers | the fibers of the fields of a record |
+//! | collection | `kwk::collection` | a section | one value of the kind at each position |
+//! | view | `kwk::view` | the restriction of a section | the same values over a box \f$U' \subseteq U\f$ |
+//! | field view | `kwk::get` | the projection onto the fiber \f$X_I\f$ | the field \f$I\f$ of each element |
+//! | accessor | `kwk::pipeline` | a map from \f$\mathbb{Z}^d\f$ or \f$\mathbb{R}^d\f$ into \f$P(s)\f$ | a position outside the box, or a real one, resolved to a position of the box |
+//! | builder | `kwk::builder` | gluing | one collection assembled from options that agree |
 //!
 //! Four names depart from the notion they come from:
 //!
-//! - the base space of the library is the region of memory with its block levels, which every
-//!   layout of a table reads. In the bundle of a collection, the points of \f$B\f$ are the
-//!   positions \f$P(s)\f$, and the region stores the value of the section at each position.
+//! - the library's base space is the memory region with its block levels, and every table
+//!   layout maps positions into this region. In a collection's bundle, the points of \f$B\f$ are
+//!   the positions \f$P(s)\f$, and the region stores the value of the section at each position.
 //! - a `kwk::fiber` describes one field of a record, by its type \f$X_I\f$ and the byte at which
-//!   its values start, whereas the fiber \f$F\f$ of the bundle of a collection is its kind \f$X\f$.
-//! - a layout is the part of a trivialization that maps the box into the region. The bytes of
-//!   each field come from the functions of `kiwaku/utility/topology/trivialization.hpp`, which
-//!   the bundle and the region call.
-//! - the topology of a collection is the fiber of a scalar kind or the bundle of a record, which
-//!   maps a slot to bytes: it defines no family of open sets.
+//!   its values start, whereas the fiber \f$F\f$ of a collection's bundle is the kind \f$X\f$ of
+//!   this collection.
+//! - a layout is the part of a trivialization that maps the box into the region. The functions of
+//!   `kiwaku/utility/topology/trivialization.hpp` compute the byte offsets of each field, and the
+//!   bundle and the region call these functions.
+//! - a collection's topology is the fiber of a scalar kind or the bundle of a record, which maps a
+//!   slot to bytes: it defines no family of open sets.
 //!
 //! @section kwk_dev_foundations_scope Part of the theory the library implements
 //!
-//! Every field of a record shares the shape of its collection, so the bundle of a collection is
-//! trivial: \f$E = P(s) \times X\f$, with one fiber type over every position. A collection whose
+//! Every record field shares the shape of its collection, so each collection's bundle is trivial:
+//! \f$E = P(s) \times X\f$, with one fiber type over every position. A collection whose
 //! fields have shapes of their own, a jagged array for instance, is a sheaf that is not a trivial
 //! bundle, and the library does not implement it.
 //!

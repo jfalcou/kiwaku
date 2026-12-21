@@ -60,8 +60,23 @@ namespace kwk::__
   template<kwk::concepts::pointer... P>
   tuple_option(kumi::tuple<P...>) -> tuple_option<kumi::tuple<P...>>;
 
-  //! @ingroup kiwaku_developer_builder
-  //! @brief Returns the pointers of a source with one pointer per field, as a `kumi::tuple`
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief Returns the pointers of a source with one pointer per field, as a `kumi::tuple`
+
+    `tuple_option` is the source option of a `kumi::tuple` of pointers, one per field of a record.
+    The builder calls `source_pointer` without a qualifier on the source option of a bag, and
+    argument-dependent lookup selects this overload. A view's storage starts at the first pointer,
+    and a table copies each field from its pointer.
+
+    @param source the source option.
+    @return the pointers, in field order.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp source_pointer_tuple
+  **/
+  //====================================================================================================================
   template<typename POINTERS> constexpr auto source_pointer(tuple_option<POINTERS> const& source)
   {
     return source.data();

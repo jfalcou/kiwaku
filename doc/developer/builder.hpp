@@ -10,8 +10,8 @@
 //! @page kwk_dev_builder Builder
 //!
 //! `kwk::builder` turns a bag of options into a collection. Options are the settings given to a
-//! factory, such as `kwk::source = data`, and the bag is the `kwk::options` object that gathers
-//! all the options of a call. The three factories each build a bag and pass it to the builder:
+//! factory, such as `kwk::source = data`. The bag is the `kwk::options` object that contains all
+//! the options of a call. The three factories each build a bag and pass it to the builder:
 //!
 //! | Factory | Bag given to `kwk::builder` |
 //! |---------|-----------------------------|
@@ -22,42 +22,39 @@
 //! The builder only reads the bag, never the factory that built it. A bag that contains
 //! `kwk::allocator` or `kwk::__::deduce_allocator` is an owning bag: the builder allocates a
 //! region for it and then fills that region. Any other bag produces a collection that either reads
-//! the memory of the source or computes each element with the callable. Two more overloads of
-//! `kwk::table` take an initializer list of one or two levels as their first argument.
+//! the source memory or computes each element with the callable.
+//!
+//! Two more overloads of `kwk::table` take an initializer list of one or two levels as their first
+//! argument.
 //!
 //! With `float data[6]`, the call `kwk::table(kwk::source = data, kwk::shape {2_c, 3_c})` is
 //! processed as follows:
 //!
 //! @htmlinclude[block] developer/builder-call.svg
 //!
-//! Because the builder looks up every option by identifier, the order of the options in a call has
-//! no effect on the type of the collection. In terms of the
+//! Because the builder looks up every option by identifier, the option order in a call has no
+//! effect on the collection type. In terms of the
 //! [mathematical foundations](@ref kwk_dev_foundations), the builder performs the gluing: it
 //! assembles a single collection from options that agree.
 //!
 //! `kiwaku/settings/options.hpp` defines the bag, and `kiwaku/detail/settings.hpp` the type that a
-//! lookup returns. Each option is declared in a header of `kiwaku/settings`, and each type of
-//! source in a header of `kiwaku/settings/source`. The builder is implemented in
+//! lookup returns. Each option is declared in a header of `kiwaku/settings`, and each source type
+//! in a header of `kiwaku/settings/source`. The builder is implemented in
 //! `kiwaku/container/builder.hpp`, and the factories in `table.hpp`, `view.hpp`, and
 //! `generator.hpp` of the same folder.
 //!
 //! @section kwk_dev_builder_options Options
 //!
-//! Options are implemented as `kumi::field` objects, which pair a value with the identifier that a
-//! bag uses to find it. Identifiers are empty objects whose classes derive from
-//! `kumi::identifier`, such as `kwk::source` (of type `kwk::__::source_id`). Their `operator=`
-//! returns the `kumi::field`, so the expression `kwk::source = data` assigns nothing.
+//! Options are implemented as `kumi::field` objects, which pair a value with an identifier. A
+//! lookup in a bag selects the field by this identifier. Identifiers are empty objects whose
+//! classes derive from `kumi::identifier`, such as `kwk::source` (of type `kwk::__::source_id`).
+//! Their `operator=` returns the `kumi::field`, so the expression `kwk::source = data` assigns
+//! nothing.
 //!
 //! Some values are their own `kumi::field`, and they can be passed to a factory without any
 //! identifier. For example, `kwk::shape {2_c, 3_c}` is identified by `kwk::of_shape`, and
 //! `kwk::of_shape = kwk::shape {2_c, 3_c}` produces the same option. The class of such a value
-//! declares the aliases `type`, `identifier_type`, and `label_type`, a static function `label()`,
-//! and an `operator()` that takes the identifier and returns the object.
-//!
-//! A class obtains these five members by deriving from
-//! `kwk::__::self_property<Derived, Id, Element>`, which `kiwaku/detail/self_property.hpp`
-//! defines. `Derived` is the class itself, `Id` is the class of its identifier, and `Element` is
-//! its alias `element_type`, which defaults to `Derived`.
+//! derives from `kwk::__::self_property`, which gives it the members of a `kumi::field`.
 //!
 //! | Option | Value after `=` | Values given without `=` | Selects | Without the option |
 //! |--------|-----------------|--------------------------|---------|--------------------|
@@ -75,14 +72,15 @@
 //! | `kwk::callable` | a callable of one `kwk::config::position_type` | | the generator | no callable |
 //! | `kwk::offset` | an integer | | the first slot of a view or of a table over a collection | the slot 0 |
 //!
-//! `kwk::order::row_major` and `kwk::order::soa` are two objects of one type,
-//! `kwk::storage_order_option<kwk::__::row_major_mapping, kwk::soa>`, so a table of records built
-//! without `kwk::storage_order` is in SoA. `kwk::order::column_major` and `kwk::order::aos` are
-//! two objects of `kwk::storage_order_option<kwk::__::column_major_mapping, kwk::aos>`. In a
-//! [storage order](@ref kwk_dev_layout_order), the mapping orders the axes in memory and the
-//! interleaving groups the fields of a record.
+//! In a [storage order](@ref kwk_dev_layout_order), the mapping orders the axes in memory and the
+//! interleaving groups the fields of a record. `kwk::order::row_major` and `kwk::order::soa` are
+//! two objects of `kwk::storage_order_option<kwk::__::row_major_mapping, kwk::soa>`, and
+//! `kwk::order::column_major` and `kwk::order::aos` are two objects of
+//! `kwk::storage_order_option<kwk::__::column_major_mapping, kwk::aos>`. Since
+//! `kwk::order::row_major` is the default storage order, a table of records built without
+//! `kwk::storage_order` is in SoA.
 //!
-//! The builder also reads six other options that a call does not need:
+//! The builder also reads six other options, which are optional in a call:
 //!
 //! | Option | Value | Written by |
 //! |--------|-------|------------|
@@ -95,76 +93,25 @@
 //!
 //! @section kwk_dev_builder_bag Bag
 //!
-//! ```{.unparsed}
-//! template<int Flags, kumi::concepts::product_type Values> struct options : Values;
-//! ```
+//! The bag is a `kwk::options`, which derives from the `kumi::record` of its options and contains
+//! no other data. A call with two options of the same identifier does not compile.
+//! `bag.contains(id)` is `true` when the bag has the option of the identifier `id`, and `bag[id]`
+//! and `kwk::get<id>(bag)` return a `kwk::__::maybe`, which contains the value of the option or
+//! nothing.
 //!
-//! The options are stored in the `kumi::record` named `Values`. The bag derives from this record
-//! and contains no other data. `Flags` is a bitfield reserved for the options that are flags, one
-//! bit per class derived from `kwk::__::enumerated`. Since the library does not define any such
-//! class, `Flags` equals 0 in every bag it builds.
+//! For an option with a default, the builder calls the member `value_or` or `or_else` of
+//! `kwk::__::maybe`. For an optional component, it calls the member `as_tuple` of
+//! `kwk::__::maybe`. `as_tuple` gives a tuple of one component or of none, and `kumi::cat` appends
+//! this tuple to the component pack.
 //!
-//! The constructor only accepts `kumi::field` arguments, and the type of the bag is selected by
-//! two deduction guides:
-//!
-//! - When all the options have different identifiers, the bag is deduced as a
-//!   `kwk::options<Flags, Values>` in which `Values` contains one member per option.
-//! - When two options share an identifier, the bag is deduced as a
-//!   `kwk::options<-1, kumi::tuple<...>>`. This specialization contains a `static_assert` that
-//!   fails with the message `Duplicate setting in options definition`.
-//!
-//! A bag can be read with three expressions, which all take an identifier `id`:
-//!
-//! | Expression | Result |
-//! |------------|--------|
-//! | `bag.contains(id)` | `true` when the bag has the option, as a constant expression |
-//! | `bag[id]` | a `kwk::__::maybe<T>` around the value of the option, or a `kwk::__::maybe<void>` |
-//! | `kwk::get<id>(bag)` | the result of `bag[id]` |
-//!
-//! For an option written `id = x`, the value is what the `kumi::field` stores. An option that is
-//! its own `kumi::field` is returned directly as the value.
-//!
-//! `kwk::__::maybe<T>` stores the value in a member named `value`, and is empty when `T` is
-//! `void`. The static constant `has_value` indicates whether the option is present, so the builder
-//! can branch on it in an `if constexpr`:
-//!
-//! | Member | Option present | Option absent |
-//! |--------|----------------|---------------|
-//! | `has_value` | `true` | `false` |
-//! | `value_or(u)` | `value` | `u` |
-//! | `or_else(f)` | a `maybe` around `value` | a `maybe` around `f()` |
-//! | `transform(f)` | a `maybe` around `f(value)` | a `maybe<void>` |
-//! | `as_tuple()` | `kumi::tuple {value}` | `kumi::tuple<> {}` |
-//!
-//! `or_else` only instantiates the call to `f` when the option is absent, so a computed default is
-//! neither instantiated nor evaluated for an option that is present. The builder reads the options
-//! in three different forms:
-//!
-//! ```{.unparsed}
-//! get<kwk::storage_order>(bag).value_or(kwk::order::row_major)
-//! get<kwk::of_stride>(bag).or_else([&] { return kwk::to_stride(shp, order); }).value
-//! get<kwk::finder>(bag).as_tuple()
-//! ```
-//!
-//! The third form produces a tuple that contains either one component or none, which can then be
-//! appended to the pack by `kumi::cat`.
-//!
-//! `kwk::right_merge(left, right)` returns a bag that contains the options of `left` whose
-//! identifiers are absent from `right`, followed by all the options of `right`. Options of `right`
-//! therefore replace those of `left` that have the same identifier. For example, if `left`
-//! contains the shape \f$(2, 3)\f$, the order `column_major`, and the kind `int`, and if `right`
-//! contains the shape \f$(4, 5)\f$ and the order `row_major`, then the result contains the kind
-//! `int`, the shape \f$(4, 5)\f$, and the order `row_major` (in that order).
-//!
-//! `kwk::left_merge(left, right)` is equivalent to `kwk::right_merge(right, left)`, and
-//! `kwk::__::strip_fields<Ids...>(bag)` returns the bag without the options that `Ids` identify.
+//! `kwk::right_merge` and `kwk::left_merge` merge two bags, and `kwk::__::strip_fields` removes
+//! from a bag the options of some identifiers.
 //!
 //! @section kwk_dev_builder_sources Sources
 //!
 //! The expression `kwk::source = x` calls `kwk::config::preprocess_source<T>::from(x)`, with `T`
-//! deduced by the forwarding reference of `operator=` (`X&` for an lvalue, `X` for an rvalue).
-//! Because the primary template does not define `from`, `operator=` is deleted for any type that
-//! lacks a specialization: `kwk::source = l` fails to compile when `l` is a `std::list<int>`.
+//! the type that the assignment of `kwk::__::source_id` deduces from `x`. A type without a
+//! specialization of `kwk::config::preprocess_source` is not a source.
 //!
 //! `from` returns the base bag of the source, which contains three options: the source option
 //! (which stores the pointer), `kwk::kind`, and `kwk::of_shape`. The expression `kwk::source = x`
@@ -179,12 +126,12 @@
 //! | an initializer list given to `kwk::table` | the type of its innermost elements | its nesting, computed by the builder | none |
 //! | a collection | the kind of the collection | the shape of the collection | its `storage().data()` |
 //!
-//! An `int[10]` produces the shape \f$(10)\f$, and a `std::vector<int>` of four elements the shape
-//! \f$(4)\f$. The list `{1, 2, 3, 4, 5}` produces the shape \f$(5)\f$, and
-//! `{{1, 2, 3}, {4, 5, 6}}` the shape \f$(2, 3)\f$. Although the extent of an array is a constant
-//! of its type, the base bag still stores it at run time. A table built over a `float[6]` without
-//! a shape therefore has a heap region, and adding `kwk::shape {6_c}` to the call gives it a
-//! static shape.
+//! An `int[10]` produces the shape \f$(10)\f$, and a `std::vector<int>` of four elements produces
+//! the shape \f$(4)\f$. The list `{1, 2, 3, 4, 5}` produces the shape \f$(5)\f$, and the list
+//! `{{1, 2, 3}, {4, 5, 6}}` produces the shape \f$(2, 3)\f$. Although the extent of an array is a
+//! constant of its type, the base bag still stores it at run time. A table built over a
+//! `float[6]` without a shape therefore has a heap region, and adding `kwk::shape {6_c}` to the
+//! call gives it a static shape.
 //!
 //! If the pointee is `const`, the kind is `const` as well and the collection is read-only.
 //!
@@ -192,28 +139,18 @@
 //! `kwk::table` build the base bag of a list with `kwk::__::make_il_source`, so a view cannot be
 //! built over a list.
 //!
-//! The specialization for collections returns a `kwk::__::collection_source_option`, which stores
-//! a pointer to the collection instead of a base bag. The base bag is requested later, when the
-//! builder runs and calls the member `options()` of the collection.
+//! A collection gives a `kwk::__::collection_source_option` in place of a base bag, and the
+//! builder takes the base bag from the collection.
 //!
-//! The builder reads four things from a source:
+//! The builder reads four properties from a source:
 //!
-//! - The pointer, obtained by calling `source_pointer(option)` on the source option, which
-//!   argument-dependent lookup finds in the namespace of the class of this option. The function
-//!   takes the option by reference to `const`, and returns a typed pointer to the first element,
-//!   or a `kumi::tuple` of such pointers, one per field. The builder converts the pointer to a
-//!   pointer to bytes, and the storage is read-only when the pointee is `const`.
-//! - The number of elements, read from a member function `size()` or from a static member `size`
-//!   of the class of the source option. The options of ranges and of arrays define such a member.
-//!   `kwk::__::pointer_option` and the option of a tuple of pointers do not, and the builder then
-//!   skips the checks on the size.
-//! - `kwk::__::expiring_source_v`, a variable template that is false unless it is specialized for
-//!   the class of the source option. The library sets it to true for an rvalue that owns its
-//!   elements (an rvalue `std::vector`, a temporary table, or a slice of a temporary table). The
-//!   constraint of the builder refuses such a source unless the bag is an owning bag, so
-//!   `kwk::view(kwk::source = std::move(v))` fails to compile whereas the same call to
-//!   `kwk::table` compiles. An rvalue `std::span` is a borrowed range and is accepted by both
-//!   factories.
+//! - The pointer: a pointer to the first element, or a `kumi::tuple` of one pointer per field. The
+//!   `source_pointer` overload for the source option class returns it, and the builder converts
+//!   it to a pointer to bytes.
+//! - The number of elements: the member `size` of the source option class. Without this member,
+//!   the builder checks no size.
+//! - Whether the source is a temporary that owns its elements: the trait
+//!   `kwk::__::expiring_source_v`. Such a source is valid only in an owning bag.
 //! - `kwk::kind` and `kwk::of_shape`, taken from the base bag.
 //!
 //! A new type can be used as a source once `kwk::config::preprocess_source` is specialized for it
@@ -221,35 +158,35 @@
 //! template. A source of the library has its header in `kiwaku/settings/source`, included by
 //! `kiwaku/settings/source.hpp`, and its unit tests in `test/unit/settings/source.cpp`.
 //!
-//! The source option of this base bag is an option of the library or a new class:
+//! The source option of this base bag is either an option that the library defines or an object
+//! of a new class:
 //!
-//! - `kwk::__::pointer_option<P>`, defined in `pointer_source.hpp`, stores one pointer of type
-//!   `P`. `kwk::__::pointer_option {p}` deduces `P` from the pointer `p`, which may point to a
-//!   `const` type. This option has no size, and `expiring_source_v` is false for it.
+//! - The library defines `kwk::__::pointer_option<P>` in `pointer_source.hpp`. This option stores
+//!   one pointer of type `P`, has no size, and never expires.
 //! - A new class is its own `kumi::field`, identified by `kwk::__::source_id`: it derives from
 //!   `kwk::__::self_property<Class, kwk::__::source_id>`, or declares the five members itself. The
 //!   builder passes the object itself to `source_pointer`, so a class that derives from
-//!   `kumi::field<kwk::__::source_id, T*>` is not a source option. The namespace of the class
-//!   contains its `source_pointer` overload. The member `size` and the specialization of
-//!   `expiring_source_v` are optional.
+//!   `kumi::field<kwk::__::source_id, T*>` is not a source option. The `source_pointer` overload
+//!   for the class is declared in the class's namespace. The member `size` and the specialization
+//!   of `expiring_source_v` are optional.
 //!
-//! The class `grid` stores six `float`. `preprocess_source` is specialized for `grid&` (the type
-//! deduced for an lvalue), and the base bag it returns contains a `kwk::__::pointer_option` and
-//! the shape \f$(2, 3)\f$. A view over a `grid` therefore needs no shape, whereas the shape passed
-//! to the table replaces the shape of the base bag. The view reads the cells of the `grid` and the
-//! table owns a copy of them, so writing through the view modifies `cells[3]` and leaves the table
-//! unchanged. Because the rvalue case has no specialization, `kwk::source = grid {}` fails to
-//! compile.
+//! The class `grid` stores six `float` values. `preprocess_source` is specialized for `grid&` (the
+//! type deduced for an lvalue), and the base bag it returns contains a `kwk::__::pointer_option`
+//! and the shape \f$(2, 3)\f$. A view over a `grid` therefore needs no shape, whereas the shape
+//! passed to the table replaces the base bag's shape.
+//!
+//! The view reads the cells of the `grid` and the table owns a copy of them, so writing through
+//! the view modifies `cells[3]` and leaves the table unchanged.
+//!
+//! `preprocess_source` has no specialization for a `grid` rvalue, so `kwk::source = grid {}` fails
+//! to compile.
 //!
 //! @include doc/developer/custom_source.cpp
 //!
-//! @section kwk_dev_builder_steps Steps of the builder
+//! @section kwk_dev_builder_steps Builder steps
 //!
-//! `kwk::builder` is an object of the empty class `kwk::__::builder_t`, whose members are all
-//! `static constexpr` functions. Two conditions constrain `operator()(bag)`: the bag must contain
-//! a source or a callable or be an owning bag, and an expiring source is only accepted in an
-//! owning bag. `kwk::view(kwk::of_shape = shp)` violates the first condition and therefore fails
-//! to compile.
+//! `kwk::builder` is an instance of `kwk::__::builder_t`. The static functions of this class
+//! perform the construction steps.
 //!
 //! @htmlinclude[block] developer/builder-functions.svg
 //!
@@ -259,70 +196,45 @@
 //! unchanged. The next two steps only apply to a
 //! [collection given as a source](@ref kwk_dev_builder_view).
 //!
-//! `derive_layout` returns four values. Each of them is read from the corresponding option of the
-//! merged bag or, when that option is absent, is set to the first default that exists:
+//! `derive_layout` computes four values of the merged bag:
 //!
-//! | Value | Function | Option | Defaults, in order |
-//! |-------|----------|--------|--------------------|
-//! | kind | `fold_kind` | `kwk::kind` | the result type of `kwk::callable`, then `kwk::real64` |
-//! | shape | `fold_shape` | `kwk::of_shape` | the nesting of an initializer list, then one extent `kwk::_` |
-//! | storage order | `derive_layout` | `kwk::storage_order` | `kwk::order::row_major` |
-//! | stride | `fold_stride` | `kwk::of_stride` | the canonical stride `kwk::to_stride(shape, order)` |
+//! - the kind, with `fold_kind`.
+//! - the shape, with `fold_shape`.
+//! - the stride, with `fold_stride`.
+//! - the storage order.
 //!
-//! An extent `kwk::_` that never receives a value equals 0: `kwk::generator(f)` called without a
-//! shape produces a collection that has one axis and no element. For a record kind, the first
-//! level of an initializer list enumerates the fields, so `fold_shape` removes this level from the
-//! shape.
+//! Each value is the option of the bag, or a default value when the bag does not contain this
+//! option.
 //!
 //! `make_collection` then uses these four values and the bag to build the components:
 //!
-//! | Component | Function | Read from the bag | Result |
-//! |-----------|----------|-------------------|--------|
-//! | accessor | `layout_part` | `kwk::__::pipeline`, else `kwk::continuous`, `kwk::boundary`, `kwk::traversal`, and `kwk::base_index` | the pipeline of the bag, else the one `make_view_accessor` assembles |
-//! | topology | `layout_part` | `kwk::topology` | the topology of the bag, else `kwk::make_topology<Kind, Order>(shape, stride)` |
-//! | axes | `layout_part` | `kwk::of_axes` | the axes of the bag, else `kwk::__::as_axes_t<Shape>` |
-//! | layout | `layout_part` | | `kwk::layout {shape, stride}` |
-//! | storage | `storage_part` | `kwk::allocator`, `kwk::__::deduce_allocator`, `kwk::source` | a `kwk::blob` |
-//! | region | `region_part` | `kwk::__::of_region` | the region of the bag, else a `kwk::__::region_t` built from the kind, the storage order, and the sink |
-//! | placement | `placement_part` | `kwk::__::placed` | the placement of the bag |
-//! | finder | `make_collection` | `kwk::finder` | the finder of the bag |
-//! | callable | `generator_part` | `kwk::callable` | the callable of the bag |
+//! | Component | Function | Read from the bag |
+//! |-----------|----------|-------------------|
+//! | accessor | `layout_part` | `kwk::__::pipeline`, else `kwk::continuous`, `kwk::boundary`, `kwk::traversal`, and `kwk::base_index` |
+//! | topology | `layout_part` | `kwk::topology` |
+//! | axes | `layout_part` | `kwk::of_axes` |
+//! | layout | `layout_part` | |
+//! | storage | `storage_part` | `kwk::allocator`, `kwk::__::deduce_allocator`, `kwk::source` |
+//! | region | `region_part` | `kwk::__::of_region` |
+//! | placement | `placement_part` | `kwk::__::placed` |
+//! | finder | `make_collection` | `kwk::finder` |
+//! | callable | `generator_part` | `kwk::callable` |
 //!
-//! `make_view_accessor` lists the stages in the type of the pipeline as the continuous stage, the
-//! boundary, the sink, then the base. The [accessor](@ref kwk_dev_accessor) runs them in another
-//! order, in which the base is subtracted before the boundary. `kwk::make_topology` returns a
-//! fiber for scalar kinds or a [bundle](@ref kwk_dev_record) for records.
+//! `make_view_accessor` places the stages in the pipeline type in the order continuous stage,
+//! boundary, sink, and base. The [accessor](@ref kwk_dev_accessor) runs them in another
+//! order, in which the base is subtracted before the boundary.
 //!
-//! `storage_part` leaves a function-backed bag without storage. A bag is function-backed when it
-//! contains `kwk::callable`, unless it is an owning bag that also contains `kwk::__::pipeline`.
-//! This exception corresponds to a table built over a generator, which copies the values the
-//! callable returns. For all other bags, `make_storage` selects the
-//! [backend of the storage](@ref kwk_dev_storage):
+//! A bag with `kwk::callable` is function-backed, except for the owning bag of a table built over
+//! a generator. `kwk::table(kwk::callable = f, shape)` has a function-backed bag, so it returns an
+//! object without storage, of the same type as `kwk::generator(f, shape)`. `storage_part` gives a
+//! function-backed bag no storage. For any other bag, `make_storage` selects the
+//! [storage backend](@ref kwk_dev_storage_selection). A table that stores six `float` values with
+//! `kwk::shape {2_c, 3_c}` uses a `kwk::blob<kwk::stack_allocator<24, 4>>` as storage, whereas
+//! with `kwk::shape {6}` (an extent only known at run time) it uses a
+//! `kwk::blob<kwk::heap_allocator>`.
 //!
-//! | Bag | Storage |
-//! |-----|---------|
-//! | owning, with `kwk::allocator = a` | `kwk::blob<A>`, with `A` the type of `a` |
-//! | owning, without `kwk::allocator`, static shape and stride, region of at most `kwk::config::stack_limit()` bytes | `kwk::blob<kwk::stack_allocator<bytes, alignment>>` |
-//! | owning, any other | `kwk::blob<kwk::heap_allocator>` |
-//! | not owning, pointee of `const` type | `kwk::blob<kwk::shallow_blob<false>>` at the pointer of the source |
-//! | not owning, any other pointee | `kwk::blob<kwk::shallow_blob<true>>` at the pointer of the source |
-//!
-//! `kwk::region_bytes<Kind, Order>(shape, stride)` computes the size of an owned region. When both
-//! the shape and the stride are static, this size is a constant, which is passed to
-//! `kwk::stack_allocator` as the first argument. `kwk::config::stack_limit()` returns 4096 by
-//! default. A table that stores 6 `float` with `kwk::shape {2_c, 3_c}` uses a
-//! `kwk::blob<kwk::stack_allocator<24, 4>>` as storage, whereas with `kwk::shape {6}` (an extent
-//! only known at run time) it uses a `kwk::blob<kwk::heap_allocator>`.
-//!
-//! If the call contains `kwk::allocator = a`, the blob receives a default-constructed allocator of
-//! the same type as `a` (not a copy of `a`). If the source provides a tuple of pointers, the
-//! storage starts at the first pointer.
-//!
-//! `region_part` only computes a region for record kinds, so a scalar kind receives none unless
-//! the bag contains `kwk::__::of_region`. For records, the region stores the block levels that
-//! `kwk::__::make_levels` computes from the shape and the stride. The slice of a collection read
-//! along a curve gives its region in the bag, with the table shape as extents. The
-//! [base space](@ref kwk_dev_base_space) defines both.
+//! `region_part` gives the region for a collection of records. The
+//! [base space](@ref kwk_dev_base_space) defines the block levels of this region.
 //!
 //! @section kwk_dev_builder_pack Pack order
 //!
@@ -344,45 +256,41 @@
 //! | 10 | kind | never |
 //! | 11 | storage order | never |
 //!
-//! For a view of scalars built over an array, the pack contains 7 components. It also contains 7
-//! components for a generator, where the callable takes the place of the storage, and a finder
-//! adds an eighth one. Because `kwk::table(kwk::callable = f, shape)` is function-backed, it
-//! produces the same type as `kwk::generator(f, shape)`, without any storage.
+//! For a view of scalars built over an array, the pack contains seven components. A generator's
+//! pack also contains seven components, since the callable takes the place of the storage. A
+//! finder adds an eighth component to either pack.
 //!
-//! @section kwk_dev_builder_fill Fill of a table
+//! @section kwk_dev_builder_fill Table population
 //!
-//! If the bag is an owning bag, `make_collection` calls the constructor of the collection that
-//! takes a `kwk::__::populate_t`. This constructor builds the components and then calls
-//! `populate_region` on the collection, which proceeds as follows:
-//!
-//! - For a function-backed bag, nothing is done.
-//! - For a bag that contains neither a source nor a callable, `default_construct_cells`
-//!   value-initializes each leaf, unless every leaf is trivially default constructible. No
-//!   constructor runs in that case, and the elements have the bytes of the region: zeros in a
-//!   stack table, and the bytes that the allocator returned in a heap table.
-//! - For a table built over a generator, each position stores, at its slot \f$k\f$ in the table,
-//!   the value that the callable returns for \f$k\f$.
-//! - For a bag that contains a source, the elements of the source are copied in the order given by
-//!   the canonical stride of the table.
+//! If the bag is an owning bag, `make_collection` calls the collection constructor that takes a
+//! `kwk::__::populate_t`. This constructor builds the components and then calls `populate_region`
+//! on the collection. `populate_region` copies the elements of a source in the order of the
+//! table's canonical stride.
 //!
 //! Given the canonical stride \f$(c_i)\f$ of the shape and the stride \f$(s_i)\f$ of the table,
-//! the position \f$(p_i)\f$ receives the element of rank \f$r\f$ in the source and stores it at
-//! the slot \f$k\f$:
+//! `populate_region` stores the element of rank \f$r\f$ in the source at the slot \f$k\f$ of the
+//! position \f$(p_i)\f$:
 //!
 //! \f[
 //!   r = \sum_i p_i\,c_i, \qquad k = \sum_i p_i\,s_i.
 //! \f]
 //!
 //! A table of shape \f$(2, 3)\f$ built over the values 1 to 6 with
-//! `kwk::of_stride = kwk::stride {4_c, 1_c}` owns a region of 7 slots. The position \f$(1, 0)\f$
-//! receives the element of rank \f$1 \cdot 3 + 0 = 3\f$ (the value 4) and stores it at the slot
-//! \f$1 \cdot 4 + 0 = 4\f$, while no position maps to the slot 3. When a table is built over a
-//! collection with `kwk::offset = n`, each position receives the element of rank \f$r + n\f$.
+//! `kwk::of_stride = kwk::stride {4_c, 1_c}` owns a region of 7 slots. For the position
+//! \f$(1, 0)\f$, the element of rank \f$1 \cdot 3 + 0 = 3\f$ (the value 4) is stored at slot
+//! \f$1 \cdot 4 + 0 = 4\f$, while no position maps to slot 3.
 //!
-//! A single `std::memcpy` copies all the elements of the table if the kind is scalar and trivially
-//! copyable, the source provides one pointer, and either the stride is both static and canonical
-//! or the table has a finder. Otherwise, `flat_fill`, a function of `builder.hpp`, constructs each
-//! element in place through `kwk::__::build_cells`, which
+//! When a table is built over a collection with `kwk::offset = n`, the slot of each position
+//! contains the element of rank \f$r + n\f$.
+//!
+//! `populate_region` copies all the elements with a single `std::memcpy` when three conditions
+//! hold:
+//!
+//! - the kind is a trivially copyable scalar.
+//! - the source has a single pointer.
+//! - the table has a finder, or a stride that is static and canonical.
+//!
+//! Otherwise, `flat_fill` constructs each element in place through `kwk::__::build_cells`, which
 //! [destroys the leaves](@ref kwk_dev_collection_lifetime) already constructed if a constructor
 //! throws.
 //!
@@ -402,8 +310,6 @@
 //! \f]
 //!
 //! The stride \f$(5, 1)\f$ has the cosize \f$1 + 5 + 2 = 8\f$ for the shape \f$(2, 3)\f$.
-//! `fold_stride` performs the checks on the stride if the bag contains `kwk::of_stride`, and the
-//! two checks on the size of the source whenever the source has a size.
 //!
 //! | Condition | Check | Message | Call that fails |
 //! |-----------|-------|---------|-----------------|
@@ -426,16 +332,8 @@
 //! | a `kwk::associative` finder has at most as many keys as the collection has elements | both | `[KIWAKU] - a finder has more keys than its collection has elements` | `kwk::view(kwk::source = data, kwk::shape {2_c}, kwk::finder = kwk::associative(keys, 0))` with 3 keys |
 //! | the fallback of a `kwk::associative` finder is the slot of an element, or the collection is empty | `KIWAKU_ASSUME` | `[KIWAKU] - the fallback of a finder is below the size of its collection` | `kwk::view(kwk::source = data, kwk::shape {2_c}, kwk::finder = kwk::associative(keys, 2))` with 2 keys |
 //!
-//! If the stride \f$(4, 1)\f$ is used for the shape \f$(2, 5)\f$, the positions \f$(1, 0)\f$ and
-//! \f$(0, 4)\f$ both map to the slot 4. To detect such a pair, `fold_stride` walks through all the
-//! positions and marks one byte per slot in a buffer of \f$C(e, s)\f$ bytes allocated with
-//! `std::malloc`. This walk only runs when the stride differs from the canonical one. If the
-//! allocation fails, a `KIWAKU_ASSERT` reports the failure, and `NDEBUG` does not remove this
-//! check.
-//!
-//! Views of records must satisfy a second condition when their source has a size:
-//! `kwk::region_bytes<Kind, Order>(shape, stride)` (the number of bytes in their region) must not
-//! exceed \f$n\f$ times the size of the record.
+//! With the stride \f$(4, 1)\f$ and the shape \f$(2, 5)\f$, the positions \f$(1, 0)\f$ and
+//! \f$(0, 4)\f$ both map to the slot 4.
 //!
 //! @section kwk_dev_builder_view View over a collection
 //!
@@ -443,14 +341,13 @@
 //! table that copies `c`. The library also builds such bags internally to implement slices,
 //! indexing with fewer coordinates than axes, and `kwk::get<I>`.
 //!
-//! The base bag that `c.options()` returns contains the source option, the kind, the shape, the
-//! stride, the storage order, and the whole pipeline of `c`, followed by the finder and the
-//! callable of `c` when they exist. Consequently, `kwk::view(kwk::source = c)` reads the elements
-//! of `c` at the same positions, and views built over a `const` collection are read-only.
+//! The builder merges the call's options with the base bag that `c.options()` returns, so
+//! `kwk::view(kwk::source = c)` reads the elements of `c` at the same positions.
+//! `collection_transform` then replaces the options that a view derives from its source.
 //!
-//! `check_collection_init` refuses eight forms of call, each of them by a `static_assert`:
+//! `check_collection_init` rejects eight forms of call, each with a `static_assert`:
 //!
-//! | Refused | Message | Call that fails |
+//! | Rejected | Message | Call that fails |
 //! |---------|---------|-----------------|
 //! | `kwk::boundary`, `kwk::traversal`, `kwk::continuous`, `kwk::base_index`, `kwk::callable`, or `kwk::finder` | `[KIWAKU] - this option is not allowed over a collection source : the collection carries its own addressing (the whole pipeline is the unit of replacement)` | `kwk::view(kwk::source = c, kwk::mirror)` |
 //! | a `kwk::kind` that is not the kind of the source | `[KIWAKU] - the collection source's kind is fixed : kwk::as<...> over a collection must name the source's element type` | `kwk::view(kwk::source = c, kwk::as<double>())` over `float` |
@@ -461,11 +358,8 @@
 //! | a table over a source with a placement | `[KIWAKU] - a slice of a collection read along a curve is not a source of a table` | `kwk::table(kwk::source = s)` over a slice `s` of a Morton table |
 //! | `kwk::of_shape` over a source with a placement | `[KIWAKU] - a view of a slice of a collection read along a curve keeps the shape of the slice` | `kwk::view(kwk::source = s, kwk::of_shape = kwk::shape {4_c, 2_c})` over such a slice |
 //!
-//! The shape of the call and the shape of the source are compared by their types. If these types
-//! differ and the call contains no stride, `collection_transform` removes the stride of the source
-//! from the bag, so the view takes the canonical stride of the new shape. If `c` has the shape
-//! \f$(2, 3)\f$, `kwk::view(kwk::source = c, kwk::shape {3_c, 2_c})` is built with the stride
-//! \f$(2, 1)\f$.
+//! If `c` has the shape \f$(2, 3)\f$, `kwk::view(kwk::source = c, kwk::shape {3_c, 2_c})` has a
+//! shape of a new type and no stride, so it takes the canonical stride \f$(2, 1)\f$.
 //!
 //! @subsection kwk_dev_builder_view_offset Offset
 //!
@@ -482,17 +376,13 @@
 //! | scalar kind, with a callable \f$g\f$ | `kwk::callable` | a `kwk::__::offset_callable`, which returns \f$g(k + n)\f$ for the slot \f$k\f$ |
 //! | record, for a view | `kwk::topology` | the bundle of the source, each origin moved to the slot \f$n\f$ |
 //!
-//! For a view `c` of 2 by 3 that reads the values 1 to 6,
+//! For a 2-by-3 view `c` that reads the values 1 to 6,
 //! `kwk::view(kwk::source = c, kwk::offset = 1, kwk::shape {1_c, 3_c})` reads 2 at \f$(0, 0)\f$
 //! and 4 at \f$(0, 2)\f$. Similarly, for a generator `g` of 8 elements whose callable returns the
 //! slot it receives, the slice `g[kwk::slicer {2, 6, 1}]` reads 2 at the position 0.
 //!
-//! Views of records keep the pointer of their source whether or not the bag contains an offset,
-//! and they always receive a `kwk::topology`. Without an offset, the builder uses the bundle of
-//! the source as this topology. Otherwise, it creates a `kwk::bundle` of the same kind whose
-//! origins are run-time values.
-//!
-//! Given the origin \f$o_I\f$ of leaf \f$I\f$ in the source and the number
+//! Views of records keep their source's pointer, and `rebased_product_bundle` moves the origins in
+//! their bundle. Given the origin \f$o_I\f$ of leaf \f$I\f$ in the source and the number
 //! \f$\mathrm{step}_I(k)\f$ of bytes from the start of the region to leaf \f$I\f$ of the slot
 //! \f$k\f$, the builder computes the new origin as
 //!
@@ -503,48 +393,47 @@
 //! where \f$f\f$ is the value that `first_slot` returns: the slot of the region at which the
 //! source starts (0 for a table). If \f$\mathrm{step}_I\f$ is linear, which happens when there are
 //! no block levels (SoA) or when the only level is the static level 1 (AoS), the builder directly
-//! computes \f$o_I + \mathrm{step}_I(n)\f$. The region of the source provides
-//! \f$\mathrm{step}_I\f$ through the member `step`.
+//! computes \f$o_I + \mathrm{step}_I(n)\f$. The source's region provides \f$\mathrm{step}_I\f$
+//! through its member `step`.
 //!
-//! An AoSoA table of 2 by 4 records that each contain two `double` uses the block level 4. Each
-//! block of 64 bytes stores four values of the first field followed by four values of the second
-//! one, and the origins are 0 and 32. For a view of shape \f$(1, 4)\f$ built at the offset 4,
-//! \f$\mathrm{step}_I(4) = 64\f$ for both leaves and the origins become 64 and 96, which
+//! A 2-by-4 AoSoA table whose records each contain two `double` values uses block level 4. Each
+//! 64-byte block stores four values of the first field followed by four values of the second one,
+//! and the origins are 0 and 32. For a view of shape \f$(1, 4)\f$ built at offset 4,
+//! \f$\mathrm{step}_I(4) = 64\f$ for both leaves, and the origins become 64 and 96, which
 //! correspond to the second block.
 //!
-//! `check_window` refuses views of records that leave the blocks of their source. It only applies
-//! if the source has a storage and \f$\mathrm{step}_I\f$ is not linear. With \f$o = f + n\f$,
-//! every block level \f$\ell\f$ must satisfy two conditions on the axes whose extent is not 1:
+//! `check_window` rejects a view of records if the view leaves the source's blocks. The check
+//! applies only if the source has storage and \f$\mathrm{step}_I\f$ is not linear. With
+//! \f$o = f + n\f$, every block level \f$\ell\f$ must satisfy two conditions on the axes whose
+//! extent is not 1:
 //!
 //! \f[
 //!   (o \bmod \ell) + \sum_{s_i < \ell} (e_i - 1)\,s_i < \ell, \qquad
 //!   \ell \mid s_i \ \text{ for each } s_i \ge \ell.
 //! \f]
 //!
-//! With the same AoSoA table of 2 by 4 and the level 4, a view of shape \f$(2, 2)\f$ built at the
-//! offset 1 takes the stride \f$(2, 1)\f$. The sum then equals \f$1 + 2 + 1 = 4\f$, which is not
-//! below 4, so the view is refused. For the view of shape \f$(1, 4)\f$ built at the offset 4, the
+//! With the same 2-by-4 AoSoA table and level 4, a view of shape \f$(2, 2)\f$ built at offset 1
+//! takes the stride \f$(2, 1)\f$. The sum then equals \f$1 + 2 + 1 = 4\f$, which is not below 4,
+//! so the view is rejected. For the view of shape \f$(1, 4)\f$ built at the offset 4, the
 //! sum equals \f$0 + 3 = 3\f$ and the view is accepted.
 //!
 //! @subsection kwk_dev_builder_view_region Region and placement
 //!
-//! For views, `collection_transform` also copies the region of the source into
-//! `kwk::__::of_region`, so `region_part` computes none: the block levels and the extents of the
-//! curve remain those of the table that owns the memory. The placement of the source is copied
-//! into `kwk::__::placed` as well, provided that the source has one and the bag lacks this option.
-//! Slices of a collection that uses a curve provide a placement of their own, composed with the
-//! placement of their source, and the slice of a table provides the region too. Tables receive
-//! neither option, because `region_part` computes their region from their own shape and stride.
+//! For a view, `carried_space` gives the source's region and placement, so the view keeps
+//! the block levels and the curve extents of the table that owns the memory. Slices of a
+//! collection that uses a curve provide a placement of their own, composed with their source's
+//! placement, and a table slice provides the region too. Tables receive neither option,
+//! because `region_part` computes their region from their own shape and stride.
 //!
 //! @subsection kwk_dev_builder_view_fit Fit in the source
 //!
-//! Given the cosize \f$F\f$ of the layout of the source and the offset \f$n\f$,
-//! `check_collection_init` checks six conditions by a `KIWAKU_ASSUME`, in the following order:
+//! Given the cosize \f$F\f$ of the source layout and the offset \f$n\f$, `check_collection_init`
+//! checks six conditions with a `KIWAKU_ASSUME`, in the following order:
 //!
 //! | Condition | Message | Call that fails |
 //! |-----------|---------|-----------------|
 //! | the source of a table has its canonical stride | `[KIWAKU] - a table over a collection source requires the source laid out in its canonical stride` | `kwk::table(kwk::source = c)` over a `c` built with `kwk::of_stride = kwk::stride {4_c, 1_c}` |
-//! | a view without `kwk::of_stride` that has a new shape, or an offset other than 0 over a scalar kind, has a source with its canonical stride | `[KIWAKU] - a re-shape or an offset over a strided (non-canonical) source is refused : the canonical walk would cross the source's gaps, slice the source instead` | `kwk::view(kwk::source = c, kwk::shape {8_c})` over a `c` of shape \f$(2, 4)\f$ and stride \f$(7, 1)\f$ |
+//! | a view without `kwk::of_stride` whose shape has a new type, or an offset other than 0 over a scalar kind, has a source with its canonical stride | `[KIWAKU] - a re-shape or an offset over a strided (non-canonical) source is refused : the canonical walk would cross the source's gaps, slice the source instead` | `kwk::view(kwk::source = c, kwk::shape {8_c})` over a `c` of shape \f$(2, 4)\f$ and stride \f$(7, 1)\f$ |
 //! | \f$n \le F\f$ | `[KIWAKU] - the offset runs past the source collection's region` | `kwk::view(kwk::source = c, kwk::offset = 5)` over 4 elements |
 //! | the conditions of `check_window` | `[KIWAKU] - a view over a blocked (AoSoA / tiled) source must keep the source's block structure : an axis of the view runs from one block to the next` | `kwk::view(kwk::source = c, kwk::shape {2_c, 2_c}, kwk::offset = 1)` over an AoSoA table of 2 by 4 |
 //! | without an offset, a view or a table of records has the number of records of its source | `[KIWAKU] - a product view / table keeps the source collection's record count` | `kwk::view(kwk::source = c, kwk::shape {2_c})` over 4 records |
@@ -566,6 +455,6 @@
 //! \f$3 \cdot \mathrm{sizeof}(\mathrm{float}) = 12\f$ bytes after the pointer of `t`. Because `w`
 //! reads the second row of `t`, `w[0, 2]` and `t[1, 2]` are the same element.
 //!
-//! Static extents are printed between quotes.
+//! Static extents are printed in quotation marks.
 //!
 //! @include doc/developer/builder.cpp

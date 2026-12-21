@@ -150,13 +150,21 @@ namespace kwk::__
     @brief Builds the base bag of an initializer list given as a source
 
     The function takes an rvalue alone: the elements are copied while the list is alive, and no
-    view borrows a list. The bag has no shape option, since the builder reads the shape of the list
-    with `shape_of` and removes the axis that counts the fields of a record before it computes the
-    shape of the table. A `static_assert` refuses more than two levels of nesting.
+    view borrows a list. The bag has no shape option, since the builder reads the list's shape with
+    `shape_of`. That function checks that the list is rectangular, and returns a shape whose
+    extents are the list sizes at each nesting level. The builder then removes the axis that
+    counts a record's fields. A `static_assert` makes the compilation fail for a list with more
+    than two levels of nesting.
 
-    @tparam E the type of an element of the list, a list itself for a nested list.
+    The two overloads of `kwk::table` that take an initializer list call it, and give the bag to
+    the builder as the value of `kwk::source`.
+
+    @tparam E the element type of the list, a list itself for a nested list.
     @param il the initializer list.
     @return a bag with the list as its source and the type of its innermost elements as its kind.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp make_il_source
   **/
   //====================================================================================================================
   template<typename E> auto make_il_source(std::initializer_list<E>&& il)

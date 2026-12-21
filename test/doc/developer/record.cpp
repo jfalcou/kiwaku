@@ -14,6 +14,36 @@ using namespace kwk::literals;
 
 int main()
 {
+  using pair_t  = kumi::tuple<int, int>;
+  using pairs_t = kumi::tuple<pair_t, pair_t>;
+  auto pairs    = kwk::table(kwk::of_shape = kwk::shape<kwk::shape(2_c, kwk::shape(2_c))> {},
+                             kwk::as<pairs_t>());
+
+  static_assert(get<0>(pairs->region().levels()) == 2 && get<1>(pairs->region().levels()) == 4);
+  static_assert(pairs->topology().offset<2>() == 32 && pairs->topology().offset<3>() == 40);
+
+  using vec_t = kumi::tuple<float, double>;
+  using tagged_t =
+      kumi::record<kumi::field<kumi::name<"vec">, vec_t>, kumi::field<kumi::name<"tag">, int>>;
+  auto tiles = kwk::table(kwk::of_shape =
+                              kwk::shape {
+                                  2_c, 3_c, kwk::shape {2_c, 2_c, kwk::shape {2_c, 2_c}}
+  },
+                          kwk::as<tagged_t>());
+
+  static_assert(kumi::size_v<decltype(tiles->region().levels())> == 2);
+  static_assert(get<0>(tiles->region().levels()) == 4 && get<1>(tiles->region().levels()) == 16);
+  static_assert(tiles->topology().offset<1>() == 16 && tiles->topology().offset<2>() == 192);
+  using order_t = decltype(kwk::order::row_major);
+  static_assert(kwk::region_bytes<tagged_t, order_t>(tiles->shape(), tiles->stride()) == 1536);
+
+  using wrapped_t = kwk::shape<kwk::shape(2_c, 3_c, kwk::shape(2_c, 2_c, kwk::shape(2_c, 2_c)))>;
+  auto wrapped    = kwk::table(kwk::of_shape = wrapped_t {}, kwk::as<tagged_t>());
+
+  static_assert(kumi::size_v<decltype(wrapped->region().levels())> == 3);
+  static_assert(get<2>(wrapped->region().levels()) == 96);
+  static_assert(wrapped->topology().offset<1>() == 64 && wrapped->topology().offset<2>() == 1152);
+
   using record_t =
       kumi::record<kumi::field<kumi::name<"f">, float>, kumi::field<kumi::name<"d">, double>>;
 

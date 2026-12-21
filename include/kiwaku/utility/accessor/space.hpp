@@ -22,9 +22,14 @@ namespace kwk
 
       The stage calls the callable with the position and the shape, and returns its result. The
       callable returns a position with integral coordinates. `kwk::is_continuous_v` is true for
-      the class, which makes the pipeline callable with floating coordinates.
+      the class, so the pipeline can be called with floating-point coordinates. The option
+      `kwk::continuous` wraps its value in this class, unless `kwk::is_continuous_v` is already true
+      for the type of the value, as for the four quantizers.
 
       @tparam Callable the type of the callable, called as `callable(position, shape)`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp continuous_t
     **/
     //==================================================================================================================
     template<typename Callable> struct continuous_t
