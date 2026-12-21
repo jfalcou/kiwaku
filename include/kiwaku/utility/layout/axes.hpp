@@ -35,10 +35,28 @@ namespace kwk
       friend constexpr auto               to_str(axes_id) { return kwk::str {"Axes"}; }
     };
 
-    //================================================================================================================
-    // The AXES : a kumi product of axis types, templated on the axes themselves, never on the
-    // (order, kind, shape) triple. Stateless, so `get<I>` returns an empty value (EBO-able).
-    //================================================================================================================
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief Axes of a collection
+
+      Every collection has [axes](@ref kwk_dev_layout_axes) in addition to its layout. The
+      [builder](@ref kwk_dev_builder) takes them from the option `kwk::of_axes`, or uses the type
+      `as_axes_t` of the shape. For a collection `c` of type `C`, `c->axes()` returns its axes, of
+      type `kwk::axes_t<C>`.
+
+      The class lists one axis type per flat axis. It is empty and is a product type for `kumi`.
+      `get<I>` returns a default-constructed axis of the type at `I`, and `axes()` returns the
+      object itself. The static member `naxes` is the number of axes, and the type `axes_list` is
+      a `kumi::tuple` of their types.
+      `kwk::axes` is the public alias of the class.
+
+      @tparam Axes the type of each axis.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp axes_t
+    **/
+    //==================================================================================================================
     template<typename... Axes> struct axes_t : self_property<axes_t<Axes...>, axes_id>
     {
       using type                         = axes_t;
@@ -84,8 +102,23 @@ namespace kwk
       using type = axes_t<axis_<static_cast<std::int32_t>(I)>...>;
     };
 
-    // The axes of a space over `Shape` : spatial axes, slowest to fastest. A 0-D space has no
-    // extent : its axes are the empty product.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief Axes of a shape: one indexed axis per flat extent, numbered from 0
+
+      The alias is `axes_t<axis_<0>, ..., axis_<n - 1>>` for a shape of `n` flat extents, with
+      identifiers of type `std::int32_t`. This type is the identifier type of `kwk::along`. The
+      alias depends on the number of flat extents alone, so a static and a run-time extent give
+      the same axes. A collection built without the option `kwk::of_axes` receives these axes from
+      the [builder](@ref kwk_dev_builder).
+
+      @tparam Shp the type of the shape.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp as_axes_t
+    **/
+    //==================================================================================================================
     template<concepts::shape Shp>
     using as_axes_t = typename as_axes_of<std::make_index_sequence<Shp::flat_ndim>>::type;
 

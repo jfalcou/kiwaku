@@ -115,12 +115,50 @@ namespace kwk
 
   namespace __
   {
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief The axis mapping of a row-major storage order, under which the axis `p` has the
+             rank `p` in memory
+
+      `kwk::storage_order_option` takes an [axis mapping](@ref kwk_dev_layout_order) as its first
+      template argument. An axis mapping is an empty callable type that returns the axis of a
+      [rank in memory](@ref kwk_dev_layout_order). To compute the step of an axis,
+      `kwk::to_stride` multiplies the extents of the axes ranked after it. Under the row-major
+      mapping, these axes are the axes after it in the shape, and the step of the final axis is 1.
+
+      `kwk::order::row_major`, `kwk::order::soa`, and `kwk::order::aosoa` use the mapping.
+      `kwk::to_stride` and an option's member `label()` compare their mapping type with the class.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp row_major_mapping
+    **/
+    //==================================================================================================================
     struct row_major_mapping
     {
       static constexpr int operator()(int i, int) noexcept { return i; }
       constexpr bool       operator==(row_major_mapping const&) const noexcept = default;
     };
 
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief The axis mapping of a column-major storage order, under which the axis `n - 1 - p`
+             of a shape with `n` flat axes has the rank `p` in memory
+
+      `kwk::storage_order_option` takes an [axis mapping](@ref kwk_dev_layout_order) as its first
+      template argument. An axis mapping is an empty callable type that returns the axis of a
+      [rank in memory](@ref kwk_dev_layout_order). To compute the step of an axis,
+      `kwk::to_stride` multiplies the extents of the axes ranked after it. Under the column-major
+      mapping, these axes are the axes before it in the shape, and the step of axis 0 is 1.
+
+      `kwk::order::column_major` and `kwk::order::aos` use the mapping. `kwk::to_stride` and an
+      option's member `label()` compare their mapping type with the class.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp column_major_mapping
+    **/
+    //==================================================================================================================
     struct column_major_mapping
     {
       static constexpr int operator()(int i, int n) noexcept { return n - 1 - i; }
@@ -132,14 +170,20 @@ namespace kwk
   /**
     @class storage_order_option
     @ingroup layout-utility
-    @brief Compile-time storage order option
+    @brief Storage order of a collection, defined by an axis mapping and an interleaving
 
-    Pairs a DIMENSION descriptor (the index-to-slot mapping of the spatial axes) with an
-    INTERLEAVING (the fiber order).
+    The class is empty. The static member `desc` is an object of `O`, and the alias
+    `interleaving` names `Interleaving`. Two options compare equal when they have the same `O`
+    and the same `Interleaving`. `label()` returns `"Row Major"`, `"Column Major"`, or `"Custom"`
+    depending on the type `O`, and `operator<<` writes `Storage Order : `, this label, and the
+    interleaving label.
 
-    @tparam O the dimension mapping, an empty callable type taking `(index, ndim)` and returning the
-              dimension index.
-    @tparam Interleaving the fiber order : `soa` (the default), `aos` or `aosoa`.
+    @tparam O the [axis mapping](@ref kwk_dev_layout_order). It is an empty callable type, and
+              `O {}(p, n)` returns the axis of rank `p` among `n` flat axes.
+    @tparam Interleaving the grouping of the record fields in the region: `kwk::soa` (the
+                         default), `kwk::aos`, or `kwk::aosoa`.
+
+    ## Example:
     @include doc/layout.cpp
   **/
   //====================================================================================================================
@@ -149,10 +193,7 @@ namespace kwk
   {
     //================================================================================================================
     /**
-      @brief The dimension mapping carried by the option
-
-      Not named `order` : that name belongs to the `order()` member below (the `kind()` /
-      `shape()` idiom).
+      @brief Object of `O` that is the option's axis mapping
     **/
     //================================================================================================================
     static constexpr O desc {};
@@ -167,9 +208,7 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief Exposes the storage order as its own property
-
-      The self-describing option : a collection reads the order uniformly through `order()`.
+      @brief Returns the option itself, which gives a collection its member `order()`
 
       @tparam Self the option's own type (value, lvalue or rvalue reference).
       @param self the option to expose.

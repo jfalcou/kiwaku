@@ -17,6 +17,7 @@ LAYOUT_FILE            = layout.xml
 INPUT                  = ../include .
 INCLUDE_PATH           = ../include
 EXAMPLE_PATH           = ../test .
+FILTER_PATTERNS        = "*/doc/developer/*=cat"
 
 PREDEFINED            += "KIWAKU_DOXYGEN_INVOKED" \
                          "KIWAKU_ABI=inline" \

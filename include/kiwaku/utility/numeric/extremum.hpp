@@ -21,6 +21,22 @@ namespace kwk
 {
   namespace __
   {
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Converts a value to the signed 64-bit domain, clamped to a quarter of it
+
+      The result is between `-INT64_MAX / 4` and `INT64_MAX / 4`. The end of a run whose bounds and
+      step are such values is in the domain. A slicer's bounds and step, and a dimension's extent,
+      are converted with it before a run is computed, whatever their integer types.
+
+      @param v the value, or a compile-time constant of that value.
+      @return the clamped value.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp to_int64
+    **/
+    //================================================================================================================
     template<typename T> constexpr std::int64_t to_int64(T v) noexcept
     {
       constexpr std::int64_t top = std::numeric_limits<std::int64_t>::max() / 4;
@@ -32,6 +48,24 @@ namespace kwk
       else return std::clamp(static_cast<std::int64_t>(v), -top, top);
     }
 
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_slicing
+      @brief Converts an unsigned operand of extremum arithmetic to the signed 64-bit domain
+
+      A run-time unsigned value is converted by `to_int64`, a compile-time constant of unsigned type
+      becomes the `kwk::constant` of its value, and any other operand is returned unchanged. The
+      operators `+` and `-` between a `kwk::extremum` and a value apply this conversion to the
+      offset and to the value, so `kwk::end - i` has a negative offset for an unsigned `i`, whereas
+      unsigned arithmetic would wrap around.
+
+      @param v the operand.
+      @return the converted operand.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/slicing_internals.cpp signed_operand
+    **/
+    //================================================================================================================
     template<typename T> constexpr auto signed_operand(T v) noexcept
     {
       if constexpr(std::unsigned_integral<T>) return to_int64(v);
@@ -59,9 +93,28 @@ namespace kwk
   /**
     @class extremum
     @ingroup numeric-utility
-    @brief An affine position mapping : the `begin` / `end` descriptors.
+    @brief An affine function of an extent, a slicer bound that depends on the extent
 
-    The mapping `f(n) = (n * factor + offset) / divisor`; `kwk::end` is identity, `kwk::begin` zero.
+    The function is \f$f(n) = (n \cdot \mathrm{factor} + \mathrm{offset}) / \mathrm{divisor}\f$,
+    where a `kwk::ratio` gives the factor as numerator and the divisor as denominator. The class
+    stores the offset and the ratio in a `kwk::__::compressed_tuple`. `kwk::end` is the identity
+    and `kwk::begin` the zero function, and both are empty objects made of constants.
+    `operator()` computes the quotient with one C++ integer division, which truncates toward
+    zero, while `kwk::__::bound_at` rounds it down to resolve a slicer bound.
+
+    The operators with an integer `v` change the offset and the ratio:
+
+    | Expression | Offset | Ratio |
+    |------------|--------|-------|
+    | `e + v` | offset plus `v` times the divisor | unchanged |
+    | `e - v` | offset minus `v` times the divisor | unchanged |
+    | `v - e` | `v` times the divisor minus the offset | negated |
+    | `e * v` | offset times `v` | times `v` |
+    | `e / v` | unchanged | divided by `v` |
+
+    None of them divides: `((kwk::end / 2) * 2)(5)` returns 5, while a division of 5 by 2 before
+    the product gives 4. `(kwk::end - 3u).offset()` returns -3, since `+` and `-` convert an
+    unsigned operand to a signed integer by `kwk::__::signed_operand`.
 
     @tparam Offset the offset type of the mapping.
     @tparam Ratio the `kwk::ratio` type carrying the factor / divisor.
@@ -243,9 +296,10 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup numeric-utility
-    @brief The end descriptor : the identity mapping, `end(n) == n`.
+    @brief The extremum that resolves to the extent itself, `end(n) == n`
 
-    `kwk::end - i` is "i before the end" and `kwk::end / d` maps an extent `n` to `n / d`.
+    The offset is `0_c` and the ratio `1_c / 1_c`, so the object is empty. `kwk::end - i` is the
+    index `i` positions before the end, and `kwk::end / d` maps an extent `n` to `n / d`.
 
     ## Example:
     @include doc/numeric.cpp
@@ -259,7 +313,7 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup numeric-utility
-    @brief The begin descriptor : the zero mapping, `begin(n) == 0`.
+    @brief The extremum that resolves to 0 for every extent, `begin(n) == 0`
 
     ## Example:
     @include doc/numeric.cpp

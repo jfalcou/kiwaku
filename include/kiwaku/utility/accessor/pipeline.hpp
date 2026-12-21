@@ -30,8 +30,30 @@ namespace kwk
 {
   namespace __
   {
-    // The index origin : one static (NTTP, EBO'd away) or dynamic (`kwk::_`) extent per flat axis ;
-    // a single extent is uniform-broadcast, the empty carrier is the 0-based default.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief The base index that a pipeline subtracts from each coordinate
+
+      `kwk::pipeline` subtracts the base from each coordinate of a position after the continuous
+      stage, and the boundary and the sink receive coordinates counted from 0. When the option
+      `kwk::base_index` is not 0, the [builder](@ref kwk_dev_builder) appends a `base_t` to the
+      stages as the final template argument of the pipeline. A pipeline
+      without a base index has the empty `base_t<>`, whose base is 0.
+
+      A base known at compile time is a template argument and takes no storage, and a base written
+      `kwk::_` is stored at run time in a `kwk::config::size_type`. `kwk::base_index` takes a
+      `kumi::index`, and no option produces a base stored at run time or a base per axis.
+
+      @warning The pipeline reads the first base alone and applies it to every axis: the other
+      bases of a `base_t` with one base per axis have no effect.
+
+      @tparam Ns the base of each flat axis, or a single base.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp base_t
+    **/
+    //==================================================================================================================
     template<concepts::deep_extent auto... Ns> struct base_t : __::as_sequence_t<Ns...>
     {
       using storage_type = __::as_sequence_t<Ns...>;
@@ -151,14 +173,35 @@ namespace kwk
   /**
     @class pipeline
     @ingroup accessor
-    @brief The positional access pipeline : a coordinate flows through stages into one sink.
+    @brief The accessor of a collection, a chain of stages that maps a position to a slot
 
-    Mandates : at least one stage ; base last, one terminal sink, one leading continuous stage.
+    Collections call `resolve` with the position given to `operator[]` and with their shape and
+    stride, and read the element at the returned slot. A slot is an offset in elements from the
+    start of the collection's storage. The [builder](@ref kwk_dev_builder) assembles the pipeline
+    of each collection with `kwk::__::make_view_accessor`, and `operator|` composes pipelines out
+    of stages.
 
-    @tparam Stages the stage types of the chain, left to right, a trailing base carrier last.
+    The [stages](@ref kwk_dev_accessor_contract) are called in the order of the template
+    arguments. The last stage is the sink, which returns the slot. Stages that no trait of
+    `kiwaku/traits/stage_traits.hpp` marks are called at their place in the chain. If the chain
+    has a base index, `kwk::__::base_t` is the last template argument, and the base is subtracted
+    after the continuous stage.
+
+    The `static_assert` lines of the class reject chains that have:
+    - no stage besides `base_t`.
+    - two continuous stages, or a continuous stage after another stage.
+    - two sinks, or stages after the sink.
+    - two `base_t`, `base_t` before another stage, or the empty `base_t<>`.
+
+    The member `stages()` returns the tuple of the stages, including the `base_t`. If all stages
+    are empty and default constructible, the pipeline is an empty class, and the tuple is a
+    `static constexpr` member. Otherwise the tuple is stored as a data member, and the pipeline of
+    `kwk::affine` and `base_t<kwk::_>` has the size of `kwk::config::size_type`.
+
+    @tparam Stages the stage types, with `base_t` last if the chain has a base index.
 
     ## Example:
-    @include doc/boundary.cpp
+    @snippet{trimleft} doc/developer/accessor_internals.cpp kwk_pipeline
   **/
   //====================================================================================================================
   template<typename... Stages>
@@ -186,6 +229,14 @@ namespace kwk
         "[KIWAKU] - a pipeline carries at most one base carrier (the last chain element)");
     static_assert(base_count == 0 || __::is_base_v<last_pack_t>,
                   "[KIWAKU] - the base carrier is the LAST element of the pipeline's chain");
+
+    //================================================================================================================
+    /**
+      @brief Whether the chain has a base index
+
+      The chain has a base index when its last template argument is a `kwk::__::base_t`.
+    **/
+    //================================================================================================================
     static constexpr bool has_base = __::is_base_v<last_pack_t>;
     // The empty carrier is never a chain element : the 0-based default carries no carrier.
     static_assert(!has_base || !std::is_same_v<last_pack_t, __::base_t<>>,
@@ -210,12 +261,30 @@ namespace kwk
     // Sink rules : at most one, terminal (a sinkless chain stays composable until the builder
     // terminates it) ; the continuous stages form a front-gate prefix.
     static constexpr bool sink_is_last    = sink_count != 0 && kwk::is_traversal_v<last_stage_t>;
-    //! Whether the sink reads the shape in place of the stride, as a space-filling curve does.
+
+    //================================================================================================================
+    /**
+      @brief Whether the sink is parametric, as `kwk::morton` and `kwk::hilbert` are
+
+      `resolve` calls a parametric sink with the shape in place of the stride, and `curve` exists
+      for such a pipeline alone. When the member is true, a collection's constraints make
+      [partial indices and five other operations](@ref kwk_dev_accessor_parametric) ill-formed.
+    **/
+    //================================================================================================================
     static constexpr bool parametric_sink = kwk::is_parametric_v<last_stage_t>;
     // Base fold paths : a sole affine sink folds the base into its constant (one dot, a scalar
     // subtraction); any other chain applies it per leaf to the first physical-coordinate stage.
     static constexpr bool affine_sink =
         kwk::is_traversal_v<last_stage_t> && !kwk::is_parametric_v<last_stage_t>;
+
+    //================================================================================================================
+    /**
+      @brief Whether the chain contains only a base index and the affine sink
+
+      `resolve` then calls no stage. It computes the dot product of the position and the stride,
+      and subtracts the base times the sum of the stride steps.
+    **/
+    //================================================================================================================
     static constexpr bool base_foldable     = has_base && affine_sink && core_size == 1;
     static constexpr bool continuous_prefix = []()
     {
@@ -252,8 +321,11 @@ namespace kwk
     {
     }
 
-    // ── the base property ──
-    // The (logical) index origin : the trailing carrier's value, or the empty 0-based base.
+    //================================================================================================================
+    /**
+      @brief Returns the `kwk::__::base_t` of the chain, the empty `base_t<>` without a base index
+    **/
+    //================================================================================================================
     [[nodiscard]] constexpr base_type const& base() const
     {
       if constexpr(has_base) return kumi::back(stages());
@@ -264,8 +336,14 @@ namespace kwk
       }
     }
 
-    // The base origin as one signed 64-bit number, 0 for the default : the `indexes` / `domain`
-    // anchor.
+    //================================================================================================================
+    /**
+      @brief Returns the base index as a signed 64-bit integer, 0 without a base index
+
+      `domain` moves its window by this value. A collection passes this value to `locate` as the
+      index of each axis that a slicer or a partial index leaves unset.
+    **/
+    //================================================================================================================
     [[nodiscard]] constexpr std::int64_t base_origin() const
     {
       if constexpr(has_base) return static_cast<std::int64_t>(get<0>(base().self()));
@@ -274,11 +352,10 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief The property accessor : returns the pipeline's own sub-object.
+      @brief Returns the pipeline itself, with the object's value category
 
-      @tparam Self the pipeline's own type (value, lvalue or rvalue reference).
-      @param self the pipeline to expose.
-      @return the pipeline itself, forwarded with the value category of `self`.
+      `c->accessor()` calls this member on the pipeline of a collection `c`, and `kwk::accessor_t`
+      names the type of its result.
     **/
     //================================================================================================================
     template<typename Self> constexpr decltype(auto) accessor(this Self&& self) noexcept
@@ -289,27 +366,28 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief Whether the pipeline accepts floating positions
+      @brief Whether the chain contains a continuous stage, which accepts floating coordinates
 
-      True when its first stage is continuous. Without one, a floating position does not compile.
+      Without a continuous stage, `resolve`, `locate`, and a collection's `operator[]` do not
+      compile for a position with a floating coordinate. The `operator[]` of a collection with a
+      `kwk::finder` still accepts a floating key as its first index.
     **/
     //================================================================================================================
     static constexpr bool continuous = continuous_count != 0;
 
     //================================================================================================================
     /**
-      @brief Resolve a logical position to a flat element offset.
+      @brief Returns the slot of a position
 
-      Folds the stages left to right ; the base applies before the sink — folded into the affine
-      constant when the sole stage is that sink, per leaf otherwise.
+      The member calls the sink with the coordinates that `locate` returns and with the stride, or
+      with the shape when `parametric_sink` is true. When `base_foldable` is true, it calls no
+      stage and computes the slot from the position, the stride, and the base index. A position
+      with a floating coordinate compiles only when `continuous` is true.
 
-      @tparam Position the position type.
-      @tparam Shape the shape the coordinate-coordinate stages run against.
-      @tparam Stride the stride the affine sink runs against.
-      @param pos the logical position to resolve.
-      @param shape the shape.
-      @param stride the stride.
-      @return the flat element offset of `pos`.
+      @param pos the position, with one coordinate per axis of the shape.
+      @param shape the shape, which every stage receives.
+      @param stride the stride, which an affine sink receives.
+      @return the slot, of type `kwk::config::position_type`.
     **/
     //================================================================================================================
     template<typename Position, typename Shape, typename Stride>
@@ -336,11 +414,15 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief The flat element offset of a position of the global space, along the curve of the sink
+      @brief Maps element coordinates to their slot along the parametric sink's curve
 
-      @param place the 0-based coordinates of the element in the global space.
-      @param extents the shape the curve covers.
-      @return the flat element offset of `place`.
+      The member exists when `parametric_sink` is true. A slice whose elements are read along a
+      curve calls the member with the element coordinates in the sliced table and with that
+      table's extents. The curve is defined over these extents.
+
+      @param place the coordinates of the element in the table, counted from 0.
+      @param extents the shape of the table.
+      @return the slot, of type `kwk::config::position_type`.
     **/
     //================================================================================================================
     template<typename Place, typename Extents>
@@ -353,16 +435,20 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief The physical position of a logical one, which the sink receives
+      @brief Returns the coordinates that the sink receives for a position
 
-      Folds the stages before the sink left to right, the base applied before the first stage past
-      the front gate.
+      The member calls each stage before the sink as `stage(position, shape)`, from left to right,
+      and subtracts the base index after the continuous stage. A position with a floating-point
+      coordinate compiles only when `continuous` is true, and a stage whose result has a
+      floating-point coordinate fails a `static_assert`.
 
-      @tparam Position the position type.
-      @tparam Shape the shape the stages run against.
-      @param pos the logical position to locate.
-      @param shape the shape.
-      @return the 0-based coordinates of `pos` in the region.
+      A collection whose elements are records in blocks reads an element from the coordinates that
+      the member returns. A slice whose elements are read along a curve passes these coordinates to
+      `curve`.
+
+      @param pos the position, with one coordinate per axis of the shape.
+      @param shape the shape, which every stage receives.
+      @return the coordinates, with the base index subtracted.
     **/
     //================================================================================================================
     template<typename Position, typename Shape>
@@ -415,14 +501,14 @@ namespace kwk
   public:
     //================================================================================================================
     /**
-      @brief The domain window of the pipeline.
+      @brief Returns the `kwk::window` of the positions that the pipeline accepts
 
-      The identity region `{ base, box }` the whole pipeline maps to itself : the innermost
-      boundary's window (or the plain extent `[0, E)`) translated by the base.
+      The window is the `domain` of the chain's last boundary, moved by the base index. When the
+      chain has no boundary, the window starts at the base index and has the extents of the
+      shape. A stage that is neither a restriction nor an extension has no effect on the window.
 
-      @tparam Shape the shape the domain is reported over.
       @param shape the shape.
-      @return the `kwk::window` of the pipeline's identity region.
+      @return the window, with a first position and a length per axis.
     **/
     //================================================================================================================
     template<kwk::concepts::shape Shape> constexpr auto domain(Shape const& shape) const
@@ -432,16 +518,16 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief The enumerable index range of one dimension.
+      @brief Returns the `kwk::slicer` over one axis of the `domain` window
 
-      The box of the domain window, enumerated from its lower corner : a base-1 space enumerates
-      `[1, E + 1)`, and a halo of width `N` `[-N, E + N)`.
+      The slicer starts at the first position of the window along the flat axis `dim`, and
+      selects as many positions as the window has along that axis, with a step of 1. A base index
+      shifts both bounds, and an extension starts the range before 0. For a collection `c`,
+      `c->indexes(d)` calls this member with `d` and the shape of `c`, and returns its result.
 
-      @tparam Dim the (integral) dimension descriptor.
-      @tparam Shape the shape the domain is reported over.
-      @param dim the dimension.
+      @param dim the index of the flat axis.
       @param shape the shape.
-      @return the `kwk::slicer` enumerating `dim`'s logical indices.
+      @return the slicer, whose bounds are of type `std::int64_t`.
     **/
     //================================================================================================================
     template<typename Dim, typename Shape>
@@ -518,17 +604,27 @@ namespace kwk
     }
   }
 
-  //====================================================================================================================
-  /**
-    @ingroup accessor
-    @brief Composes two stages (or whole pipelines) with `|`, in std::ranges style.
-
-    Chains concatenate, the composed base is the left operand's ; defined in `kwk::__` (ADL finds
-    it for bare operands), re-exported in `kwk`.
-  **/
-  //====================================================================================================================
   namespace __
   {
+    //==================================================================================================================
+    /**
+      @ingroup accessor
+      @brief Composes two stages or pipelines into a `kwk::pipeline`, the stages of `lhs` first
+
+      Each operand is a stage or a `kwk::pipeline`. The result has the stages of `lhs` followed by
+      those of `rhs`, and the base index of `lhs` alone. The function template has no constraint
+      and is declared in `kwk::__`, with a using-declaration in `kwk`. Argument-dependent lookup
+      finds it when an operand has a **KIWAKU** type. The **KIWAKU** unit tests build pipelines
+      with it, without the [builder](@ref kwk_dev_builder).
+
+      @param lhs the stages that run first.
+      @param rhs the stages that run next.
+      @return a pipeline with the stages of both operands.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp operator_pipe
+    **/
+    //==================================================================================================================
     template<typename L, typename R> constexpr auto operator|(L const& lhs, R const& rhs)
     {
       using base_type  = __::pipe_base_t<L>;

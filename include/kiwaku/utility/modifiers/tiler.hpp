@@ -17,14 +17,20 @@ namespace kwk
   /**
     @class tiler
     @ingroup meta-utility
-    @brief Tiling modifier : a tiling scheme (the solver) bound to a tile's shape and stride.
+    @brief Tiling solver paired with a tile's shape and stride
 
-    Wraps a tiling *solver* (`kwk::pave` / `kwk::overlap`) with the tile's shape and stride,
-    carried by the type only ; `layout[tiler]` applies the rewrite.
+    A tiler derives from its solver `T`, such as `kwk::pave` or `kwk::overlap`. A solver is a
+    callable on two layouts. The solver is the only state a tiler stores, since the constructor
+    discards its shape and stride arguments. Only their types remain in the tiler, as `Shape` and
+    `Stride`.
 
-    @tparam T the solver (tiling scheme) type.
-    @tparam Shape the tile's shape.
-    @tparam Stride the tile's stride.
+    Only the subscript `kwk::__::layout_t::operator[]` takes a tiler, and collections have no such
+    subscript. The tile is built from default-constructed `Shape` and `Stride` objects. It keeps
+    the extents and steps that are constants in these types, and its run-time ones are 0.
+
+    @tparam T the solver type.
+    @tparam Shape the tile shape type.
+    @tparam Stride the tile stride type.
   **/
   //====================================================================================================================
   template<typename T, kwk::concepts::shape Shape, kwk::concepts::stride Stride> struct tiler : T
@@ -51,10 +57,10 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup meta-utility
-    @brief Paving tiling scheme : the full-tile grid merged with the per-leaf leftover.
+    @brief Tiling solver that returns the grid of a tensor product and the remainders
 
-    `(lhs / rhs) && (lhs % rhs)` : for a tensor-tiled layout `lhs == A * rhs`, the tensor
-    quotient recovers the grid `A` of full tiles, the remainder the per-leaf leftover.
+    The call on the layouts `lhs` and `rhs` returns `(lhs / rhs) && (lhs % rhs)`. When `lhs` is the
+    tensor product `A * rhs`, the first block of the result is `A`, the tile grid.
   **/
   //====================================================================================================================
   struct paving_t
@@ -69,10 +75,11 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup meta-utility
-    @brief Overlapping tiling scheme : the leading block merged with the per-leaf leftover.
+    @brief Tiling solver that returns the first block of a layout and the remainders
 
-    `(lhs - rhs) && (lhs % rhs)` : the direct-sum inverse keeps the leading block (with its own
-    stride) instead of the tensor quotient ; the remainder matches `kwk::pave`.
+    The call on the layouts `lhs` and `rhs` returns `(lhs - rhs) && (lhs % rhs)`. The first block of
+    the result keeps the steps of `lhs`, where `kwk::pave` divides them, and the second block is the
+    same as with `kwk::pave`.
   **/
   //====================================================================================================================
   struct overlap_t
@@ -88,11 +95,14 @@ namespace kwk
   /**
     @class tiles_t
     @ingroup meta-utility
-    @brief Tiler factory : a tiling scheme CPO bound to a tile's shape and stride.
+    @brief Tiler factory for a solver
 
-    `tiles(shape)` takes the canonical row-major stride ; `tiles[scheme]` switches the scheme.
+    The factory derives from its solver `T` and is used in three ways:
+    - `f(shape)` returns a tiler whose tile has the row-major stride that `kwk::to_stride` computes.
+    - `f(shape, stride)` returns a tiler whose tile has the stride `stride`.
+    - `f[solver]` returns a factory of the tilers that use `solver`.
 
-    @tparam T the solver (tiling scheme) type.
+    @tparam T the solver type.
 
     ## Example:
     @include doc/tiler.cpp
@@ -132,8 +142,7 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup meta-utility
-    @brief Overlapping tiler CPO : `windows(shape)` / `windows(shape, stride)` build a
-           `kwk::tiler` applying `kwk::overlap`.
+    @brief Factory of the tilers that use `kwk::overlap`
   **/
   //====================================================================================================================
   inline constexpr tiles_t<overlap_t> windows {};
@@ -141,8 +150,7 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup meta-utility
-    @brief Paving tiler CPO : `tiles(shape)` / `tiles(shape, stride)` build a `kwk::tiler`
-           applying `kwk::pave`.
+    @brief Factory of the tilers that use `kwk::pave`
   **/
   //====================================================================================================================
   inline constexpr tiles_t<paving_t>  tiles {};

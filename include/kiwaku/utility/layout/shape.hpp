@@ -54,10 +54,31 @@ namespace kwk
       @ingroup layout-utility
       @brief Shape of a multi-dimensional container
 
-      `shape {2_c, 3}` (one dynamic dim) and `shape {2_c, 3_c}` (all static) are not the same.
+      A shape associates each axis with its extent. Each template argument defines an entry of
+      the shape:
+        - an integer such as `3` is a static extent, and is stored as the empty class
+          `kwk::constant<3>`.
+        - `kwk::_` is a run-time extent, and is stored in a `kwk::config::size_type`.
+        - a shape value such as `kwk::shape {3_c, 4_c}` is a
+          [nested shape](@ref kwk_dev_extents_nested), and is stored in an object of its own
+          type.
 
-      @tparam Dims Constant template parameters defining the structure of the shape, including
-                   the number of dimensions and which dimensions are static vs dynamic.
+      The class stores only its run-time extents, in its base `kwk::__::as_sequence_t<Dims...>`.
+      Its `sizeof` equals the total `sizeof` of these extents, or 1 when every extent is static.
+
+      A static extent that is negative, or outside the range of `kwk::config::size_type`, fails a
+      `static_assert`. An extent equal to 0 is valid, and produces a shape without positions.
+
+      `get<I>` returns:
+        - a static extent's `kwk::constant`, by value.
+        - a reference to a run-time extent's stored `size_type`.
+        - the nested shape for a nested entry.
+        - `kwk::fixed<1>` whenever `I` is at least `ndim`.
+
+      `shape {2_c, 3}` and `shape {2_c, 3_c}` are distinct types, because the first contains a
+      run-time extent and the second contains none.
+
+      @tparam Dims the shape's entries.
     **/
     //====================================================================================================================
     template<concepts::deep_extent auto... Dims>
@@ -76,7 +97,7 @@ namespace kwk
         @brief Internal type for efficient storage of hybrid static/dynamic dimensions
       **/
       //================================================================================================================
-      using storage_type = __::as_sequence_t<Dims...>;
+      using storage_type = as_sequence_t<Dims...>;
 
       // A shape is a property over itself : `shape()` exposes its own value — the cast runs here,
       // so it can reach shape_t through the enclosing layout's private bases.
@@ -89,7 +110,7 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Number of dimensions in this shape
+        @brief Number of entries in the shape, a nested shape counting for one
       **/
       //================================================================================================================
       static constexpr size_type ndim = sizeof...(Dims);
@@ -104,7 +125,12 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Total number of elements the current shape represents
+        @brief Total number of positions in the shape
+
+        The product is computed in `size_type`, so `kwk::shape {4194304_c, 2048_c}.size()` returns
+        8589934592 with a 64-bit `size_type`. A shape with no entries has size 1.
+        `kwk::empty_domain` tests the extents one by one instead, since the product can overflow
+        while no extent is 0.
 
         @return the product of all extents, flattened over the nesting.
       **/
@@ -120,7 +146,7 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Default constructor
+        @brief Default constructor, which sets every run-time extent to 0
       **/
       //================================================================================================================
       constexpr shape_t()
@@ -130,15 +156,27 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Constructor from dimension sizes
+        @brief Constructor from one argument per entry
 
-        Does not participate in overload resolution if the sizes do not match the expected
-        structure of the shape (static dimensions must match their compile-time values).
+        The constructor takes part in overload resolution when `storage_type::follow_mapping`
+        accepts each argument for the entry that receives it:
 
-        The behavior is undefined if a dynamic dimension size is negative or out of the range of
-        `kwk::config::size_type`.
+        | Entry | Accepted argument | Value of the entry |
+        |-------|-------------------|--------------------|
+        | static extent | `kwk::_` | the extent of the type |
+        | static extent | a constant of the same value | the extent of the type |
+        | static extent | a fully static shape | the extent of the type, without a comparison |
+        | run-time extent | an integer or a constant | the argument, converted to `size_type` |
+        | run-time extent | `kwk::_` | 0 |
+        | fully static nested shape | `kwk::_` or a fully static shape | the extents of the type |
+        | nested shape with a run-time extent | a shape of the same type | the argument |
 
-        @param s Dimension sizes, which quantity must match ndim.
+        `kwk::shape<kwk::_, 7> {67, kwk::_}` has the extents 67 and 7, and `kwk::shape<3> {4}` and
+        `kwk::shape<3> {5_c}` do not compile. When `size_type` is signed, the behavior is undefined
+        if a run-time extent is negative. It is also undefined if an integer does not fit in
+        `size_type`.
+
+        @param s the arguments, one per entry of the shape.
       **/
       //================================================================================================================
       template<concepts::deep_extent... S>
@@ -153,13 +191,14 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Constructor from partial dimension sizes
+        @brief Constructor from fewer arguments than entries
 
-        With fewer sizes than `ndim`, the missing trailing dimensions are filled with zeros. The
-        behavior is undefined if a dynamic dimension size is negative or out of the range of
-        `kwk::config::size_type`.
+        The first entries receive the arguments, and every run-time extent after them is 0.
+        `follow_mapping` does not constrain this constructor: `kwk::shape<kwk::_, 7> {67}` has the
+        extents 67 and 7, and `kwk::shape<kwk::_, kwk::_> {5}` has the extents 5 and 0. It has
+        the preconditions of the constructor from one argument per entry.
 
-        @param s Dimension sizes, which quantity must be less than ndim.
+        @param s the arguments of the first entries, fewer than `ndim`.
       **/
       //================================================================================================================
       template<concepts::deep_extent... S>
@@ -175,9 +214,9 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Assignment operator
+        @brief Assigns the extents of another shape of the same type
 
-        @tparam D the (non-type) extent values of the assigned shape.
+        @tparam D the template arguments of the assigned shape.
         @param other the shape to assign from.
         @return a reference to this shape.
       **/
@@ -191,7 +230,11 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Equality comparison operator
+        @brief Compares two shapes entry by entry
+
+        The result is `false` when `ndim` differs. Otherwise extents compare by value, so a static
+        and a run-time extent of the same value are equal, and nested shapes compare by this
+        operator: `kwk::shape {2_c, kwk::shape {3_c, 4_c}}` and `kwk::shape {2_c, 3_c, 4_c}` differ.
       **/
       //================================================================================================================
       template<auto... D>
@@ -242,10 +285,21 @@ namespace kwk
     //====================================================================================================================
     /**
       @ingroup layout-utility
-      @brief Deduction guide
+      @brief Deduction guide of a shape from its constructor arguments
 
-      Constructs a `shape_t` from a list of dimension sizes, capturing each as static (a
-      compile-time constant) or dynamic (the `kwk::_` wildcard).
+      An argument of type `T` gives the template argument `kwk::as_dimension_v<T>`:
+        - a constant, such as `3_c`, `kwk::fixed<3>`, or a `std::integral_constant`, gives its
+          `value`, in its `value_type`.
+        - an integer or `kwk::_` gives `kwk::_`.
+        - a shape, or another KUMI product type, gives a value-initialized object of its type.
+
+      For `kwk::shape {2_c, 3}`, the guide therefore gives `kwk::shape<std::uint8_t {2}, kwk::_>`,
+      whereas `kwk::shape<2, kwk::_>` has an `int` as first argument and is another type with the
+      same static extent. Two shapes deduced from equal `kwk::constant` values have the same type,
+      since the `value_type` of a constant depends on its value alone.
+
+      Under GCC and MinGW, the guide takes a pack of arguments, and under other compilers a first
+      argument followed by a pack.
     **/
     //====================================================================================================================
 #if defined(SPY_COMPILER_IS_GCC) || defined(SPY_COMPILER_IS_MINGW32) ||                            \
@@ -272,11 +326,14 @@ namespace kwk
     @ingroup layout-utility
     @brief Transforms an arbitrary product type into a shape
 
-    Maps each leaf to a shape dimension, recursing into nested products; a shape that already
-    carries a block level is kept verbatim.
+    The function applies the shape deduction guide to the elements of `t`. Each element becomes
+    an entry, and each nested product type becomes a nested shape. When `t` is a shape whose final
+    entry is a nested shape that itself ends with a nested shape, the function returns `t`
+    unchanged, without applying the guide. The expression `kwk::of_shape = t` is valid for any
+    KUMI product type of extents `t`, since it calls the function.
 
     @param t the product type to transform.
-    @return the `shape` mirroring `t` (or `t` itself when it carries a block level).
+    @return a shape with the values of `t`, or `t` itself.
   **/
   //====================================================================================================================
   template<kumi::concepts::product_type T> constexpr auto as_shape(T&& t)
@@ -303,10 +360,14 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup layout-utility
-    @brief Squeezes a shape by removing trivial (extent-1) dimensions
+    @brief Squeezes a shape by removing its static extents equal to 1
+
+    The extents to remove are selected from the template arguments alone, so a run-time extent
+    equal to 1 remains: `kwk::squeeze(kwk::shape {3, 1_c, 3})` equals `kwk::shape {3, 3}`, whereas
+    `kwk::squeeze(kwk::shape {3, 1, 3})` does not. The function accepts a flat shape alone.
 
     @param s the shape to squeeze.
-    @return the shape with every extent-1 dimension removed.
+    @return the shape without its static extents equal to 1.
   **/
   //====================================================================================================================
   template<auto... D> constexpr auto squeeze(shape<D...> const& s)
@@ -319,11 +380,11 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup layout-utility
-    @brief Appends one extent to a shape, increasing its rank by one
+    @brief Appends one extent to a shape
 
     @param s the shape to extend.
-    @param N the extent of the appended (last) dimension.
-    @return the shape with `N` appended as its innermost dimension.
+    @param N the extent of the appended last entry.
+    @return the shape `s` followed by the extent `N`.
   **/
   //====================================================================================================================
   template<auto... D, concepts::extent Dim> constexpr auto add_rank(shape<D...> const& s, Dim N)
@@ -335,9 +396,12 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup layout-utility
-    @brief Checks if two shapes are isomorphic, i.e. they describe the same data space
+    @brief Checks if two shapes describe the same positions once their static extents equal to 1
+           are removed
 
-    Compares the two shapes after squeezing their trivial (extent-1) dimensions.
+    The result is `kwk::squeeze(a) == kwk::squeeze(b)`, so
+    `kwk::equivalent(kwk::shape {3, 4}, kwk::shape {3, 1_c, 4})` is `true`. The function accepts
+    flat shapes alone.
 
     @param a the first shape.
     @param b the second shape.
@@ -353,9 +417,10 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup layout-utility
-    @brief Checks if the shape's domain is empty (any flat extent 0)
+    @brief Checks if a shape has no positions, which is the case when a flat extent is 0
 
-    The product form `size() == 0` overflows on huge non-empty domains ; the fold is exact.
+    The extents are tested one by one, since the product that `size()` computes can overflow
+    while no extent is 0.
 
     @param s the shape.
     @return `true` if any flattened extent is 0.
@@ -372,10 +437,12 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup layout-utility
-    @brief Reshapes a shape with a set of slicers, one per dimension
+    @brief Computes the shape of a slice from a shape and one slicer per entry
 
-    Each dimension's extent is sliced by its slicer, so the result shapes the sliced sub-view
-    over the same underlying space.
+    `kwk::slice_extent` computes each extent of the result from an extent of `s` and the slicer
+    of that extent. The slicers are given as a single `kumi::tuple`, or as arguments, which the
+    second overload converts with `kwk::to_slicer`. The subscript of a layout calls the function
+    for the shape of a [slice](@ref kwk_dev_layout_slice).
 
     @param s the shape to reshape.
     @param sl the slicers (a tuple of slicers, or one slicer per dimension).
@@ -415,9 +482,9 @@ namespace kwk
     //====================================================================================================================
     /**
       @ingroup layout-utility
-      @brief Literal operator to build an n-dimensional dynamic shape
+      @brief Literal operator to build a shape of run-time extents
 
-      Every dimension is the `kwk::_` wildcard : `size() == 0` yet `ndim` is compile-time.
+      `4_D` is a shape of 4 run-time extents, each 0, so its `size()` is 0.
 
       @return a `kwk::shape` whose rank is the number of `c` digits and whose every dimension is
       `kwk::_` (fully dynamic).

@@ -19,6 +19,13 @@ namespace kwk
     @ingroup settings
     @brief A set of options : a kumi::record of values plus a bitfield of activated flags.
 
+    The bag derives from `Values` and contains no other data. Its constructor takes `kumi::field`
+    arguments. When their identifiers are distinct, the deduction guide gives
+    `options<Flags, Values>`, with one member of `Values` per option. When two options share an
+    identifier, it gives `options<-1, kumi::tuple<Os...>>`, whose `static_assert` fails with the
+    message `Duplicate setting in options definition`. `Flags` is 0 in every bag that **KIWAKU**
+    builds.
+
     @tparam Flags an integer representing the activated flags as a bitfield.
     @tparam Values a kumi::record containing the option values.
 
@@ -88,12 +95,15 @@ namespace kwk
     /**
       @brief Returns the content of a flag or value in the options.
 
+      For an option written `kw = x`, the lookup finds the value of the option's `kumi::field`. For
+      an option that is its own `kumi::field`, the lookup finds the option object itself.
+
       @tparam Self the options' own type.
       @tparam T the identifier to look up.
       @param self the options object on which the lookup is performed.
       @param kw the identifier to look up.
-      @return the value associated with the identifier if present, `true` if it is an activated
-              flag, or `kumi::none` otherwise.
+      @return a `maybe` around the value associated with the identifier if present, or around
+              `true` if it is an activated flag, or an empty `maybe<void>` otherwise.
     **/
     //================================================================================================================
     template<typename Self, kumi::concepts::identifier T>
@@ -120,8 +130,8 @@ namespace kwk
 
     @tparam T the identifier to look up.
     @param opts the option pack to retrieve data from.
-    @return the value associated with the identifier if present, `true` if it is an activated
-            flag, or `kumi::none` otherwise.
+    @return `opts[T]`, a `maybe` around the value associated with the identifier if present, or
+            around `true` if it is an activated flag, or an empty `maybe<void>` otherwise.
   **/
   //================================================================================================================
   template<kumi::concepts::identifier auto T, int Flags, kumi::concepts::product_type Values>
@@ -182,8 +192,23 @@ namespace kwk
       }
     };
 
-    // Removes the fields whose identifier is in `Ids` in one walk, Flags untouched (stripped fields
-    // are value fields).
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Removes from a bag the options that a list of identifiers names
+
+      The builder calls it to remove `kwk::source` from a call's options before merging them with
+      the source's base bag. It also calls it to remove a collection source's stride when the call
+      gives another shape and no stride.
+
+      @tparam Ids the identifier classes of the options to remove.
+      @param bag the bag.
+      @return a bag with the other options, in their order, and with the flags of `bag`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp strip_fields
+    **/
+    //==================================================================================================================
     template<typename... Ids, typename Bag>
     [[nodiscard]] constexpr auto strip_fields(Bag const& bag)
     {
@@ -200,14 +225,21 @@ namespace kwk
 
   //================================================================================================================
   /**
-    @brief Merges two option bags, the right one winning on conflict.
+    @brief Merges two bags, an option of the right bag replacing the option of the left bag with
+           the same identifier
 
-    Field order : the left bag's surviving fields, then the right bag's, in original order ;
-    flag bitfields are OR'ed (a flag can only be set, never cleared).
+    The result contains the options of `left` whose identifiers are absent from `right`, then
+    every option of `right`, each list in its order. Its flags are the bitwise OR of the two bags'
+    flags. The builder calls the function to merge a call's options with its source's
+    [base bag](@ref kwk_dev_builder_sources). An option given to the call thus replaces any base
+    bag option with the same identifier.
 
-    @param left the base bag, whose settings are overridden by `right`.
-    @param right the overriding bag.
-    @return a new bag holding the merged settings.
+    @param left the bag whose options `right` replaces.
+    @param right the bag whose options are all kept.
+    @return the merged bag.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp right_merge
   **/
   //================================================================================================================
   template<int AFlags, typename AValues, int BFlags, typename BValues>
@@ -226,13 +258,18 @@ namespace kwk
 
   //================================================================================================================
   /**
-    @brief Merges two option bags, the left one winning on conflict.
+    @brief Merges two bags, where an option of the left bag replaces any option of the right bag
+           that has the same identifier
 
-    The mirror of `kwk::right_merge` : a setting present in both bags keeps the left bag's value.
+    The result is `kwk::right_merge(right, left)`: the options of `right` whose identifiers are
+    absent from `left`, then every option of `left`.
 
-    @param left the overriding bag.
-    @param right the base bag, whose settings are overridden by `left`.
-    @return a new bag holding the merged settings.
+    @param left the bag whose options are all kept.
+    @param right the bag whose options `left` replaces.
+    @return the merged bag.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp left_merge
   **/
   //================================================================================================================
   template<int AFlags, typename AValues, int BFlags, typename BValues>

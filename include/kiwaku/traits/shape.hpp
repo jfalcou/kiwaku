@@ -122,24 +122,49 @@ namespace kwk
     }
 
     /**
+      @ingroup kiwaku_developer_space
       @brief The shape's block-level sequence, innermost to outermost
 
-      \f$\mathrm{levels}(\sigma) = \begin{cases} () & S = 0 \\ \mathrm{sp}(\vec{e}) & \text{no
-    nested mode} \\ \mathrm{nodes}(m_{S-1}) \mathbin{+\!+} \bigoplus_{i < S-1}
-    \mathrm{sp}(\vec{e}_i) \cdot P_i \mathbin{+\!+} \mathbb{1}_{m_0 \notin G} \cdot C &
-    \text{otherwise} \end{cases}\f$
+      A block level \f$\lambda\f$ of a shape is the element count of one of its nested blocks.
+      `kwk::aosoa` takes the innermost level \f$\lambda_0\f$ as the smallest block size, counted in
+      positions. `make_level` reads the first levels for a
+      [paced region](@ref kwk_dev_base_space_levels).
 
-      with \f$\vec{e}\f$ the flat extents (slowest to fastest), \f$C\f$ the whole count,
-      \f$\mathrm{sp}(x_1, \ldots, x_M) = (x_M, x_{M-1} x_M, \ldots, x_1 \cdots x_M)\f$ the suffix
-      products fastest first, \f$\vec{e}_i\f$ the flat extents of mode \f$m_i\f$, \f$P_i = \prod_{k
-    > i} v(m_k)\f$ the product of all finer modes (\f$v\f$ the product of a mode's flat leaves), and
-      \f$\mathrm{nodes}(m) = \bigoplus_{c \in G(m)} \mathrm{nodes}(c) \mathbin{+\!+} (v(m))\f$ the
-      nested group children's (\f$G(m)\f$) products depth-first, then the mode's own product (a
-      flat last mode, its own value). The flat leaves inside a nested mode are the fiber axes,
-      not blocks : they carry no level.
+      The result has one element per level. The interleavings `kwk::soa` and `kwk::aosoa` read the
+      level count from the result type.
+
+      \f$\mathrm{levels}(\sigma) = \begin{cases} () & S = 0 \\ \mathrm{sp}(\vec{e}) & \text{no
+      mode is a shape} \\ \mathrm{nodes}(m_{S-1}) \mathbin{+\!+} \bigoplus_{i < S-1, \, m_i
+      \text{ a shape}} (\Pi_i \, \mathrm{sp}(\vec{e}_i)) \mathbin{+\!+} t & \text{otherwise}
+      \end{cases}\f$
+
+      where:
+        - \f$m_0, \ldots, m_{S-1}\f$ are the \f$S\f$ modes of the shape \f$\sigma\f$. The modes
+          are the top-level elements of \f$\sigma\f$, and each is an extent or a shape.
+        - \f$\vec{e}\f$ is the sequence of the flat extents, first to last.
+        - \f$C\f$ is the shape's element count.
+        - \f$\mathrm{sp}(x_1, \ldots, x_M) = (x_M, x_{M-1} x_M, \ldots, x_1 \cdots x_M)\f$ is the
+          sequence of the suffix products, last first.
+        - \f$\vec{e}_i\f$ is the sequence of the flat extents in mode \f$m_i\f$.
+        - \f$\Pi_i \, \mathrm{sp}(\vec{e}_i)\f$ multiplies each term of \f$\mathrm{sp}(\vec{e}_i)\f$
+          by \f$\Pi_i\f$.
+        - \f$\Pi_i = \prod_{k > i} v(m_k)\f$ is the product of the modes after \f$m_i\f$, with
+          \f$v(m)\f$ the product of the flat extents in mode \f$m\f$.
+        - \f$\mathrm{nodes}(m) = \bigoplus_{c} \mathrm{nodes}(c) \mathbin{+\!+} (v(m))\f$ gives the
+          product of each shape nested in \f$m\f$, depth-first, then the product of \f$m\f$ itself.
+          In \f$\bigoplus_{c}\f$, \f$c\f$ runs over the extents of \f$m\f$ that are shapes. A last
+          mode that is not a shape gives its own value.
+        - \f$t = (C)\f$ when \f$m_0\f$ is an extent, and \f$t = ()\f$ when it is a shape.
+        - \f$\mathbin{+\!+}\f$ and \f$\bigoplus\f$ concatenate sequences.
+        - \f$\bigoplus_{i < S-1}\f$ runs from mode \f$S - 2\f$ down to mode 0.
+
+      The extents nested in the last mode give no level, unless they are shapes.
 
       @param shp the shape value.
       @return the block-level sequence, innermost to outermost.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/region_internals.cpp block_levels
     **/
     template<concepts::shape Shp> constexpr auto block_levels(Shp const& shp) noexcept
     {

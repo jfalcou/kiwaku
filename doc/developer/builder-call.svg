@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 1010 640" width="1010" height="640" role="img" aria-label="Steps of the call kwk::table(kwk::source = data, kwk::shape {2_c, 3_c}). The options are kwk::source = data, with the pointer data, the kind float, and the shape (6), then kwk::shape {2_c, 3_c}, with the shape (2, 3), then kwk::__::deduce_allocator, added by kwk::table. The bag is kwk::options { source, shape, deduce_allocator }. The merge gives the pointer data, the kind float, the shape (2, 3), and deduce_allocator. The derivation gives the kind float, the shape (2, 3), the order row_major, and the stride (3, 1). The assembly gives a storage of 24 bytes inside the collection, a layout of shape (2, 3) and stride (3, 1), a topology that is a fiber of float at byte 0, one axis per extent, and the accessor kwk::pipeline&lt;kwk::__::affine_t&gt;. The pack is kwk::collection&lt;storage, layout, topology, axes, accessor, kind, order&gt;. The fill copies 24 bytes from data." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-builder-call-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <text class="b" x="20" y="63">options</text>
+  <rect class="box" x="140" y="16" width="270" height="88" rx="4"/>
+  <text class="mid" x="275" y="42"><tspan class="code">kwk::source = data</tspan></text>
+  <text class="mid" x="275" y="66">pointer data, kind float,</text>
+  <text class="mid" x="275" y="88">shape (6)</text>
+  <rect class="box" x="430" y="16" width="270" height="88" rx="4"/>
+  <text class="mid" x="565" y="42"><tspan class="code">kwk::shape {2_c, 3_c}</tspan></text>
+  <text class="mid" x="565" y="66">shape (2, 3)</text>
+  <rect class="box" x="720" y="16" width="270" height="88" rx="4"/>
+  <text class="mid" x="855" y="42"><tspan class="code">kwk::__::deduce_allocator</tspan></text>
+  <text class="mid" x="855" y="66">added by <tspan class="code">kwk::table</tspan></text>
+  <line class="flow" x1="275" y1="104" x2="275" y2="124"/>
+  <line class="flow" x1="855" y1="104" x2="855" y2="124"/>
+  <line class="flow" x1="275" y1="124" x2="855" y2="124"/>
+  <line class="flow" x1="565" y1="104" x2="565" y2="144" marker-end="url(#kwk-builder-call-head)"/>
+  <text class="b" x="20" y="171">bag</text>
+  <rect class="box" x="140" y="146" width="850" height="40" rx="4"/>
+  <text class="mid" x="565" y="171"><tspan class="code">kwk::options { source, shape, deduce_allocator }</tspan></text>
+  <line class="flow" x1="565" y1="186" x2="565" y2="214" marker-end="url(#kwk-builder-call-head)"/>
+  <text class="b" x="20" y="241">merge</text>
+  <rect class="box" x="140" y="216" width="850" height="40" rx="4"/>
+  <text class="mid" x="565" y="241">pointer data, kind float, shape (2, 3), deduce_allocator</text>
+  <line class="flow" x1="565" y1="256" x2="565" y2="284" marker-end="url(#kwk-builder-call-head)"/>
+  <text class="b" x="20" y="311">derive</text>
+  <rect class="box" x="140" y="286" width="850" height="40" rx="4"/>
+  <text class="mid" x="565" y="311">kind float, shape (2, 3), order row_major, stride (3, 1)</text>
+  <line class="flow" x1="565" y1="326" x2="565" y2="354" marker-end="url(#kwk-builder-call-head)"/>
+  <text class="b" x="20" y="425">assemble</text>
+  <rect class="box" x="140" y="356" width="850" height="132" rx="4"/>
+  <text x="390" y="382">storage</text>
+  <text x="490" y="382">24 bytes inside the collection</text>
+  <text x="390" y="405">layout</text>
+  <text x="490" y="405">shape (2, 3) and stride (3, 1)</text>
+  <text x="390" y="428">topology</text>
+  <text x="490" y="428">fiber of float at byte 0</text>
+  <text x="390" y="451">axes</text>
+  <text x="490" y="451">one per extent</text>
+  <text x="390" y="474">accessor</text>
+  <text x="490" y="474"><tspan class="code">kwk::pipeline&lt;kwk::__::affine_t&gt;</tspan></text>
+  <line class="flow" x1="565" y1="488" x2="565" y2="516" marker-end="url(#kwk-builder-call-head)"/>
+  <text class="b" x="20" y="543">pack</text>
+  <rect class="box" x="140" y="518" width="850" height="40" rx="4"/>
+  <text class="mid" x="565" y="543"><tspan class="code">kwk::collection&lt;storage, layout, topology, axes, accessor, kind, order&gt;</tspan></text>
+  <line class="flow" x1="565" y1="558" x2="565" y2="586" marker-end="url(#kwk-builder-call-head)"/>
+  <text class="b" x="20" y="613">fill</text>
+  <rect class="box" x="140" y="588" width="850" height="40" rx="4"/>
+  <text class="mid" x="565" y="613">24 bytes copied from data</text>
+</svg>

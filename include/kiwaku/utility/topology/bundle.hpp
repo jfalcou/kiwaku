@@ -42,7 +42,7 @@ namespace kwk
     // origins and region sizes) live in the trivialization (`topology/trivialization.hpp`).
 
     //================================================================================================================
-    // Shape-driven (nested) geometry — the bundle's nested read path.
+    // Shape-driven (nested) geometry: the bundle's nested read path.
     // A NESTED shape nests its extents (`shape{4_c, 4_c, shape{2_c, 2_c}}`).
     //================================================================================================================
 
@@ -65,7 +65,7 @@ namespace kwk
 
     //================================================================================================================
     // Nested proxy : accessing a product kind returns a *temporary value that mirrors the user's
-    // bundle* — a tuple/record of references nested to match `Kind`'s own nesting.
+    // bundle*: a tuple/record of references nested to match `Kind`'s own nesting.
     //================================================================================================================
     // Compile-time count of flattened leaves consumed by elements `[0, I)` of `Parent` (0 if
     // I == 0) : the kumi fold of `leaf_count_v` over the first `I` elements.
@@ -114,8 +114,28 @@ namespace kwk
       }
     }
 
-    // Rebuild the nested structure (tuple or labeled record) of `Parent` from the flat leaf
-    // reference tuple `refs`, starting at leaf index `Base`.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief Nests a flat tuple of references to leaves as a record is nested
+
+      No object stores an element of a record collection. A read computes a reference to each
+      leaf, and the function groups these references as the record groups its fields. The result
+      is the element that a [bundle's](@ref kwk_dev_record_bundle) `operator()` returns. For a
+      source that has a list or a pointer per field, the builder also calls the function to read
+      an element.
+
+      @tparam Parent the record, a tuple or a labeled record.
+      @tparam Base the index in `refs` of the record's first leaf.
+      @param refs the references to the leaves, depth first.
+      @return a `kumi::record` for a labeled record and a `kumi::tuple` otherwise, with a
+              reference per leaf. A record nested in `Parent` gives a nested result of the
+              same form.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp build_nested
+    **/
+    //==================================================================================================================
     template<typename Parent, std::size_t Base, typename RefTuple>
     constexpr auto build_nested(RefTuple const& refs)
     {
@@ -168,13 +188,33 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup topology
-      @brief The sheaf over a shared blob : the record's interleaving, one fiber per flattened
-             leaf of the kind.
+      @brief The topology of a record: one fiber per leaf, under an interleaving
 
-      A bundle has one fiber per flattened leaf of the kind, and each fiber stores the byte at which
-      the values of its leaf start. The bundle stores nothing else: the interleaving is a template
-      parameter, and the byte step between two elements is computed from the region of the
-      collection.
+      A bundle has a [fiber](@ref kwk_dev_record_fiber) for each leaf of the record `Kind`, in the
+      order of `kwk::leaves_t<Kind>`. Each fiber stores the starting byte of its leaf's values.
+
+      The class inherits from `kumi::tuple<Fibers...>` and has no other data member. Its `sizeof`
+      is therefore 1 when every origin is static, and `sizeof(std::size_t)` times the number of
+      run-time origins otherwise. Through this base, the bundle follows the tuple protocol with an
+      element per fiber, and the free function `kwk::get<I>` returns the fiber `I`.
+
+      Each read receives the collection's `region_t`, which has the block levels, and computes the
+      byte step between two elements from these levels.
+
+      `kwk::bundle` is the class's public name.
+
+      A `Kind` that is not a product type fails a `static_assert`.
+
+      `kumi::is_record_type_v` is true for a bundle whose kind is a labeled record with as many
+      fields as leaves.
+
+      A bundle can be passed to a factory without an identifier, as the option that
+      `kwk::topology` identifies.
+
+      @tparam Kind the record.
+      @tparam Interleaving the storage order's member type `interleaving`: `kwk::aos`,
+              `kwk::soa`, or `kwk::aosoa`.
+      @tparam Fibers a `fiber_t` per leaf, in the order of `kwk::leaves_t<Kind>`.
 
       ## Example:
       @include doc/soa.cpp
@@ -197,7 +237,7 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief The (compile-time) sheaf of per-leaf fibers held by this bundle.
+        @brief The fiber tuple that the bundle inherits from
       **/
       //================================================================================================================
       using fibers_type  = kumi::tuple<Fibers...>;
@@ -217,12 +257,13 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Initializes the per-leaf fibers from their origin value forms.
+        @brief Constructs a bundle from one origin per fiber
 
-        The fiber's own ctor normalizes each form.
+        Each origin is a `kwk::constant` or a number of bytes, as `kwk::__::origin` returns it. The
+        fiber's constructor converts it.
 
-        @tparam Offs the origin value form types, one per fiber.
-        @param offs the per-leaf origin value forms.
+        @tparam Offs the origin types.
+        @param offs the origins, one per leaf.
       **/
       //================================================================================================================
       template<typename... Offs>
@@ -255,10 +296,10 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief The byte offset of field `I`, pulled from its fiber
+        @brief The origin of the leaf `I`, in bytes after the base pointer
 
-        @tparam I the index of the flattened leaf.
-        @return the leaf's origin offset, in bytes, from the blob base.
+        @tparam I the index of the leaf in `kwk::leaves_t<Kind>`.
+        @return the origin that the fiber `I` stores.
       **/
       //================================================================================================================
       template<std::size_t I> constexpr std::size_t offset() const noexcept
@@ -268,12 +309,12 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief The fiber pointer(s) given the blob base
+        @brief Computes the tuple of the pointers `base + offset<I>()`, one per leaf
 
-        @tparam Self the self type.
-        @tparam Base the base pointer type.
-        @param base the blob base pointer.
-        @return a tuple of per-leaf byte pointers.
+        @tparam Self the bundle type.
+        @tparam Base the type that `base` points to.
+        @param base the collection's base pointer.
+        @return a `kumi::tuple` of pointers.
       **/
       //================================================================================================================
       template<typename Self, typename Base> constexpr auto data(this Self&& self, Base* base)
@@ -288,15 +329,14 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief The flat depth-first tuple of *leaf references* of a point
+        @brief Returns the references to every leaf of one element
 
-        The leaves \f$(x^{(1)}, \ldots, x^{(\lvert R \rvert)})\f$ resolved by `get<J>`, each
-        reference kept (a `kumi::map` / `kumi::make_tuple` would decay them to values).
-
-        @param base the blob base pointer.
-        @param region the region of the collection.
-        @param at the point, as `get<J>` takes it.
-        @return the flat tuple of per-leaf references at the point.
+        @param base the collection's base pointer.
+        @param region the collection's region.
+        @param at the element's slot, or its coordinates and the stride, as `get<J>` takes
+                  them.
+        @return the `kumi::tuple` of the references that `get<J>` returns, in the order of
+                `kwk::leaves_t<Kind>`.
       **/
       //================================================================================================================
       template<typename Self, typename Base, typename Region, typename... At>
@@ -312,15 +352,17 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief A point of the space over the blob base
+        @brief Returns one element, as references to its leaves nested as `Kind`
 
-        A structured value of per-field typed references, the flat depth-first tuple of references
-        re-nested to mirror `Kind`'s own nesting.
+        The function passes the result of `leaf_refs` to `kwk::__::build_nested`. An assignment to
+        a leaf of the result writes into the region, and every reference is `const` when `base`
+        points to a `const` type.
 
-        @param base the blob base pointer.
-        @param region the region of the collection.
-        @param at the point, as `get<J>` takes it.
-        @return the structured (nested) value of the point, mirroring the kind's own nesting.
+        @param base the collection's base pointer.
+        @param region the collection's region.
+        @param at the element's slot, or its coordinates and the stride, as `get<J>` takes
+                  them.
+        @return a `kumi::record` for a labeled record and a `kumi::tuple` otherwise.
       **/
       //================================================================================================================
       template<typename Self, typename Base, typename Region, typename... At>
@@ -332,16 +374,18 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief The `J`-th flattened leaf of a point
+        @brief Returns a reference to the leaf `J` of an element
 
-        \f$x^{(J)} = * (D_J + \mathrm{step}_J)\f$, where the origin \f$D_J\f$ is the fiber's and
-        the byte step is the region's.
+        The leaf is at the byte \f$\mathrm{base} + \mathrm{origin} + \mathrm{step}\f$, where the
+        origin is stored by the fiber `J` and the step is the
+        [byte step](@ref kwk_dev_record_trivialization) that `region.step<Kind, J>(at...)` returns.
+        The reference is resolved by the fiber `J`.
 
-        @tparam J the index of the flattened leaf.
-        @param base the blob base pointer.
-        @param region the region of the collection.
-        @param at a flat slot of the region, or the 0-based coordinates of the element followed
-               by the element stride of each axis.
+        @tparam J the leaf's index in `kwk::leaves_t<Kind>`.
+        @param base the collection's base pointer.
+        @param region the collection's region.
+        @param at a flat slot of the region, or the element's 0-based coordinates followed by
+               each axis's element stride.
         @return a reference to the leaf's element at `at`.
       **/
       //================================================================================================================
@@ -365,12 +409,11 @@ namespace kwk
   //==================================================================================================================
   /**
     @ingroup topology
-    @brief The public bundle type (natural name of the property) : the sheaf of its explicit
-           fibers under its interleaving.
+    @brief The public name of the record topology `kwk::__::bundle_t`
 
-    @tparam Kind the product kind the bundle paces.
-    @tparam Interleaving the interleaving the bundle paces the record under.
-    @tparam Fibers the per-leaf fiber types, one per flattened leaf of the kind.
+    @tparam Kind the record.
+    @tparam Interleaving `kwk::aos`, `kwk::soa`, or `kwk::aosoa`.
+    @tparam Fibers one fiber per leaf, in the order of `kwk::leaves_t<Kind>`.
   **/
   //==================================================================================================================
   template<typename Kind, typename Interleaving, typename... Fibers>
@@ -396,16 +439,17 @@ namespace kwk
   //==================================================================================================================
   /**
     @ingroup topology
-    @brief Free `get<I>(topology)` : the `I`-th self-describing fiber of a product bundle.
+    @brief Returns the fiber of leaf `I` in a bundle
 
-    Found by ADL ; the canonical topology-level fiber access (`get<I>(self->topology())`).
+    Argument-dependent lookup finds the function for `get<I>(c->topology())` over a collection
+    `c` of records.
 
-    @tparam I the index of the flattened leaf.
-    @tparam Kind the product kind the bundle paces.
-    @tparam Inter the interleaving the bundle paces the record under.
-    @tparam Fibs the per-leaf fiber types.
+    @tparam I the index of the leaf in `kwk::leaves_t<Kind>`.
+    @tparam Kind the record.
+    @tparam Inter the interleaving.
+    @tparam Fibs the fibers of the bundle.
     @param b the bundle.
-    @return the `I`-th self-describing fiber of `b`.
+    @return the fiber `I` of `b`.
   **/
   //==================================================================================================================
   template<std::size_t I, typename Kind, typename Inter, typename... Fibs>
@@ -423,12 +467,13 @@ namespace kwk
   //==================================================================================================================
   /**
     @ingroup topology
-    @brief The bundle TYPE of a region of a PRODUCT `E` over `Shape` under the storage order
-           `Order`
+    @brief The bundle type of a record over a shape under a storage order
 
-    The single TYPE computation behind `make_bundle` (which builds the value of this very type).
+    `make_bundle` returns a value of this type. A leaf's fiber has the origin that
+    `kwk::__::origin` returns. That origin is static when every block level of the region is a
+    constant.
 
-    @tparam E the product kind.
+    @tparam E the record.
     @tparam Order the storage order option type.
     @tparam Shape the shape of the region.
     @tparam Stride the stride of the region, the canonical one of `Shape` under `Order` by default.
@@ -444,9 +489,13 @@ namespace kwk
   //==================================================================================================================
   /**
     @ingroup topology
-    @brief Build the topology for a region of a PRODUCT kind
+    @brief Computes the bundle of a record over a shape and a stride
 
-    @tparam E the product kind.
+    The function computes the block levels with `kwk::__::make_levels`, then the origin of each
+    leaf with `kwk::__::origin`, which reads the cosize of the stride over the shape when the
+    region has no block level. `kwk::make_topology` calls it for a record.
+
+    @tparam E the record.
     @tparam Order the storage order option type.
     @param shp the shape of the region.
     @param stride the stride of the region.
@@ -473,7 +522,7 @@ namespace kwk
 }
 
 //======================================================================================================================
-/* Tuple protocol : a bundle is a product of its per-field fibers — one `fiber` per flattened leaf
+/* Tuple protocol : a bundle is a product of its per-field fibers, one `fiber` per flattened leaf
    of the kind. `kumi::get<I>(bundle)` hands back the `I`-th fiber (offset); callers pull
    `.offset()` off it. The tuple rank is the number of fibers (one per flattened leaf). */
 //======================================================================================================================

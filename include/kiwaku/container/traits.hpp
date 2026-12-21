@@ -15,12 +15,22 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The shape type carried by a collection
+    @brief A collection's shape type
 
-    Read through the collection's `operator->` properties object, so it is the type regardless
-    of which storage / bundle / accessor the collection is built upon.
+    The alias is the type of `c->shape()` for an object `c` of type `T`, without reference or
+    qualifier, and does not compile for a type without the member `shape()`. The shape class is
+    `kwk::__::shape_t`, which has the same name as this alias in another namespace.
 
-    @tparam T a collection type.
+    The aliases for a collection's other members are defined the same way:
+      - `kwk::stride_t`: the type of `c->stride()`.
+      - `kwk::layout_t`: the type of `c->layout()`.
+      - `kwk::storage_t`: the type of `c->storage()`.
+      - `kwk::accessor_t`: the type of `c->accessor()`.
+      - `kwk::axes_t`: the type of `c->axes()`.
+      - `kwk::topology_t`: the type of `c->topology()`.
+      - `kwk::kind_t`: the type of `c->kind()`.
+
+    @tparam T the collection type.
   **/
   //====================================================================================================================
   // The bare `shape_t` is this readout ; the layout's shape class is `__::shape_t`.
@@ -31,9 +41,9 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The stride type carried by a collection
+    @brief A collection's stride type, the type of `c->stride()`
 
-    @tparam T a collection type.
+    @tparam T the collection type.
   **/
   //====================================================================================================================
   // The bare `stride_t` is this readout ; the layout's stride class is `__::stride_t`.
@@ -44,9 +54,9 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The layout type carried by a collection
+    @brief A collection's layout type, the type of `c->layout()`
 
-    @tparam T a collection type.
+    @tparam T the collection type.
   **/
   //====================================================================================================================
   // The bare `layout_t` is this readout ; the layout class is `__::layout_t`.
@@ -57,9 +67,11 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The storage type carried by a collection
+    @brief A collection's storage type, the type of `c->storage()`
 
-    @tparam T a collection type.
+    The alias does not compile for a generator, which has no storage.
+
+    @tparam T the collection type.
   **/
   //====================================================================================================================
   template<typename T>
@@ -69,9 +81,9 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The accessor type carried by a collection
+    @brief A collection's accessor type, the type of `c->accessor()`
 
-    @tparam T a collection type.
+    @tparam T the collection type.
   **/
   //====================================================================================================================
   template<typename T>
@@ -81,12 +93,9 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The axes type carried by a collection
+    @brief A collection's axes type, the type of `c->axes()`
 
-    The type-level tuple of the space's individual axes — derived from the (kind, shape, storage
-    order) at construction for a built table or a sub-view, kept from the parent for a field view.
-
-    @tparam T a collection type.
+    @tparam T the collection type.
   **/
   //====================================================================================================================
   // The bare `axes_t` is this readout ; the axes product class is `__::axes_t`.
@@ -97,12 +106,11 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The topology type carried by a collection
+    @brief A collection's topology type, the type of `c->topology()`
 
-    The bundle of a product space, the bare fiber of a one-fiber one ; the record the space paces
-    and the order's interleaving ride it.
+    The topology is a `kwk::__::fiber_t` for a scalar kind and a `kwk::__::bundle_t` for a record.
 
-    @tparam T a collection type.
+    @tparam T the collection type.
   **/
   //====================================================================================================================
   template<typename T>
@@ -112,9 +120,9 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The kind option type carried by a collection
+    @brief A collection's kind option type, the type of `c->kind()`
 
-    @tparam T a collection type.
+    @tparam T the collection type.
   **/
   //====================================================================================================================
   template<typename T>
@@ -124,12 +132,11 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The element type of a collection's kind
+    @brief A collection's kind, the member `element_type` of `kind_t<T>`
 
-    The kind's `element_type` : a scalar for a uniform collection, the record for a product (SoA)
-    one.
+    The kind is a scalar type, or the record for a collection of records.
 
-    @tparam T a collection type.
+    @tparam T the collection type.
   **/
   //====================================================================================================================
   template<typename T>
@@ -139,12 +146,12 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The interleaving a topology or a storage order paces under
+    @brief The interleaving of a topology or of a storage order
 
-    One extraction serves the three carriers through their own `interleaving` member ; a type
-    that carries none falls back to the default interleaving.
+    The alias is the member type `interleaving` of `std::remove_cvref_t<T>`, and `kwk::soa` for
+    a type without that member.
 
-    @tparam T a topology (bundle / bare fiber) or a storage order (option / bare).
+    @tparam T the type of a topology or of a storage order.
   **/
   //====================================================================================================================
   template<typename T>
@@ -153,11 +160,11 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief The record a topology paces
+    @brief A topology's record
 
-    The bare fiber's own record (its element), the bundle's kind.
+    The alias is the kind of a `kwk::bundle`, and the member type `record` of any other topology.
 
-    @tparam T a topology (bundle / bare fiber).
+    @tparam T a topology type.
   **/
   //====================================================================================================================
   template<typename T> using topology_record_t = typename __::topology_record_of<T>::type;

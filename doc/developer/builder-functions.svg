@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 1010 705" width="1010" height="705" role="img" aria-label="Functions of the builder, in the order of their calls. right_merge puts the base bag of the source before the options of the call. Over a collection alone, collection_transform gives the pointer or the bundle at the offset, the region, and the placement, and check_collection_init refuses options and checks the fit in the region of the source. derive_layout takes the kind from kwk::kind, the shape from kwk::of_shape, the order from kwk::storage_order, and the stride from kwk::of_stride. make_collection calls layout_part for the layout, the topology, the axes, and the accessor, storage_part for the storage, region_part for the region, placement_part for the placement, and generator_part for the callable. The pack has the storage, the region, the layout, the topology, the axes, the accessor, the placement, the finder, the callable, the kind, and the order. The result is kwk::collection&lt;Opts...&gt;, then populate_region runs for an owning bag." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-builder-functions-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <text class="mid" x="160" y="24">bag</text>
+  <line class="flow" x1="160" y1="34" x2="160" y2="58" marker-end="url(#kwk-builder-functions-head)"/>
+  <rect class="box" x="30" y="60" width="260" height="40" rx="4"/>
+  <text class="mid code" x="160" y="85">right_merge</text>
+  <text x="330" y="85">base bag of the source, then the options of the call</text>
+  <line class="flow" x1="160" y1="100" x2="160" y2="150" marker-end="url(#kwk-builder-functions-head)"/>
+  <rect class="group" x="16" y="120" width="978" height="122" rx="6"/>
+  <text x="330" y="142">over a collection alone</text>
+  <rect class="box" x="30" y="152" width="260" height="36" rx="4"/>
+  <text class="mid code" x="160" y="175">collection_transform</text>
+  <text x="330" y="175">pointer or bundle at the offset, region, placement</text>
+  <rect class="box" x="30" y="196" width="260" height="36" rx="4"/>
+  <text class="mid code" x="160" y="219">check_collection_init</text>
+  <text x="330" y="219">options refused, fit in the region of the source</text>
+  <line class="flow" x1="160" y1="232" x2="160" y2="274" marker-end="url(#kwk-builder-functions-head)"/>
+  <rect class="box" x="30" y="276" width="260" height="44" rx="4"/>
+  <text class="mid code" x="160" y="303">derive_layout</text>
+  <text x="330" y="291">kind from <tspan class="code">kwk::kind</tspan></text>
+  <text x="640" y="291">shape from <tspan class="code">kwk::of_shape</tspan></text>
+  <text x="330" y="314">order from <tspan class="code">kwk::storage_order</tspan></text>
+  <text x="640" y="314">stride from <tspan class="code">kwk::of_stride</tspan></text>
+  <line class="flow" x1="160" y1="320" x2="160" y2="354" marker-end="url(#kwk-builder-functions-head)"/>
+  <rect class="box" x="30" y="356" width="260" height="206" rx="4"/>
+  <text class="mid code" x="160" y="381">make_collection</text>
+  <rect class="cell" x="50" y="394" width="220" height="28"/>
+  <text class="mid code" x="160" y="413">layout_part</text>
+  <text x="330" y="413">layout, topology, axes, accessor</text>
+  <rect class="cell" x="50" y="426" width="220" height="28"/>
+  <text class="mid code" x="160" y="445">storage_part</text>
+  <text x="330" y="445">storage</text>
+  <rect class="cell" x="50" y="458" width="220" height="28"/>
+  <text class="mid code" x="160" y="477">region_part</text>
+  <text x="330" y="477">region</text>
+  <rect class="cell" x="50" y="490" width="220" height="28"/>
+  <text class="mid code" x="160" y="509">placement_part</text>
+  <text x="330" y="509">placement</text>
+  <rect class="cell" x="50" y="522" width="220" height="28"/>
+  <text class="mid code" x="160" y="541">generator_part</text>
+  <text x="330" y="541">callable</text>
+  <line class="flow" x1="160" y1="562" x2="160" y2="596" marker-end="url(#kwk-builder-functions-head)"/>
+  <rect class="box" x="30" y="598" width="260" height="44" rx="4"/>
+  <text class="mid" x="160" y="625">pack</text>
+  <text x="330" y="613">storage, region, layout, topology, axes, accessor, placement,</text>
+  <text x="330" y="636">finder, callable, kind, order</text>
+  <line class="flow" x1="160" y1="642" x2="160" y2="672" marker-end="url(#kwk-builder-functions-head)"/>
+  <text class="mid code" x="160" y="692">kwk::collection&lt;Opts...&gt;</text>
+  <text x="330" y="692">then <tspan class="code">populate_region</tspan> for an owning bag</text>
+</svg>

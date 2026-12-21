@@ -29,19 +29,6 @@
       <tab type="user" url="@ref kwk_interoperability" title="Interoperability with other libraries"/>
       <tab type="user" url="@ref kwk_performance"      title="Writing performant code"/>
     </tab>
-    <tab type="usergroup" visible="yes" title="Architecture" url="@ref kwk_architecture">
-      <tab type="user" url="@ref kwk_arch_foundations"    title="Mathematical foundations"/>
-      <tab type="user" url="@ref kwk_arch_blob"           title="The total space: blob"/>
-      <tab type="user" url="@ref kwk_arch_element"        title="The point: element"/>
-      <tab type="user" url="@ref kwk_arch_scheme"         title="The sheaf: scheme"/>
-      <tab type="user" url="@ref kwk_arch_kind"           title="The type: kind"/>
-      <tab type="user" url="@ref kwk_arch_shape_position" title="Positions: shape &amp; stride"/>
-      <tab type="user" url="@ref kwk_arch_layout"         title="The fiber: layout"/>
-      <tab type="user" url="@ref kwk_arch_accessor"       title="The topology: accessor"/>
-      <tab type="user" url="@ref kwk_arch_options"        title="Composition: options &amp; builder"/>
-      <tab type="user" url="@ref kwk_arch_collection"     title="Containers: collection, table, view"/>
-      <tab type="user" url="@ref kwk_finalization_roadmap" title="Finalization roadmap"/>
-    </tab>
     <tab type="usergroup" visible="yes" title="Reference Documentation" url="@ref kwk_reference">
       <tab type="user" url="@ref container" title="Containers"/>
       <tab type="usergroup" visible="yes" title="Settings" url="@ref settings">
@@ -68,7 +55,25 @@
       <tab type="user" url="@ref kwk" title="Kiwaku Namespace"/>
     </tab>
     <tab type="usergroup" visible="yes" title="Developer Documentation" url="@ref kwk_developer">
-      <tab type="user" url="@ref kiwaku_developer_space" title="Base space"/>
+      <tab type="user" url="@ref kwk_dev_map"         title="Map of a collection"/>
+      <tab type="user" url="@ref kwk_dev_storage"     title="Storage"/>
+      <tab type="user" url="@ref kwk_dev_extents"     title="Shape and stride"/>
+      <tab type="user" url="@ref kwk_dev_layout"      title="Layout"/>
+      <tab type="user" url="@ref kwk_dev_base_space"  title="Base space"/>
+      <tab type="user" url="@ref kwk_dev_record"      title="Record"/>
+      <tab type="user" url="@ref kwk_dev_accessor"    title="Accessor"/>
+      <tab type="user" url="@ref kwk_dev_builder"     title="Builder"/>
+      <tab type="user" url="@ref kwk_dev_collection"  title="Collection"/>
+      <tab type="user" url="@ref kwk_dev_foundations" title="Mathematical foundations"/>
+      <tab type="user" url="@ref kwk_dev_rationale"   title="Rationale"/>
+      <tab type="usergroup" visible="yes" title="Internal entities" url="@ref kiwaku_developer_space">
+        <tab type="user" url="@ref kiwaku_developer_storage" title="Storage"/>
+        <tab type="user" url="@ref kiwaku_developer_space"   title="Base space"/>
+        <tab type="user" url="@ref kiwaku_developer_layout"  title="Layouts"/>
+        <tab type="user" url="@ref kiwaku_developer_slicing" title="Slicing"/>
+        <tab type="user" url="@ref kiwaku_developer_accessor" title="Accessor"/>
+        <tab type="user" url="@ref kiwaku_developer_builder" title="Builder"/>
+      </tab>
     </tab>
   </navindex>
 
@@ -209,8 +214,9 @@
 
   <!-- Layout definition for a group page -->
   <group>
-    <briefdescription visible="yes"/>
+    <briefdescription visible="no"/>
     <groupgraph visible="$GROUP_GRAPHS"/>
+    <detaileddescription title=""/>
     <memberdecl>
       <nestedgroups visible="yes" title=""/>
       <namespaces visible="yes" title=""/>

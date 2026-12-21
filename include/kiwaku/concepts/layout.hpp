@@ -45,7 +45,8 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a type can be used as a shape.
 
-      Product type with a static `ndim` and a `.size()` returning the total element count.
+      A product type with a static member `ndim` and a member `size()` that returns the number of
+      elements, and without a member `cosize`, which a stride has.
 
       @see @ref layout-utility
     **/
@@ -59,8 +60,8 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a type can be used as a stride.
 
-      Product type with a static `ndim` and a `.cosize(shape)` returning the element count the
-    stride can represent.
+      A product type with a static member `ndim` and a member `cosize` that takes a shape and
+      returns the number of slots that the shape spans under the stride.
 
       @see @ref layout-utility
     **/
@@ -74,7 +75,9 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a type can be used as a layout.
 
-      A type carrying a `kwk::shape` and a `kwk::stride` on which arithmetic is supported.
+      A type with the members `shape()` and `stride()`, and with the seven binary operators `+`,
+      `-`, `*`, `/`, `%`, `&&`, and `||` of the [layout algebra](@ref kwk_dev_layout_algebra),
+      each of which returns a type with these two members.
 
       @see @ref layout-utility
     **/

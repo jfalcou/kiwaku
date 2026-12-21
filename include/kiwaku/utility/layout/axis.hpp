@@ -29,6 +29,26 @@ namespace kwk
       looks at and its byte structure are the topology's business (the bundle's kind, the fiber's
       element, the trivialization's steps), never the axes'.
     */
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief Axis of a collection, described by an identifier
+
+      The class is empty. An integral identifier gives an indexed axis, for which `is_indexed` is
+      true. Any other identifier, such as a string literal, gives a named axis, for which
+      `is_named` is true. Two axes are equal if their identifiers have the same type and value, so
+      an indexed axis never equals a named axis. `operator<<` writes `along<2>` for the identifier
+      2, `implicit<0>` for -1, and `'height'` for `kwk::height`.
+
+      `kwk::along`, `kwk::implicit`, and `kwk::axis` are objects of the class. The
+      [axes](@ref kwk_dev_layout_axes) of a collection list one axis type per flat axis.
+
+      @tparam ID the axis identifier.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp axis_
+    **/
+    //==================================================================================================================
     template<auto ID> struct axis_
     {
       using id_type                    = decltype(ID);

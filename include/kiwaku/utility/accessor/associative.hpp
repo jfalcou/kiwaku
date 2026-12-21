@@ -35,9 +35,28 @@ namespace kwk
       friend constexpr auto to_str(finder_id) { return kwk::str {"Finder"}; }
     };
 
-    //====================================================================================================================
-    // associative_option<T> — wraps a finder strategy into the option system
-    //====================================================================================================================
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Option that gives a finder to a collection
+
+      The class derives from the finder and adds the members of an
+      [option](@ref kwk_dev_builder_options): the identifier of `kwk::finder`, a label, and the
+      member `finder()`, which returns the object itself. `kwk::associative` returns an object of
+      this class over a `lookup`, and `kwk::is_finder_v` is true for the class.
+
+      The object is a component of the collection beside the pipeline, and a read by key calls no
+      stage. The collection resolves the first index given to `operator[]` with
+      `finder().resolve(key)`, even when that index is a floating-point value. A collection built
+      over an associative collection takes its finder. Building it with `kwk::finder` or
+      `kwk::offset` does not compile.
+
+      @tparam T the finder type, which defines `key_type`, `index_type`, and `name()`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp associative_option
+    **/
+    //==================================================================================================================
     template<typename T> struct associative_option : T
     {
       using element_type    = T;
@@ -74,7 +93,25 @@ namespace kwk
       }
     };
 
-    //====================================================================================================================
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Finder resolving a key by a linear search in an array of keys
+
+      `resolve` compares its argument with each key in turn by `==`, and returns the index of the
+      first equal key, or `fallback` when no key is equal. The collection reads the element at
+      that slot, so each key designates the element whose slot is its own index.
+      `kwk::associative` uses this class to build the only [finder](@ref kwk_dev_accessor_finder)
+      that the library defines. The [builder](@ref kwk_dev_builder) checks the number of keys and
+      the fallback against the size of the collection with `kwk::__::check_finder`.
+
+      @tparam Key the key type.
+      @tparam N the number of keys.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp lookup
+    **/
+    //==================================================================================================================
     template<typename Key, std::size_t N> struct lookup
     {
       //================================================================================================================

@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 1010 300" width="1010" height="300" role="img" aria-label="A table of shape (4, 6) and stride (6, 1), whose slots are 0 to 23 row by row, and its slice table[drop_first(1), slicer {1, 6, 2}]. The slice has the elements of the rows 1 to 3 and of the columns 1, 3, and 5, at the slots 7, 9, 11, 13, 15, 17, 19, 21, and 23. Its shape is (3, 3), its stride is (6 times 1, 1 times 2), (6, 2), its first position is (1, 1), and its first slot is 1 times 6 plus 1 times 1, 7." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-layout-slice-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <text x="30" y="26">table of shape (4, 6) and stride (6, 1), each element with its slot</text>
+  <text class="code" x="560" y="26">table[drop_first(1), slicer {1, 6, 2}]</text>
+  <text class="mid tick" x="110" y="58">0</text>
+  <text class="mid tick" x="170" y="58">1</text>
+  <text class="mid tick" x="230" y="58">2</text>
+  <text class="mid tick" x="290" y="58">3</text>
+  <text class="mid tick" x="350" y="58">4</text>
+  <text class="mid tick" x="410" y="58">5</text>
+  <text class="end tick" x="66" y="93">0</text>
+  <text class="end tick" x="66" y="137">1</text>
+  <text class="end tick" x="66" y="181">2</text>
+  <text class="end tick" x="66" y="225">3</text>
+  <rect class="cell" x="80" y="66" width="60" height="44"/>
+  <rect class="cell" x="140" y="66" width="60" height="44"/>
+  <rect class="cell" x="200" y="66" width="60" height="44"/>
+  <rect class="cell" x="260" y="66" width="60" height="44"/>
+  <rect class="cell" x="320" y="66" width="60" height="44"/>
+  <rect class="cell" x="380" y="66" width="60" height="44"/>
+  <rect class="cell" x="80" y="110" width="60" height="44"/>
+  <rect class="c1" x="140" y="110" width="60" height="44"/>
+  <rect class="cell" x="200" y="110" width="60" height="44"/>
+  <rect class="c1" x="260" y="110" width="60" height="44"/>
+  <rect class="cell" x="320" y="110" width="60" height="44"/>
+  <rect class="c1" x="380" y="110" width="60" height="44"/>
+  <rect class="cell" x="80" y="154" width="60" height="44"/>
+  <rect class="c1" x="140" y="154" width="60" height="44"/>
+  <rect class="cell" x="200" y="154" width="60" height="44"/>
+  <rect class="c1" x="260" y="154" width="60" height="44"/>
+  <rect class="cell" x="320" y="154" width="60" height="44"/>
+  <rect class="c1" x="380" y="154" width="60" height="44"/>
+  <rect class="cell" x="80" y="198" width="60" height="44"/>
+  <rect class="c1" x="140" y="198" width="60" height="44"/>
+  <rect class="cell" x="200" y="198" width="60" height="44"/>
+  <rect class="c1" x="260" y="198" width="60" height="44"/>
+  <rect class="cell" x="320" y="198" width="60" height="44"/>
+  <rect class="c1" x="380" y="198" width="60" height="44"/>
+  <text class="mid" x="110" y="93">0</text>
+  <text class="mid" x="170" y="93">1</text>
+  <text class="mid" x="230" y="93">2</text>
+  <text class="mid" x="290" y="93">3</text>
+  <text class="mid" x="350" y="93">4</text>
+  <text class="mid" x="410" y="93">5</text>
+  <text class="mid" x="110" y="137">6</text>
+  <text class="mid" x="170" y="137">7</text>
+  <text class="mid" x="230" y="137">8</text>
+  <text class="mid" x="290" y="137">9</text>
+  <text class="mid" x="350" y="137">10</text>
+  <text class="mid" x="410" y="137">11</text>
+  <text class="mid" x="110" y="181">12</text>
+  <text class="mid" x="170" y="181">13</text>
+  <text class="mid" x="230" y="181">14</text>
+  <text class="mid" x="290" y="181">15</text>
+  <text class="mid" x="350" y="181">16</text>
+  <text class="mid" x="410" y="181">17</text>
+  <text class="mid" x="110" y="225">18</text>
+  <text class="mid" x="170" y="225">19</text>
+  <text class="mid" x="230" y="225">20</text>
+  <text class="mid" x="290" y="225">21</text>
+  <text class="mid" x="350" y="225">22</text>
+  <text class="mid" x="410" y="225">23</text>
+  <text x="560" y="110">shape</text>
+  <text x="700" y="110">(3, 3)</text>
+  <text x="560" y="144">stride</text>
+  <text x="700" y="144">(6 × 1, 1 × 2) = (6, 2)</text>
+  <text x="560" y="178">first position</text>
+  <text x="700" y="178">(1, 1)</text>
+  <text x="560" y="212">first slot</text>
+  <text x="700" y="212">1 × 6 + 1 × 1 = 7</text>
+  <rect class="c1" x="80" y="266" width="22" height="16"/>
+  <text x="112" y="280">an element of the slice</text>
+</svg>

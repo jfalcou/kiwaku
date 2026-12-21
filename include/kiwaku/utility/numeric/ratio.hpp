@@ -17,9 +17,33 @@ namespace kwk
   /**
     @class ratio
     @ingroup numeric-utility
-    @brief A rational number : a numerator over a denominator.
+    @brief A rational number, a numerator over a denominator
 
-    Both `N` and `D` must be `kwk::concepts::integral_arithmetic_value` (constant or integral).
+    Both `N` and `D` model `kwk::concepts::integral_arithmetic_value`, an integer or a constant.
+    The class stores both values in a `kwk::__::compressed_tuple`, so `sizeof(kwk::ratio {1, 2})`
+    is `2 * sizeof(int)`, and `kwk::ratio {1_c, 2_c}` is an empty object.
+
+    With \f$r = n_1 / d_1\f$, \f$o = n_2 / d_2\f$, and an integer \f$v\f$, the operators give:
+
+    | Expression | Result |
+    |------------|--------|
+    | `r + o` | \f$(n_1 d_2 + n_2 d_1) / (d_1 d_2)\f$ |
+    | `r - o` | \f$(n_1 d_2 - n_2 d_1) / (d_1 d_2)\f$ |
+    | `r * o` | \f$(n_1 n_2) / (d_1 d_2)\f$ |
+    | `r / o` | \f$(n_1 d_2) / (d_1 n_2)\f$ |
+    | `r + v`, `r - v` | \f$(n_1 \pm v\,d_1) / d_1\f$ |
+    | `v - r` | \f$(v\,d_1 - n_1) / d_1\f$ |
+    | `r * v`, `r / v` | \f$(n_1 v) / d_1\f$, \f$n_1 / (d_1 v)\f$ |
+    | `r == o` | \f$n_1 d_2 = d_1 n_2\f$ |
+    | `r <=> o` | the order of \f$n_1 d_2\f$ and \f$d_1 n_2\f$ |
+
+    No result is reduced: `kwk::ratio {1, 2} - kwk::ratio {1, 4}` has 2 as numerator and 8 as
+    denominator, and compares equal to `kwk::ratio {1, 4}`. `==` compares two ratios as rational
+    numbers when no denominator is 0, and `<=>` orders them when both denominators are positive.
+
+    The explicit conversion to an integer type returns the quotient of C++ integer division, which
+    truncates toward zero. The conversion to a floating-point type converts the numerator and the
+    denominator to that type, then divides them.
 
     @tparam N the numerator type.
     @tparam D the denominator type.

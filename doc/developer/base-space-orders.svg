@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="kwk-figure" viewBox="0 0 1010 385" width="1010" height="385" role="img" aria-label="Bytes of eight elements of a float f and a double d under three storage orders. kwk::order::soa, 96 bytes: f0 to f7 from byte 0, then d0 to d7 from byte 32. kwk::order::aos, 128 bytes: for each element, 4 bytes of f, 4 bytes of padding, and 8 bytes of d. kwk::order::aosoa, 96 bytes: two blocks of 48 bytes, each with four f then four d, block 0 for row 0 and block 1 for row 1." style="display:block;margin:1.5em auto;max-width:100%;height:auto;font-family:inherit;font-size:15px">
+  <defs>
+    <marker id="kwk-base-space-orders-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <style>
+    .kwk-figure text { fill: currentColor }
+    .kwk-figure .code { font-family: var(--font-family-monospace, ui-monospace, monospace); font-size: 14px }
+    .kwk-figure .tick { font-size: 13px }
+    .kwk-figure .b { font-weight: 600 }
+    .kwk-figure .mid { text-anchor: middle }
+    .kwk-figure .end { text-anchor: end }
+    .kwk-figure .box { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .group { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .6 }
+    .kwk-figure .flow { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .kwk-figure .cell { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .pad { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .brace { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6 }
+    .kwk-figure .t1 { fill: #2a7fff }
+    .kwk-figure .t2 { fill: #d9480f }
+    .kwk-figure .c1 { fill: #2a7fff; fill-opacity: .3; stroke: #2a7fff; stroke-width: 2 }
+    .kwk-figure .c2 { fill: #d9480f; fill-opacity: .3; stroke: #d9480f; stroke-width: 2 }
+    .kwk-figure .s1 { fill: #2a7fff; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .s2 { fill: #d9480f; fill-opacity: .15; stroke: currentColor; stroke-width: 1; stroke-opacity: .6 }
+    .kwk-figure .num { paint-order: stroke; stroke: var(--page-background-color, #fff); stroke-width: 6px; stroke-linejoin: round }
+    .kwk-figure .curve { fill: none; stroke: #2b8a3e; stroke-width: 3; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+
+  <text x="60" y="24"><tspan class="code">kwk::order::soa</tspan>, 96 bytes</text>
+  <text class="mid tick" x="60" y="50">0</text>
+  <text class="mid tick" x="88" y="50">4</text>
+  <text class="mid tick" x="116" y="50">8</text>
+  <text class="mid tick" x="284" y="50">32</text>
+  <text class="mid tick" x="340" y="50">40</text>
+  <text class="mid tick" x="396" y="50">48</text>
+  <text class="mid tick" x="732" y="50">96</text>
+  <rect class="s1" x="60" y="58" width="28" height="36"/>
+  <text class="mid tick" x="74" y="81">f0</text>
+  <rect class="s1" x="88" y="58" width="28" height="36"/>
+  <text class="mid tick" x="102" y="81">f1</text>
+  <rect class="s1" x="116" y="58" width="28" height="36"/>
+  <text class="mid tick" x="130" y="81">f2</text>
+  <rect class="s1" x="144" y="58" width="28" height="36"/>
+  <text class="mid tick" x="158" y="81">f3</text>
+  <rect class="s1" x="172" y="58" width="28" height="36"/>
+  <text class="mid tick" x="186" y="81">f4</text>
+  <rect class="s1" x="200" y="58" width="28" height="36"/>
+  <text class="mid tick" x="214" y="81">f5</text>
+  <rect class="s1" x="228" y="58" width="28" height="36"/>
+  <text class="mid tick" x="242" y="81">f6</text>
+  <rect class="s1" x="256" y="58" width="28" height="36"/>
+  <text class="mid tick" x="270" y="81">f7</text>
+  <rect class="s2" x="284" y="58" width="56" height="36"/>
+  <text class="mid tick" x="312" y="81">d0</text>
+  <rect class="s2" x="340" y="58" width="56" height="36"/>
+  <text class="mid tick" x="368" y="81">d1</text>
+  <rect class="s2" x="396" y="58" width="56" height="36"/>
+  <text class="mid tick" x="424" y="81">d2</text>
+  <rect class="s2" x="452" y="58" width="56" height="36"/>
+  <text class="mid tick" x="480" y="81">d3</text>
+  <rect class="s2" x="508" y="58" width="56" height="36"/>
+  <text class="mid tick" x="536" y="81">d4</text>
+  <rect class="s2" x="564" y="58" width="56" height="36"/>
+  <text class="mid tick" x="592" y="81">d5</text>
+  <rect class="s2" x="620" y="58" width="56" height="36"/>
+  <text class="mid tick" x="648" y="81">d6</text>
+  <rect class="s2" x="676" y="58" width="56" height="36"/>
+  <text class="mid tick" x="704" y="81">d7</text>
+
+  <text x="60" y="140"><tspan class="code">kwk::order::aos</tspan>, 128 bytes</text>
+  <text class="mid tick" x="60" y="166">0</text>
+  <text class="mid tick" x="88" y="166">4</text>
+  <text class="mid tick" x="116" y="166">8</text>
+  <text class="mid tick" x="172" y="166">16</text>
+  <text class="mid tick" x="284" y="166">32</text>
+  <text class="mid tick" x="396" y="166">48</text>
+  <text class="mid tick" x="508" y="166">64</text>
+  <text class="mid tick" x="620" y="166">80</text>
+  <text class="mid tick" x="732" y="166">96</text>
+  <text class="mid tick" x="844" y="166">112</text>
+  <text class="mid tick" x="956" y="166">128</text>
+  <rect class="s1" x="60" y="174" width="28" height="36"/>
+  <text class="mid tick" x="74" y="197">f0</text>
+  <rect class="pad" x="88" y="174" width="28" height="36"/>
+  <rect class="s2" x="116" y="174" width="56" height="36"/>
+  <text class="mid tick" x="144" y="197">d0</text>
+  <rect class="s1" x="172" y="174" width="28" height="36"/>
+  <text class="mid tick" x="186" y="197">f1</text>
+  <rect class="pad" x="200" y="174" width="28" height="36"/>
+  <rect class="s2" x="228" y="174" width="56" height="36"/>
+  <text class="mid tick" x="256" y="197">d1</text>
+  <rect class="s1" x="284" y="174" width="28" height="36"/>
+  <text class="mid tick" x="298" y="197">f2</text>
+  <rect class="pad" x="312" y="174" width="28" height="36"/>
+  <rect class="s2" x="340" y="174" width="56" height="36"/>
+  <text class="mid tick" x="368" y="197">d2</text>
+  <rect class="s1" x="396" y="174" width="28" height="36"/>
+  <text class="mid tick" x="410" y="197">f3</text>
+  <rect class="pad" x="424" y="174" width="28" height="36"/>
+  <rect class="s2" x="452" y="174" width="56" height="36"/>
+  <text class="mid tick" x="480" y="197">d3</text>
+  <rect class="s1" x="508" y="174" width="28" height="36"/>
+  <text class="mid tick" x="522" y="197">f4</text>
+  <rect class="pad" x="536" y="174" width="28" height="36"/>
+  <rect class="s2" x="564" y="174" width="56" height="36"/>
+  <text class="mid tick" x="592" y="197">d4</text>
+  <rect class="s1" x="620" y="174" width="28" height="36"/>
+  <text class="mid tick" x="634" y="197">f5</text>
+  <rect class="pad" x="648" y="174" width="28" height="36"/>
+  <rect class="s2" x="676" y="174" width="56" height="36"/>
+  <text class="mid tick" x="704" y="197">d5</text>
+  <rect class="s1" x="732" y="174" width="28" height="36"/>
+  <text class="mid tick" x="746" y="197">f6</text>
+  <rect class="pad" x="760" y="174" width="28" height="36"/>
+  <rect class="s2" x="788" y="174" width="56" height="36"/>
+  <text class="mid tick" x="816" y="197">d6</text>
+  <rect class="s1" x="844" y="174" width="28" height="36"/>
+  <text class="mid tick" x="858" y="197">f7</text>
+  <rect class="pad" x="872" y="174" width="28" height="36"/>
+  <rect class="s2" x="900" y="174" width="56" height="36"/>
+  <text class="mid tick" x="928" y="197">d7</text>
+
+  <text x="60" y="256"><tspan class="code">kwk::order::aosoa</tspan>, 96 bytes</text>
+  <text class="mid tick" x="60" y="282">0</text>
+  <text class="mid tick" x="88" y="282">4</text>
+  <text class="mid tick" x="172" y="282">16</text>
+  <text class="mid tick" x="228" y="282">24</text>
+  <text class="mid tick" x="396" y="282">48</text>
+  <text class="mid tick" x="424" y="282">52</text>
+  <text class="mid tick" x="508" y="282">64</text>
+  <text class="mid tick" x="564" y="282">72</text>
+  <text class="mid tick" x="732" y="282">96</text>
+  <rect class="s1" x="60" y="290" width="28" height="36"/>
+  <text class="mid tick" x="74" y="313">f0</text>
+  <rect class="s1" x="88" y="290" width="28" height="36"/>
+  <text class="mid tick" x="102" y="313">f1</text>
+  <rect class="s1" x="116" y="290" width="28" height="36"/>
+  <text class="mid tick" x="130" y="313">f2</text>
+  <rect class="s1" x="144" y="290" width="28" height="36"/>
+  <text class="mid tick" x="158" y="313">f3</text>
+  <rect class="s2" x="172" y="290" width="56" height="36"/>
+  <text class="mid tick" x="200" y="313">d0</text>
+  <rect class="s2" x="228" y="290" width="56" height="36"/>
+  <text class="mid tick" x="256" y="313">d1</text>
+  <rect class="s2" x="284" y="290" width="56" height="36"/>
+  <text class="mid tick" x="312" y="313">d2</text>
+  <rect class="s2" x="340" y="290" width="56" height="36"/>
+  <text class="mid tick" x="368" y="313">d3</text>
+  <rect class="s1" x="396" y="290" width="28" height="36"/>
+  <text class="mid tick" x="410" y="313">f4</text>
+  <rect class="s1" x="424" y="290" width="28" height="36"/>
+  <text class="mid tick" x="438" y="313">f5</text>
+  <rect class="s1" x="452" y="290" width="28" height="36"/>
+  <text class="mid tick" x="466" y="313">f6</text>
+  <rect class="s1" x="480" y="290" width="28" height="36"/>
+  <text class="mid tick" x="494" y="313">f7</text>
+  <rect class="s2" x="508" y="290" width="56" height="36"/>
+  <text class="mid tick" x="536" y="313">d4</text>
+  <rect class="s2" x="564" y="290" width="56" height="36"/>
+  <text class="mid tick" x="592" y="313">d5</text>
+  <rect class="s2" x="620" y="290" width="56" height="36"/>
+  <text class="mid tick" x="648" y="313">d6</text>
+  <rect class="s2" x="676" y="290" width="56" height="36"/>
+  <text class="mid tick" x="704" y="313">d7</text>
+  <path class="brace" d="M61 336 v8 H393 v-8"/>
+  <text class="mid" x="227" y="368">block 0, row 0, 48 bytes</text>
+  <path class="brace" d="M399 336 v8 H731 v-8"/>
+  <text class="mid" x="565" y="368">block 1, row 1, 48 bytes</text>
+</svg>

@@ -10,8 +10,27 @@
 
 namespace kwk
 {
-  // Owning, dynamic backend : the region is allocated by the carried allocator, freed by the
-  // destructor.
+  //====================================================================================================================
+  /**
+    @ingroup memory
+    @brief Backend of a blob that owns a region obtained from an allocator
+
+    The class has two data members: `allocator` is a `kwk::any_allocator`, and `base_` is the
+    pointer to the region. The constructor from an allocator, a size, and an alignment stores the
+    allocator in `allocator`, then calls `allocate(allocator, size, alignment)`. A null result
+    fails a `KIWAKU_ASSERT` unless `size` is 0. When `allocate` throws, no region exists, and the
+    destructor of `allocator` deletes the erased allocator.
+
+    The member `release()` calls `deallocate(allocator, base_)` unless `base_` is null, then sets
+    `base_` to null. The destructor calls `release()`, and the move assignment calls `release()`
+    before taking its argument's region. A move leaves `base_` null in the source. The class stores
+    no size, so its copy constructor and its copy assignment are deleted, and a collection copies
+    its region element by element. `swap` exchanges the allocators and the pointers.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/storage_internals.cpp heap_blob
+  **/
+  //====================================================================================================================
   struct heap_blob
   {
     any_allocator allocator;

@@ -19,8 +19,26 @@ namespace kwk
 {
   namespace __
   {
-    // The memory position of flat axis I under Order's generator over [0, N) : the unique p with
-    // generator(p, N) == I ; N when the generator is not a permutation.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief Finds the rank in memory that an axis mapping gives to a flat axis
+
+      `slot_of` returns the rank of an axis, and is the inverse of an
+      [axis mapping](@ref kwk_dev_layout_order), which returns the axis of a
+      [rank in memory](@ref kwk_dev_layout_order). For a mapping other than the row-major and the
+      column-major mappings, `kwk::to_stride` computes the steps in rank order, then calls
+      `slot_of` to give each axis the step of its rank.
+
+      @tparam I the index of the flat axis.
+      @tparam N the number of flat axes.
+      @tparam Order the axis mapping, called as `Order {}(p, N)` with a rank `p`.
+      @return the first rank `p` for which the mapping returns `I`, or `N` when no rank does.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp slot_of
+    **/
+    //==================================================================================================================
     template<std::size_t I, std::size_t N, typename Order> consteval std::size_t slot_of()
     {
       for(std::size_t p = 0; p < N; ++p)
@@ -32,9 +50,20 @@ namespace kwk
     /**
       @class stride_t
       @ingroup layout-utility
-      @brief Stride of a multi-dimensional container (Supports Arbitrary Layouts)
+      @brief Stride of a multi-dimensional container
 
-      A nested product of per-dimension steps, one per mode of the matching shape.
+      A stride gives each axis of a shape a step. Its template arguments, its storage, and its
+      deduction guide are the same as for `kwk::__::shape_t`:
+        - a static step is a `kwk::constant`.
+        - a run-time step is stored as a `kwk::config::size_type`.
+        - an entry can be a nested stride.
+
+      A stride declares `ndim`, but neither `flat_ndim` nor `size()`. `get<I>` returns
+      `kwk::fixed<0>` when `I` is at least `ndim`.
+
+      A stride has a default constructor and a constructor from one argument per entry, and both
+      behave like the matching shape constructors. No constructor checks the sign of a step:
+      `kwk::stride {-1_c, 3_c}` is valid.
 
       ## Example:
       @include doc/layout.cpp
@@ -75,10 +104,17 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Size of the flat interval `[0, cosize)` the layout spans
+        @brief Number of slots that a shape spans under the stride
 
-        \f$1 + \sum_i (e_i - 1) \, s_i\f$ for the extents \f$e_i\f$ and the strides \f$s_i\f$, and 0
-        when an extent is 0. It is greater than the number of elements when the layout has gaps.
+        Each flat axis of `t` contributes the term \f$(\mathrm{extent} - 1) \cdot \mathrm{step}\f$.
+        The result is 1 plus the sum of these terms, or 0 if an extent is 0. When no step is
+        negative, every element lies between slot 0 and slot `cosize - 1`. The cosize exceeds the
+        element count if the layout has gaps, and falls below it if several elements share a slot.
+
+        Each term is computed in `kwk::config::position_type`, and the sum is converted to
+        `size_type`. Under the default configuration, the unsigned sum is the signed sum modulo
+        \f$2^{64}\f$. A negative step therefore gives a converted sum equal to the signed sum
+        whenever the signed sum fits in `size_type`.
 
         @param t the shape the cosize is computed over.
         @return the element count spanned by the layout.
@@ -116,6 +152,16 @@ namespace kwk
 
       // Equality over the flat leaves (the embedding's slot function) : a nested and a flat stride
       // with the same step run are the same embedding.
+      //================================================================================================================
+      /**
+        @brief Compares the flat steps of two strides
+
+        The result is `false` when the two strides have different numbers of flat steps. The
+        nesting is not compared, so `kwk::stride {12_c, kwk::stride {4_c, 1_c}}` equals
+        `kwk::stride {12, 4, 1}`: a nested and a flat stride with equal steps map identical
+        coordinates to identical slots.
+      **/
+      //================================================================================================================
       template<auto... StrideDims>
       friend constexpr bool operator==(stride_t const& a, stride_t<StrideDims...> const& b) noexcept
       {
@@ -171,7 +217,9 @@ namespace kwk
     @ingroup layout-utility
     @brief Transforms an arbitrary product type into a stride.
 
-    Maps each leaf of the product to a stride dimension, recursing into nested products.
+    The function applies the stride deduction guide to the elements of `t`, so each element
+    becomes an entry and each nested product type a nested stride. The expression
+    `kwk::of_stride = t` calls the function, so `t` can be any KUMI product type of steps.
 
     @param t the product type to transform.
     @return the `stride` mirroring the structure of `t`.
@@ -195,14 +243,26 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup layout-utility
-    @brief Computes the canonical stride of a shape for a storage order.
+    @brief Computes the stride that gives consecutive slots to the elements of a shape for a
+           storage order
 
-    \f$s_i = \prod_{j \text{ faster than } i} e_j\f$: the exclusive product scan of the flattened
-    extents, permuted by the order and re-nested onto the shape's structure (row-major : the
-    slower axis strides by the product of every faster one).
+    The member `desc` of the storage order is its [axis mapping](@ref kwk_dev_layout_order), and
+    the function uses the type of `desc` alone. The axes that vary faster in memory than an axis
+    are the axes of higher [rank in memory](@ref kwk_dev_layout_order). An axis's step is the
+    product of the flat extents along these axes:
+    - with `kwk::__::row_major_mapping`, the product of the extents after the axis.
+    - with `kwk::__::column_major_mapping`, the product of the extents before the axis.
+    - with another permutation, the product of the extents along the axes ranked after the axis.
+      The extents are put in rank order by the mapping, and `kwk::__::slot_of` gives each axis the
+      step of its rank. A mapping that is not a permutation fails a `static_assert` of
+      `kumi::reorder`.
+
+    The products follow the arithmetic of `kwk::constant`: a step is static if it multiplies
+    static extents alone, and the fastest axis gets the static step 1. `kwk::__::layout_cast` then
+    nests the steps as the shape is nested.
 
     @param t the shape to compute the stride of.
-    @return the canonical `stride` of `t` for the given order.
+    @return the stride of `t` for the storage order.
   **/
   //====================================================================================================================
   // The descriptor rides on the template parameters, not a local : the generate-lambdas use
@@ -254,10 +314,12 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup layout-utility
-    @brief Restricts a stride to a set of slicers, one per dimension.
+    @brief Computes the stride of a slice from a stride and its slicers
 
-    \f$s_i' = s_i \cdot \mathrm{step}_i\f$: each dimension's stride is multiplied by its slicer's
-    step, so the result strides the sliced sub-view over the same underlying storage.
+    Each step of the result is `kwk::slice_stride` of a step of `strd` and of its slicer. The
+    slicers come as a single `kumi::tuple`, or as arguments that the second overload converts with
+    `kwk::to_slicer`. For the stride of a [slice](@ref kwk_dev_layout_slice), the subscript of a
+    layout calls the function with the results of `kwk::__::stepped`.
 
     @param strd the stride to restrict.
     @param sl the slicers (a tuple of slicers, or one slicer per dimension).

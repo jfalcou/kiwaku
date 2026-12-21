@@ -34,26 +34,75 @@ namespace kwk
   /**
     @class collection
     @ingroup container
-    @brief The concrete collection type built by `kwk::table` / `kwk::view`.
+    @brief The class of every collection, whose template parameters are its component types
 
-    A collection is the pack of the components the space carries — the layout, the bundle, the
-    axes, the accessor and the kind for every space, the storage for a memory-backed one, the
-    finder for an associative one, the callable for a function-backed one — produced by
-    `kwk::builder`. A component the space does not carry is simply absent from the pack : a member
-    lookup for it fails, and the type-level facts (the addressing mode, the value-sink mode, the
-    component types) are read off the pack through the container traits, never stored twice. It is
-    not normally named directly : the factories deduce the concrete `collection<Opts...>`
-    specialization, and `kwk::table_t<Opts...>` / `kwk::view_t<Source, Opts...>` compute it.
+    `kwk::table`, `kwk::view`, and `kwk::generator` return a `collection`. The builder assembles
+    its pack `Opts` from their options. `kwk::table_t`, `kwk::view_t`, and `kwk::generator_t`
+    name its type. The components are the [map components](@ref kwk_dev_map_components), in the
+    [order of the pack](@ref kwk_dev_builder_pack) that the builder assembles.
 
-    The components are exposed through the `operator->` properties interface : `shape()`,
-    `stride()`, `order()`, `layout()`, `kind()`, `topology()`, `accessor()`, `storage()`,
-    `axes()`, `region()` and `placement()` when the collection has them, plus the derived `size()`
-  (element count), `cosize()` (flat extent) and `indexes(dim)` (the valid positions of one
-  dimension). `ndim` and `itemsize` are static members of the collection itself. Positions are read
-  and written through the `operator[]` overloads (see below), and a product (SoA) kind's fields are
-  reached through `kwk::get<I>`. The byte facts are in the topology (the record and its
-  interleaving), not in the spatial axes.
-    @tparam Opts the (decayed) component types of the assembled pack.
+    The one data member of the class derives from every type of `Opts`, and `operator->` returns a
+    pointer to it. For a collection `c`, `c->m()` thus calls the member `m` that one of its
+    components has, and does not compile when no component of the pack has that member:
+      - `shape()`, `stride()`, `layout()`, `topology()`, `axes()`, `accessor()`, `kind()`, and
+        `order()`, in every collection.
+      - `storage()`, `region()`, `placement()`, `finder()`, and `generator()`, in a collection that
+        has the component.
+
+    The data member adds three functions:
+      - `size()` returns `layout().size()`, the number of elements.
+      - `cosize()` returns `layout().cosize()`, the number of slots the layout spans.
+      - `indexes(d)` returns `accessor().indexes(d, shape())`. This `kwk::slicer` covers the
+        positions along the flattened axis `d`, and a range-based `for` loop iterates over it. The
+        class has neither `begin()` nor `end()`.
+
+    The class declares four member types:
+      - `impl_type`: the type of the data member.
+      - `value_type`: the kind.
+      - `size_type`: `kwk::config::size_type`.
+      - `source_type`: `void`. Only `kwk::concepts::collection` uses it.
+
+    Two constructors take one argument per component, and the builder alone calls them. The first
+    initializes the data member. The second takes a `kwk::__::populate_t` and a callable before
+    the components, initializes the data member without delegating to the first, and then calls
+    the callable with the collection. An exception that the callable throws propagates out of the
+    constructor, so the collection's destructor does not run, and the destruction of the data
+    member releases a heap region.
+
+    The class declares each special member twice, defaulted or written out, and a constant of
+    `kwk::__::cell_lifetime` selects the declaration. The members written out are:
+      - the destructor, which calls `kwk::__::destroy_cells`.
+      - the copy constructor, which gives the copy new storage and a copy of every other
+        component, and then calls `kwk::__::construct_cells`. For a
+        [stack table](@ref kwk_dev_collection_factories), the new storage is a value-initialized
+        blob. For a heap table, it is a region of `kwk::region_bytes` bytes that a copy of the
+        source's allocator provides.
+      - the move constructor, for a stack table with a leaf that is not trivially copyable. It
+        works as the copy constructor does, except that it moves each leaf instead of copying it.
+        The source's leaves keep their moved-from state until the source's destructor runs.
+      - the copy assignment, which calls `kwk::__::assign_cells` for a stack table and assigns a
+        copy for a heap table. After an exception, a heap table is unchanged, and a stack table
+        keeps the leaves assigned before the exception, with every element alive.
+      - the move assignment, which calls `kwk::__::assign_cells` for a stack table, and otherwise
+        destroys the elements and moves the data member.
+
+    Neither a full index nor a partial index is compared to the extents. Only the accessor's
+    boundary determines whether a position designates an element.
+
+    An overload of `operator[]` is `noexcept` when the conditions for its result hold:
+      - an element:
+          - the sink is not parametric.
+          - the shape and the stride are constants.
+          - the stages before the sink are `noexcept`. For an associative collection, the finder's
+            `resolve` member is `noexcept` in place of this condition.
+          - the callable of a function-backed collection is nothrow copy constructible and
+            `noexcept` on a `kwk::config::position_type`.
+      - a view of a partial index: the conditions of an element, and `kwk::__::linear_v` for the
+        region.
+      - a slice: the conditions of a partial index, and `kwk::__::is_nothrow_slicer_v` for each
+        subscript that is not an index.
+
+    @tparam Opts the component types.
 
     ## Example:
     @include doc/container.cpp
@@ -66,8 +115,7 @@ namespace kwk
     {
       //==================================================================================================================
       /**
-        @brief Total number of elements : the product of the shape's extents (the layout's
-        element count, so `collection->size()` is unambiguous).
+        @brief Returns the number of elements, the product of the extents
 
         ## Example:
         @include doc/container.cpp
@@ -80,7 +128,7 @@ namespace kwk
 
       //==================================================================================================================
       /**
-        @brief Size of the region the collection reads from (>= `size()` for non-compact layouts).
+        @brief Returns the number of slots that the layout spans
 
         ## Example:
         @include doc/layout.cpp
@@ -93,10 +141,10 @@ namespace kwk
 
       //==================================================================================================================
       /**
-        @brief The valid positions of one dimension : the accessor's index generator over that axis.
+        @brief Returns the `kwk::slicer` over the positions of a flattened axis
 
-        @tparam Dim the (integral) dimension descriptor.
-        @param dim the dimension.
+        @tparam Dim the integral type of the axis rank.
+        @param dim the axis rank.
 
         ## Example:
         @include doc/indexes.cpp
@@ -164,19 +212,18 @@ namespace kwk
 
     //==================================================================================================================
     /**
-      @brief Number of dimensions of the collection's shape
+      @brief The number of extents in the flattened shape
 
-      The compile-time dimension count of the (possibly nested) shape.
+      For a nested shape, `ndim` counts each inner extent, and is 3 for the shape
+      `{3_c, kwk::shape {2_c, 2_c}}`. A shape without extents has an `ndim` of 0, and its
+      collection has one element.
     **/
     //==================================================================================================================
     static constexpr size_type ndim     = impl_type::ndim;
 
     //==================================================================================================================
     /**
-      @brief Size in bytes of one element of the collection
-
-      The element width the storage is laid out in : the kind's element size for a uniform
-      collection, the record size for a product (SoA) one.
+      @brief The size in bytes of the kind, `sizeof(value_type)`
     **/
     //==================================================================================================================
     static constexpr size_type itemsize = impl_type::itemsize;
@@ -281,12 +328,11 @@ namespace kwk
 
     //==================================================================================================================
     /**
-      @brief Member access to the collection's properties
+      @brief Returns a pointer to the data member, whose type derives from every component
 
-      Returns a pointer to the properties base so that `collection->shape()`,
-      `collection->size()`, `collection->kind()`, ... all resolve on the stored components.
+      The pointer is a pointer to `const` for a `const` collection.
 
-      @return a pointer to the stored properties object.
+      @return a pointer to the data member.
     **/
     //==================================================================================================================
     constexpr impl_type*       operator->() noexcept { return &properties; }
@@ -294,14 +340,20 @@ namespace kwk
 
     //==================================================================================================================
     /**
-      @brief The base bag the builder assembles over this collection when it rides as a
-             `kwk::source`
+      @brief Returns the bag that describes the collection as a source
 
-      The slots the bag carries, directly : `kwk::source` (the by-pointer hold of this
-      collection), `kwk::kind`, `kwk::of_shape`, `kwk::of_stride`, `kwk::storage_order` (the
-      stored order), the whole accessor pipeline ; `kwk::finder` for an associative space ;
-      `kwk::callable` for a function-backed one. The user's options merge on top ; the builder's
-      gate verifies them against these facts before assembling.
+      The bag contains, in this order:
+        - `kwk::source`, a `kwk::__::collection_source_option` that stores a pointer to the
+          collection.
+        - `kwk::kind`, `kwk::of_shape`, `kwk::of_stride`, and `kwk::storage_order`, with the
+          collection's kind, shape, stride, and storage order.
+        - the collection's pipeline.
+        - `kwk::finder` and `kwk::callable`, when the pack has them.
+
+      The builder calls the function for a bag whose source is a collection, and merges the options
+      of the call over the bag that the function returns. A
+      [view over a collection](@ref kwk_dev_builder_view) thus has its source's kind, storage
+      order, and accessor.
     **/
     //==================================================================================================================
     template<typename Self> [[nodiscard]] KIWAKU_ABI constexpr auto options(this Self&& self)
@@ -340,13 +392,19 @@ namespace kwk
 
     //==================================================================================================================
     /**
-      @brief Read the value at a position given as a tuple of indices
+      @brief Returns the element, the view, or the slice at a position given as a product type
 
-      Spreads a `kumi::tuple` over the scalar `operator[]` ; slicers route to the slicing overload.
-      A tuple with fewer indices than the rank on an owning rvalue, such as a temporary table,
-      returns an expiring view, whose one use is the source of a table.
+      The overload calls `operator[]` with the top-level members of the position, one level of
+      nesting per call. A wildcard declares an integral `value_type`, so `kumi::tuple {_, 1, _}` is
+      a position, and its members then select the slicer overload.
 
-      @tparam T the position (product of indices) type.
+      The position models `kwk::concepts::position` and not `kwk::concepts::slicer`. One of the
+      following conditions also holds:
+        - its leaves are integral.
+        - the accessor has a continuous stage.
+        - the collection is associative, and the position has at least `ndim` members.
+
+      @tparam T the position type.
 
       ## Example:
       @include doc/matrix.cpp
@@ -371,18 +429,32 @@ namespace kwk
 
     //==================================================================================================================
     /**
-      @brief Read the value at a scalar position
+      @brief Returns the element at a full index, or the view of the elements that a partial index
+             selects
 
-      Resolves the indices into a flat offset — the finder first on an associative space — then
-      reads the storage or the generator terminal.
+      With at least `ndim` indices, the overload returns the element:
+        - `T&` for a scalar kind `T`, or `T const&` when `storage().data()` returns a
+          `std::byte const*`.
+        - for a record, a `kumi::tuple` or a record of references to the leaves, nested like the
+          kind: `kumi::tuple<int&, double&>` for the kind `kumi::tuple<int, double>`.
+        - for a function-backed collection, the value that the callable returns.
 
-      A floating index compiles with a `kwk::continuous` stage, which gives its integral
-      coordinates, or as a key of a `kwk::finder`.
+      With fewer indices, it returns the view of the elements whose first coordinates are the
+      indices. On a temporary table, this view is a `kwk::__::expiring_view`, whose only use is as
+      the source of a table.
 
-      A call with fewer indices than the rank returns the inner block as a view. On an owning
-      rvalue, such as a temporary table, it returns an expiring view, whose one use is the source of
-      a table.
+      Each index is an arithmetic value for which `kwk::__::is_index_v` is true. One of the
+      following conditions also holds:
+        - the indices are integral.
+        - the accessor has a continuous stage.
+        - the collection is associative and receives at least `ndim` indices, the first of which
+          is the key.
 
+      A collection with a parametric sink takes at least `ndim` indices. No constraint bounds the
+      number of indices: an associative collection reads the first and ignores the others, and an
+      indexable collection given more than `ndim` indices fails to compile in the body.
+
+      ## Example:
       @include doc/matrix.cpp
     **/
     //==================================================================================================================
@@ -402,18 +474,25 @@ namespace kwk
 
     //==================================================================================================================
     /**
-      @brief Slice the collection with one slicer or index per dimension
+      @brief Returns the view of a slice, from one slicer or index per top-level extent
 
-      A slicer yields a sub-collection re-pointed to the sliced offset, reduced shape and stride. A
-      slice of an owning rvalue, such as a temporary table, is an expiring view, whose one use is
-      the source of a table.
+      The overload takes one subscript per top-level extent of the shape, whereas `ndim` counts the
+      flattened extents: over the shape `{2_c, 2_c, kwk::shape {2_c, 2_c}}`, `t[1, 0, _]` takes
+      three subscripts and `ndim` is 4. Each subscript models `kwk::concepts::slicer`, or is a
+      floating index of a collection with a continuous stage, and at least one is not an index.
+
+      The overload requires a collection with a parametric sink to have a scalar kind and no
+      finder, and not to be a temporary table.
 
       The bounds of a slicer count the elements of the dimension from `0`, whatever the base index
       of the collection. An index beside a slicer is an index of the collection, which the base
       index and the boundary apply to, and its dimension has the extent `1` in the slice. It selects
       an element of the collection: the behavior is undefined if it is in the halo of a boundary.
 
-      @tparam S the slicer or index types, one per dimension.
+      A slice of a temporary table is a `kwk::__::expiring_view`, whose only use is as the source
+      of a table.
+
+      @tparam S the subscript types, one per top-level extent.
 
       ## Example:
       @include doc/slicer.cpp
@@ -451,6 +530,10 @@ namespace kwk
     }
 
   private:
+    //! @brief Builds the slice of a collection whose traversal follows a curve
+    //!
+    //! The slice is a view over the region of the collection, with a placement that locates the
+    //! slice in that region.
     template<typename Self, typename... S>
     constexpr auto placed_view(this Self&& self, S const&... s)
     {
@@ -483,6 +566,8 @@ namespace kwk
         });
     }
 
+    //! @brief Converts each subscript to a slicer, and an index to the `index_slicer` of the
+    //!        0-based coordinate that the pipeline stages compute for it
     template<typename Self, typename... S> constexpr auto slicers(this Self&& self, S const&... s)
     {
       if constexpr((... && !__::is_index_v<S>)) return kumi::tuple {kwk::to_slicer(s)...};
@@ -599,12 +684,12 @@ namespace kwk
 
   //====================================================================================================================
   /**
-    @brief Deduction guide : decay the component arguments into the option pack
+    @brief Deduction guide that decays each component type
 
-    Decays each so an lvalue argument does not inject reference types (an lvalue would
-    otherwise bind the implicit guide's forwarding reference).
+    Each pack type is the `std::unwrap_ref_decay_t` of its argument type, so a component given as
+    an lvalue adds no reference type to the pack.
 
-    @tparam Opts the (forwarded) component argument types.
+    @tparam Opts the argument types.
   **/
   //====================================================================================================================
   template<typename... Opts>
@@ -612,13 +697,27 @@ namespace kwk
 
   //==================================================================================================================
   /**
-    @brief Borrowed scalar view over field I of a product (SoA) collection
+    @brief Returns the view over the leaf `I` of a collection of records
 
-    Field I exposed as a scalar collection over its own fiber, aliasing the record view's bytes. A
-    call on an owning rvalue, such as a temporary table, returns an expiring view, whose one use is
-    the source of a table.
+    The view's kind is the leaf type, and the view reads the bytes of `collec`. `I` is the rank of
+    the leaf in the flattened kind, counted in the order in which `kwk::leaves_t` lists the leaves.
+    The builder receives:
+      - `kwk::source`: the storage pointer of `collec`, advanced by the origin of the leaf.
+      - the shape, the storage order, and the accessor of `collec`.
+      - `kwk::of_stride`: the result of `kwk::__::projected_stride`, in elements of the leaf.
+      - the topology `kwk::__::fiber_t<Field, 0>`, with `Field` the leaf type.
 
-    @tparam I the field index within the record kind.
+    A collection with a parametric sink fails a `static_assert`. A scalar collection or a generator
+    satisfies the constraint `kwk::concepts::collection` and fails to compile in the body, which
+    reads a bundle, a region, and a storage. On a temporary table, the call returns a
+    `kwk::__::expiring_view`, whose only use is as the source of a table.
+
+    `std::tuple_size` and `std::tuple_element` are specialized for a collection of records. The
+    size is the number of fields of the kind, and element `I` has the type that `kwk::get<I>`
+    returns for an lvalue. For a flat record, `auto& [x, y] = c` binds `x` and `y` to the field
+    views of `c`. `auto [x, y] = t` does not compile for a table `t`.
+
+    @tparam I the rank of the leaf in the flattened kind.
     @param collec the collection.
 
     ## Example:

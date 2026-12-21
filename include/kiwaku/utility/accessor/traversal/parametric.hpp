@@ -159,12 +159,14 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup accessor
-    @brief The Morton (Z-order) parametric traversal sink.
+    @brief The parametric sink that orders the elements along the Morton curve of the shape
 
-    Orders the flattened leaves along the Z-order of the shape ; the stride is never read.
+    The sink interleaves the bits of the flattened coordinates, and is given the shape in place of
+    the stride. If an extent is not a power of two, or if the largest slot does not fit in a
+    `std::size_t`, the behavior is undefined. A coordinate is never compared with its extent.
 
     ## Example:
-    @include doc/coordinate.cpp
+    @snippet{trimleft} doc/developer/accessor_internals.cpp morton
   **/
   //====================================================================================================================
   inline constexpr __::morton_t    morton                              = {};
@@ -172,12 +174,15 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup accessor
-    @brief The Hilbert parametric traversal sink, over a 2-D square shape.
+    @brief The parametric sink that orders the elements of a square table along its Hilbert curve
 
-    Maps `(row, column)` to the distance along the 2-D Skilling curve of the shape.
+    The sink is given the shape in place of the stride. A shape that does not have two flat
+    extents is rejected by a `static_assert`. If the extents are not equal powers of two, or if
+    the largest slot does not fit in a `std::size_t`, the behavior is undefined. A coordinate is
+    never compared with its extent.
 
     ## Example:
-    @include doc/coordinate.cpp
+    @snippet{trimleft} doc/developer/accessor_internals.cpp hilbert
   **/
   //====================================================================================================================
   inline constexpr __::hilbert_t   hilbert                             = {};

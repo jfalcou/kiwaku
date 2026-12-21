@@ -24,7 +24,27 @@ namespace kwk::__
     static constexpr auto                  name() { return Name; }
   };
 
-  // Enumerated : a flag with a bitfield position (enumerated_value drives the bitmask).
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief The base class of an option that is a flag, stored as the bit `ID` of a bag's flags
+
+    A flag is an option without a value. A class that derives from `enumerated` is the identifier
+    of a flag.
+
+    A bag keeps its flags out of its record of values. In `kwk::options<Flags, Values>`,
+    `contains` tests the bit `ID` of the parameter `Flags`, and `operator[]` returns a `maybe`
+    around `true` when the bit is set. No **KIWAKU** class derives from `enumerated`, so `Flags` is
+    0 in every bag that the library builds.
+
+    @tparam Name the flag name, which the static function `name()` returns.
+    @tparam T the class that derives from the base class.
+    @tparam ID the rank of the flag bit in `Flags`, which is also the value of `enumerated_value`.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp enumerated
+  **/
+  //====================================================================================================================
   template<kumi::str Name, typename T, int ID> struct enumerated : flag<Name, T>
   {
     static constexpr int enumerated_value = ID;
@@ -68,7 +88,6 @@ namespace kwk::__
     using element_type = typename std::remove_cvref_t<T>::element_type;
   };
 
-  // The Maybe monad : a kwk option lifted into it.
   template<typename T> struct maybe;
 
   // Detection of the `maybe` monad (the `or_else` fallback lift keys on it).
@@ -80,6 +99,33 @@ namespace kwk::__
   };
   template<typename T> inline constexpr bool is_maybe_v = is_maybe<T>::value;
 
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief The result of an option lookup in a bag, a value or nothing
+
+    `operator[]` of `kwk::options` and `kwk::get` return a `maybe`, through which the builder
+    reads every option of a bag.
+
+    `maybe<T>` stores the option value in its member `value`, whereas `maybe<void>` is empty and
+    stands for an absent option. The static member `has_value` distinguishes the two cases at
+    compile time, so that the compiler instantiates only the code of the current case in each
+    member function:
+      - `value_or(u)` returns `value` when the option is present, and `u` otherwise.
+      - `or_else(f, args...)` returns a `maybe` around `value` when the option is present.
+        Otherwise it returns the result of `f(args...)`, wrapped in a `maybe` unless that result
+        already is a `maybe`.
+      - `transform(f)` returns a `maybe` around `f(value)` when the option is present, and a
+        `maybe<void>` otherwise.
+      - `as_tuple()` returns a tuple that contains `value` when the option is present, and an
+        empty tuple otherwise.
+
+    @tparam T the value type, `void` without a value.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp maybe
+  **/
+  //====================================================================================================================
   template<typename T>
   struct KIWAKU_STRUCT_ABI maybe
       : maybe_binder_t<T>

@@ -16,13 +16,38 @@ namespace kwk
   /**
     @class constant
     @ingroup numeric-utility
-    @brief Compile-time constant wrapper : `std::integral_constant`, plus quotable output,
-           unary `+`/`-` and binary arithmetic operators.
+    @brief Compile-time integer constant, with arithmetic and comparison operators
 
-    The operators compute in `std::ptrdiff_t`, and the result is stored in the smallest integer type
-    that contains it. An operand or a result out of the range of `std::ptrdiff_t` does not compile.
+    The class is empty. Its static member `value` is `N` converted to the smallest integer type
+    that contains it, and `value_type` names that type. The type is unsigned unless `N` is
+    negative:
 
-    @tparam N the compile-time value, stored clamped to the smallest integer type that holds it.
+    | Value | `value_type` |
+    |-------|--------------|
+    | 0 to 255 | `std::uint8_t` |
+    | 256 to 65535 | `std::uint16_t` |
+    | 65536 to \f$2^{32} - 1\f$ | `std::uint32_t` |
+    | above | `std::uint64_t` |
+    | -128 to -1 | `std::int8_t` |
+    | -32768 to -129 | `std::int16_t` |
+    | \f$-2^{31}\f$ to -32769 | `std::int32_t` |
+    | below | `std::int64_t` |
+
+    A constant converts implicitly to `value_type`, and `operator()` returns `value`. `operator<<`
+    writes the value between single quotes, as in `'5'`.
+
+    The arithmetic operators are the unary `-` and the binary `+`, `-`, `*`, `/`, and `%` between
+    two constants. They convert each operand to `std::ptrdiff_t`, compute in that type, and return
+    the result as a constant. The constant's type depends on the value alone: `200_c + 100_c`
+    has a `value` of type `std::uint16_t`, and `10_c - 20_c` of type `std::int8_t`. An operand
+    out of the range of `std::ptrdiff_t`, such as the first one of `18446744073709551615_c + 1_c`,
+    fails a `static_assert`. With an integer `n`, `2_c * n` converts the constant to `value_type`
+    and returns a run-time integer, since no operator mixes a constant with an integer.
+
+    `==` and `<=>` compare through `std::cmp_equal`, `std::cmp_less`, and `std::cmp_greater`, so
+    `-1_c` is less than every unsigned constant.
+
+    @tparam N the constant's value.
 
     ## Example:
     @include doc/numeric.cpp
@@ -153,7 +178,8 @@ namespace kwk
       @ingroup numeric-utility
       @brief User-defined literal suffix for a compile-time constant
 
-      The underlying type is the smallest fitting type : `123_c` is `kwk::constant<123>`.
+      `123_c` is `kwk::fixed<123>`, where 123 is the `std::uint64_t` that the decimal digits give.
+      `kwk::fixed<123>` is an object of `kwk::constant<123>`.
 
       @return the compile-time constant.
       @related kwk::constant

@@ -15,6 +15,22 @@ namespace kwk
 {
   namespace __
   {
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Concept of a collection that the builder accepts as a source
+
+      A type models the concept when it declares `value_type`, `source_type`, and a member `ndim`,
+      and when `t->kind()` and `t->shape()` are valid expressions for an object `t` of the type.
+      `kwk::collection` models the concept, which constrains these entities:
+        - the source of a view over a collection.
+        - the builder functions that read a collection source.
+        - `kwk::concepts::collection`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp collection_like
+    **/
+    //==================================================================================================================
     template<typename T>
     concept collection_like = requires(T const& t) {
       typename T::value_type;
@@ -34,12 +50,47 @@ namespace kwk
     inline constexpr bool collection_indexable_v =
         collection_like<T> && !collection_associative_v<T>;
 
-    // Value-sink mode : function-backed iff the pack carries a generator option (its
-    // `operator->()->generator()` yields the packed callable); memory-backed otherwise.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Is true when a collection computes its elements with a generator
+
+      The trait is true when `t.operator->()->generator()` is a valid expression for an object `t`
+      of the type. The pack of such a collection has a callable in place of a storage. When the
+      trait is true, `kwk::collection` calls the callable with an element's slot and adds
+      `kwk::callable` to the bag that `options()` returns. A collection without the trait reads its
+      region at the slot instead.
+
+      The builder also reads the trait for a collection given as a source. A view at an offset of
+      a function-backed source receives a shifted callable, since the source has no pointer to
+      move.
+
+      @tparam T the collection type.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp collection_function_backed_v
+    **/
+    //==================================================================================================================
     template<typename T>
     inline constexpr bool collection_function_backed_v =
         requires(T const& t) { t.operator->()->generator(); };
 
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Whether a collection owns its elements: the member `owning` of its storage type,
+             `false` without a storage
+
+      A table has a storage with a heap or a stack backend, for which `owning` is true. A view
+      borrows its region, and a generator has no storage. `borrowable` reads the trait for a
+      collection that is not an lvalue.
+
+      @tparam T the collection type.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp owning_collection_v
+    **/
+    //==================================================================================================================
     template<typename T> inline constexpr bool owning_collection_v = false;
 
     template<typename T>
@@ -47,6 +98,22 @@ namespace kwk
     inline constexpr bool owning_collection_v<T> =
         std::remove_cvref_t<decltype(std::declval<T const&>()->storage())>::owning;
 
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief Is true when the type is an lvalue reference or a collection that does not own its
+             elements, so that a view may borrow those elements
+
+      The elements of a table that is not an lvalue are destroyed with it, whereas a view or a
+      generator that is not an lvalue owns no element. For a type that is not borrowable, indexing
+      with a partial index, slicing, and `kwk::get<I>` return an `expiring_view`. Given to the
+      builder as a source, that view becomes a `collection_source_option` whose parameter
+      `Expiring` is `true`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp borrowable
+    **/
+    //==================================================================================================================
     template<typename T>
     concept borrowable =
         std::is_lvalue_reference_v<T> || !owning_collection_v<std::remove_cvref_t<T>>;
@@ -59,8 +126,8 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a collection whose storage is writable.
 
-      Writable when `storage().data()` yields a mutable `std::byte*`; a const-borrowed backend
-    reports `std::byte const*`.
+      The storage is writable when `storage().data()` returns a `std::byte*`. A backend borrowed as
+      `const` returns `std::byte const*`.
 
       @see @ref container
     **/
@@ -73,8 +140,12 @@ namespace kwk
     //====================================================================================================================
     /**
       @ingroup concepts
-      @brief Concept specifying a KIWAKU collection object : an indexable or associative value
-    space.
+      @brief Concept specifying a **KIWAKU** collection object: an indexable or associative value
+             space.
+
+      A type models the concept when it declares `value_type`, `source_type`, and a member `ndim`,
+      and when `t->kind()` and `t->shape()` are valid expressions for an object `t` of the type.
+      The condition does not depend on `Opts`.
 
       ## Example:
       @include doc/concepts.cpp
@@ -91,8 +162,8 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a collection that addresses values by position.
 
-      A collection whose pack carries no finder option : values are read through an index tuple or
-    neighbourhood.
+      A collection whose pack has no finder option: values are read through an index tuple or a
+      neighborhood.
 
       @see @ref container
     **/
@@ -106,8 +177,8 @@ namespace kwk
       @ingroup concepts
       @brief Concept specifying a collection that addresses values by key.
 
-      A collection whose pack carries a finder option : a key is mapped to a storage index before
-    read.
+      A collection whose pack has a finder option: a key is mapped to a storage index before the
+      read.
 
       @see @ref container
     **/
@@ -121,8 +192,8 @@ namespace kwk
       @ingroup concepts
       @brief Concept for the third (deferred) relational addressing mode.
 
-      Subsumes both addressing spaces ; kept as the plain `collection` alias until its contract is
-    specified.
+      Every indexable or associative collection satisfies it. Until its contract is specified, it
+      is the plain `collection` alias.
 
       @see @ref container
     **/

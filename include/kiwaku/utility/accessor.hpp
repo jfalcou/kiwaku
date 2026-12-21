@@ -33,10 +33,24 @@ namespace kwk
   /**
     @defgroup accessor Accessor
     @ingroup utility
-    @brief The address pipeline : a coordinate flows through composable stages into one sink.
+    @brief Pipeline, stages, finder, and traits that map a position or a key to a slot
 
-    `coord -> [continuous?] -> [adapters...] -> [restriction?] -> sink` ; `?` stages are
-    optional, chains compose with `operator|`, and the sink is mandatory, last, unique.
+    The stages of `kwk::pipeline` are called in order, the continuous stage before the boundary
+    and the sink last. The sink returns the slot. `operator|` composes stages into pipelines.
+
+    @defgroup kiwaku_developer_accessor Accessor
+    @brief Stages and finders mapping a position or a key to a slot
+
+    The [accessor](@ref kwk_dev_accessor) of each collection is the `kwk::pipeline` (see
+    @ref accessor) of stages that maps the position given to `operator[]` to the slot. The slot is
+    the offset of the element in memory, counted in elements. The classes of the group are:
+
+    - the pipeline stages.
+    - the options that give boundaries or finders to collections.
+    - the finder that maps keys to slots in associative collections.
+
+    The functions build the `kwk::window` of the positions that
+    boundaries accept, and apply rules to the coordinates of positions.
   **/
   //====================================================================================================================
 } // namespace kwk

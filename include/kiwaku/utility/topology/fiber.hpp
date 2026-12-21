@@ -42,7 +42,11 @@ namespace kwk
   //================================================================================================================
   /**
     @ingroup topology
-    @brief The topology option : the space's topology (bundle or bare fiber)
+    @brief Identifier of the option that gives a collection its topology
+
+    A topology is a fiber or a bundle. Each is its own option, identified by `kwk::topology`. The
+    `operator=` of `kwk::topology` returns its argument unchanged. The builder looks for a
+    topology under this identifier in the options before it calls `kwk::make_topology`.
   **/
   //================================================================================================================
   inline constexpr __::topology_id topology {};
@@ -59,16 +63,31 @@ namespace kwk
     //====================================================================================================================
     /**
       @ingroup topology
-      @brief A metadata-bearing position unit over a shared base : an origin offset.
+      @brief The topology of one leaf: its type and the byte at which its values start
 
-      A list of NTTP dimensions, absorbed (zero-storage) or dynamic via the wildcard `kwk::_`:
-      @code
-      // A fiber at compile-time byte offset 24 : fully static, sizeof == 1.
-      kwk::fiber<float, 24u>;
+      A fiber pairs a leaf's type `Element` with the leaf's origin. The origin is the byte at which
+      the leaf's values start after a collection's base pointer. A scalar collection reads its
+      elements through one fiber, and a [bundle](@ref kwk_dev_record_bundle) has one fiber per
+      record leaf. `kwk::fiber` is the public name of the class.
 
-      // A fiber whose offset is filled at runtime (the bundle's per-field origins).
-      kwk::fiber<float, kwk::_> f;
-      @endcode
+      The class inherits from `kwk::__::compressed_tuple`, which stores the origin:
+        - a constant `Offset`, as in `kwk::fiber<float, 24>`, is part of the type, and the fiber is
+          an empty class of size 1.
+        - `kwk::_` (the default) gives a run-time origin, stored as one `std::size_t` because an
+          origin counts bytes. `kwk::config::size_type` counts elements and may be too small for a
+          byte count.
+
+      The constructor `fiber_t(Element, origin)` reads the type of its first argument and ignores
+      its value. For a static origin, the constructor accepts `kwk::_` or a constant equal to that
+      origin. For a run-time origin, it accepts any value convertible to `std::size_t`. The default
+      constructor sets a run-time origin to 0. The deduction guide gives `kwk::fiber<float, kwk::_>`
+      for `kwk::fiber {0.f, 24}`, and a static origin of 24 for `kwk::fiber {0.f, 24_c}`.
+
+      A fiber can be passed to a factory without an identifier, as the option that `kwk::topology`
+      identifies.
+
+      @tparam Element the leaf type.
+      @tparam Offset the origin in bytes, a constant or `kwk::_`.
 
       ## Example:
       @include doc/vector.cpp
@@ -81,13 +100,13 @@ namespace kwk
     {
       //================================================================================================================
       /**
-        @brief The offset storage : a `compressed_tuple` of the normalized form.
+        @brief The base class that stores the origin, empty for a constant origin
       **/
       //================================================================================================================
-      using storage_type = __::compressed_tuple<as_origin_t<Offset>>;
+      using storage_type = compressed_tuple<as_origin_t<Offset>>;
 
       // The record this fiber paces : its own single-leaf record. A bare fiber is a scalar space
-      // (a uniform collection, or a field view over one leaf) — the readout is the flat walk,
+      // (a uniform collection, or a field view over one leaf): the readout is the flat walk,
       // paced by the collection's own stride, so no parent record rides the topology.
       using record       = Element;
 
@@ -103,7 +122,7 @@ namespace kwk
       }
 
       // The (kind, offset) value pair, validated by `follow_mapping` ; the kind leads the value
-      // list (the CTAD guide deduces it), the value is a type tag — only its TYPE is read.
+      // list (the CTAD guide deduces it), the value is a type tag: only its TYPE is read.
       template<concepts::extent S0>
         requires(storage_type::template follow_mapping<kumi::tuple<S0>>())
       constexpr fiber_t(Element, S0 off)
@@ -113,9 +132,9 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief The fiber's origin offset, in bytes, from the blob base
+        @brief The fiber's origin, in bytes after the base pointer
 
-        @return the origin offset, in bytes.
+        @return the origin, a `std::size_t`.
       **/
       //================================================================================================================
       constexpr std::size_t offset() const noexcept
@@ -144,15 +163,14 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief The base pointer of the fiber's region
+        @brief Computes the pointer `base + offset()`
 
-        \f$D_J = \mathrm{base} + o_J\f$: the blob base plus the fiber's own (possibly runtime)
-      origin
-        \f$o_J\f$ (a byte count, hence the native pointer-arithmetic type `ptrdiff_t`).
+        The origin is added by pointer arithmetic on `Base*`, so the result is `offset()` bytes
+        after `base` when `Base` is a byte type.
 
-        @tparam Base the base pointer type.
-        @param base the blob base pointer.
-        @return the pointer to the start of the fiber's region.
+        @tparam Base the type that `base` points to.
+        @param base the collection's base pointer.
+        @return the pointer `base + offset()`.
       **/
       //================================================================================================================
       template<typename Base> constexpr Base* data(Base* base) const noexcept
@@ -164,16 +182,22 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief The element `step` bytes into the fiber's region
+        @brief Returns a reference to the `Element` at the byte `base + offset() + step`
 
-        \f$x = * (D_J + \Delta)\f$: the shared RESOLVE step (byte offset → typed reference), used
-      by the fiber's own `operator()` and the bundle's per-leaf read.
+        The function computes the reference in four steps:
+          - it converts `base` to an integer.
+          - it adds the origin and the byte step.
+          - it converts the sum to a pointer to `Element`.
+          - it passes that pointer to `std::launder`.
 
-        @tparam Self the self type.
-        @tparam Base the base pointer type.
-        @param base the blob base pointer.
-        @param step the index-dependent byte step.
-        @return the element at `base` + `offset()` + `step`.
+        The caller computes the byte step, since the function reads neither a shape nor a stride.
+        The callers are the fiber's `operator()` and a bundle's `get` member.
+
+        @tparam Self the fiber type.
+        @tparam Base the type that `base` points to.
+        @param base the collection's base pointer.
+        @param step the element's byte step.
+        @return `Element const&` when `Base` is a `const` type, and `Element&` otherwise.
       **/
       //================================================================================================================
       template<typename Self, typename Base>
@@ -187,16 +211,15 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief The point of the space the fiber covers at the flat slot `slot`, over the blob base
+        @brief Returns a reference to the element at a slot
 
-        \f$x_k = * (D_J + k \cdot \lvert E \rvert)\f$: a reference to the scalar `Element`. The
-      bare fiber is a flat walk over its own element, the `slot` the accessor's dot against the
-        collection's own (projected) stride, already in leaf-element units.
+        The result is `resolve(base, slot * sizeof(Element))`. The slot counts elements of the leaf,
+        as the accessor of a scalar collection or of a field view computes it.
 
-        @tparam Self the self type.
-        @tparam Base the base pointer type.
-        @param base the blob base pointer.
-        @param slot the flat slot to address.
+        @tparam Self the fiber type.
+        @tparam Base the type that `base` points to.
+        @param base the collection's base pointer.
+        @param slot the element's slot.
         @return a reference to the element at `slot`.
       **/
       //================================================================================================================
@@ -217,10 +240,10 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup topology
-    @brief Alias for the fiber type (natural name of the property)
+    @brief The public name of `kwk::__::fiber_t`, the topology of one leaf
 
-    @tparam Element the scalar element the fiber names.
-    @tparam Offset the origin offset (a compile-time value or the `kwk::_` wildcard).
+    @tparam Element the leaf type.
+    @tparam Offset the origin in bytes, a constant or `kwk::_`.
   **/
   //====================================================================================================================
   template<typename Element, concepts::extent auto Offset = kwk::_>

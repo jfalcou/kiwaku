@@ -17,9 +17,15 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief Table factory : builds an *owning* collection.
+    @brief Function object that builds a table, a collection that owns its elements
 
-    Without an explicit `kwk::source`, the builder appends an inline stack or heap allocator.
+    The call passes its options and the tag `kwk::__::deduce_allocator` to the builder. The table
+    constructs its elements in a new region, from the source when the options name one, and the
+    builder selects the [backend of that region](@ref kwk_dev_storage_selection).
+
+    Two overloads take a `std::initializer_list` before the options, and give it to the first
+    overload as the source. A list is flat or nested once, and a list nested twice fails a
+    `static_assert`.
 
     ## Example:
     @include doc/container.cpp
@@ -65,9 +71,9 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup container
-    @brief Concrete type of a `kwk::table` built with the given `Opts`.
+    @brief The type that `kwk::table` returns for options of types `Opts`
 
-    @tparam Opts the setting field types passed to `kwk::table`.
+    @tparam Opts the option types.
   **/
   //====================================================================================================================
   template<kumi::concepts::field... Opts> using table_t = decltype(table(std::declval<Opts>()...));
