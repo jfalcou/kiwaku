@@ -172,9 +172,9 @@ namespace kwk
         | nested shape with a run-time extent | a shape of the same type | the argument |
 
         `kwk::shape<kwk::_, 7> {67, kwk::_}` has the extents 67 and 7, and `kwk::shape<3> {4}` and
-        `kwk::shape<3> {5_c}` do not compile. When `size_type` is signed, a `KIWAKU_ASSUME` checks
-        that every run-time extent is non-negative. A `KIWAKU_ASSUME` of
-        `kwk::__::compressed_tuple` checks that each integer fits in `size_type`.
+        `kwk::shape<3> {5_c}` do not compile. When `size_type` is signed, the behavior is undefined
+        if a run-time extent is negative. It is also undefined if an integer does not fit in
+        `size_type`.
 
         @param s the arguments, one per entry of the shape.
       **/
@@ -195,9 +195,8 @@ namespace kwk
 
         The first entries receive the arguments, and every run-time extent after them is 0.
         `follow_mapping` does not constrain this constructor: `kwk::shape<kwk::_, 7> {67}` has the
-        extents 67 and 7, and `kwk::shape<kwk::_, kwk::_> {5}` has the extents 5 and 0. The
-        constructor runs the same `KIWAKU_ASSUME` checks as the constructor from one argument per
-        entry.
+        extents 67 and 7, and `kwk::shape<kwk::_, kwk::_> {5}` has the extents 5 and 0. It has
+        the preconditions of the constructor from one argument per entry.
 
         @param s the arguments of the first entries, fewer than `ndim`.
       **/

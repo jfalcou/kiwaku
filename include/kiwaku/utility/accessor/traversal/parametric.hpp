@@ -163,8 +163,7 @@ namespace kwk
 
     The sink interleaves the bits of the flattened coordinates, and is given the shape in place of
     the stride. If an extent is not a power of two, or if the largest slot does not fit in a
-    `std::size_t`, the behavior is undefined. Both conditions are checked by `KIWAKU_ASSUME`, and a
-    coordinate is never compared with its extent.
+    `std::size_t`, the behavior is undefined. A coordinate is never compared with its extent.
 
     ## Example:
     @snippet{trimleft} doc/developer/accessor_internals.cpp morton
@@ -179,8 +178,8 @@ namespace kwk
 
     The sink is given the shape in place of the stride. A shape that does not have two flat
     extents is rejected by a `static_assert`. If the extents are not equal powers of two, or if
-    the largest slot does not fit in a `std::size_t`, the behavior is undefined. Both conditions
-    are checked by `KIWAKU_ASSUME`, and a coordinate is never compared with its extent.
+    the largest slot does not fit in a `std::size_t`, the behavior is undefined. A coordinate is
+    never compared with its extent.
 
     ## Example:
     @snippet{trimleft} doc/developer/accessor_internals.cpp hilbert

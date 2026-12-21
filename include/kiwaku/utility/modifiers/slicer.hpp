@@ -304,9 +304,9 @@ namespace kwk
 
     Bounds and step are stored in a `kwk::__::compressed_tuple`, where constants such as `2_c`,
     wildcards, and `kwk::end` take no storage. A `static_assert` fails unless
-    `kwk::__::integral_bound_v` is true for each bound type and for the step type. The step
-    is nonzero: a `static_assert` checks constant steps, and a `KIWAKU_ASSUME` checks run-time
-    steps.
+    `kwk::__::integral_bound_v` is true for each bound type and for the step type. A constant
+    step of zero makes the program ill-formed, and a run-time step of zero makes the behavior
+    undefined.
 
     Slicers whose bounds are independent of the extent are iterable ranges.
 
