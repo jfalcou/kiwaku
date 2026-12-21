@@ -90,8 +90,8 @@ namespace kwk
     //==================================================================================================================
     template<typename Record, typename Order>
     inline constexpr bool whole_record_v =
-        !std::is_same_v<typename kwk::__::interleaving_of<Order>::type, kwk::aos> ||
-        kwk::__::unit<Record, 0>(kwk::__::one_record {}) == sizeof(Record);
+        !std::is_same_v<typename interleaving_of<Order>::type, kwk::aos> ||
+        unit<Record, 0>(one_record {}) == sizeof(Record);
 
     template<typename E, typename Shp, typename Stride, typename Order>
     inline constexpr std::size_t static_region_bytes_v =
@@ -376,7 +376,7 @@ namespace kwk
 
     //! @ingroup kiwaku_developer_builder
     //! @brief Computes the flat slot of the region at which a collection of records starts
-    template<kwk::__::collection_like Col> constexpr std::size_t first_slot(Col const& col)
+    template<collection_like Col> constexpr std::size_t first_slot(Col const& col)
     {
       return kwk::__::slot_at<typename source_components<Col>::kind_t>(
           col->region().levels(), col->topology().template offset<0>());
@@ -530,7 +530,7 @@ namespace kwk
       @param off the offset of the view, in flat slots after the first slot of the source.
     **/
     //==================================================================================================================
-    template<kwk::__::collection_like Col, bool OwnsRegion, typename Shp, typename Stride>
+    template<collection_like Col, bool OwnsRegion, typename Shp, typename Stride>
     constexpr void check_window(Col const&                 col,
                                 Shp const&                 shp,
                                 Stride const&              stride,
@@ -593,7 +593,7 @@ namespace kwk
       @param bag the merged options, after `collection_transform`.
     **/
     //==================================================================================================================
-    template<kwk::__::collection_like Col, typename User, typename Bag>
+    template<collection_like Col, typename User, typename Bag>
     constexpr void check_collection_init(Col const& col, User const& user, Bag const& bag)
     {
       using kind_t              = source_components<Col>::kind_t;

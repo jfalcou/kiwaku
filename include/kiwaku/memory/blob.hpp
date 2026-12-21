@@ -54,7 +54,7 @@ namespace kwk
 
     //! @ingroup kiwaku_developer_storage
     //! @brief The backend of a blob whose template argument is `Storage`
-    template<typename Storage> using as_storage_t = decltype(kwk::__::as_storage<Storage>);
+    template<typename Storage> using as_storage_t = decltype(as_storage<Storage>);
   }
 
   namespace __

@@ -413,9 +413,9 @@ namespace kwk
       **/
       //================================================================================================================
       template<typename Self, kwk::concepts::slicer... S>
-        requires(!(... && __::is_index_v<S>))
+        requires(!(... && is_index_v<S>))
       constexpr auto operator[](this Self&& self,
-                                S&&... s) noexcept((... && __::is_nothrow_slicer_v<S>))
+                                S&&... s) noexcept((... && is_nothrow_slicer_v<S>))
       {
         auto       slicer   = kumi::tuple {kwk::to_slicer(s)...};
 

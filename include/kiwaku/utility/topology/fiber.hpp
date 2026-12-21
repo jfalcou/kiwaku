@@ -84,7 +84,7 @@ namespace kwk
         @brief The offset storage : a `compressed_tuple` of the normalized form.
       **/
       //================================================================================================================
-      using storage_type = __::compressed_tuple<as_origin_t<Offset>>;
+      using storage_type = compressed_tuple<as_origin_t<Offset>>;
 
       // The record this fiber paces : its own single-leaf record. A bare fiber is a scalar space
       // (a uniform collection, or a field view over one leaf) — the readout is the flat walk,

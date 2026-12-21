@@ -76,7 +76,7 @@ namespace kwk
         @brief Internal type for efficient storage of hybrid static/dynamic dimensions
       **/
       //================================================================================================================
-      using storage_type = __::as_sequence_t<Dims...>;
+      using storage_type = as_sequence_t<Dims...>;
 
       // A shape is a property over itself : `shape()` exposes its own value — the cast runs here,
       // so it can reach shape_t through the enclosing layout's private bases.

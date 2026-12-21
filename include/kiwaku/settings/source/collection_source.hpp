@@ -26,7 +26,7 @@ namespace kwk
   namespace __
   {
     // Forward-declared : `config::preprocess_source` names it in a qualified template-id.
-    template<kwk::__::collection_like C, bool Expiring = false> struct collection_source_option;
+    template<collection_like C, bool Expiring = false> struct collection_source_option;
 
     //====================================================================================================================
     /**
@@ -37,7 +37,7 @@ namespace kwk
       expiring view as the source of a view does not compile.
     **/
     //====================================================================================================================
-    template<kwk::__::collection_like V> class expiring_view
+    template<collection_like V> class expiring_view
     {
     public:
       constexpr explicit expiring_view(V v) noexcept(std::is_nothrow_move_constructible_v<V>)
@@ -110,7 +110,7 @@ namespace kwk
       @tparam Expiring `true` for a temporary collection that owns its elements.
     **/
     //====================================================================================================================
-    template<kwk::__::collection_like C, bool Expiring> struct collection_source_option
+    template<collection_like C, bool Expiring> struct collection_source_option
     {
       using element_type    = C;
       using type            = collection_source_option<C, Expiring>;
@@ -153,7 +153,7 @@ namespace kwk
     template<typename T>
     concept is_collection_source_option = is_collection_source_option_of<T>();
 
-    template<kwk::__::collection_like C>
+    template<collection_like C>
     inline constexpr bool expiring_source_v<collection_source_option<C, true>> = true;
 
     // ── the one-step slot reads
@@ -204,7 +204,7 @@ namespace kwk
 
     //! @ingroup kiwaku_developer_builder
     //! @brief The types of the components that a view or a table reads from a collection source
-    template<kwk::__::collection_like C> struct source_components
+    template<collection_like C> struct source_components
     {
       using kind_t   = std::remove_cvref_t<C>::value_type;
       using shape_t  = std::remove_cvref_t<decltype(std::declval<C const&>()->shape())>;
