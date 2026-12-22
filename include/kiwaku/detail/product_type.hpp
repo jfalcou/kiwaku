@@ -142,41 +142,8 @@ namespace kwk::__
   //====================================================================================================================
   template<typename T> inline constexpr std::size_t leaf_count_v = leaf_count_of<T>::value;
 
-  //================================================================================================================
-  // Nested-kind descent : whether a product element exists, and re-basing a flattened leaf index
-  // into its top-level element.
-  //================================================================================================================
-  //====================================================================================================================
-  /**
-    @ingroup kiwaku_developer_layout
-    @brief Whether a field of a record is itself a record, `false` for a scalar kind
-
-    A record without such a field is flat, and its
-    [byte layout](@ref kwk_dev_record_trivialization) depends on its leaves alone: `unit` and
-    `group_origin` compute it with `aligned_prefix` at every block level. For a
-    [nested record](@ref kwk_dev_record_nested), the trait is one of the conditions of `pacing_v`,
-    which is `true` when the block levels of a region follow the nesting of its record.
-
-    @tparam R the kind to test.
-
-    ## Example:
-    @snippet{trimleft} doc/developer/layout_internals.cpp has_nested_element_v
-  **/
-  //====================================================================================================================
-  template<typename R>
-  inline constexpr bool has_nested_element_v = []()
-  {
-    if constexpr(kumi::concepts::product_type<R>)
-    {
-      constexpr auto any_nested = []<std::size_t... I>(std::index_sequence<I...>)
-      { return (kumi::concepts::product_type<element_value_t<R, I>> || ...); };
-      return any_nested(std::make_index_sequence<kumi::size_v<R>> {});
-    }
-    else return false;
-  }();
-
   // Flattened leaf count per top-level element of `R` : a compile-time constant, runtime-indexable.
-  template<typename R> consteval auto element_leaf_counts()
+  template<typename R> consteval auto               element_leaf_counts()
   {
     return []<std::size_t... I>(std::index_sequence<I...>)
     {
