@@ -12,8 +12,10 @@
 #include <kiwaku/utility/accessor/associative.hpp>
 #include <kiwaku/utility/accessor/boundaries/extensions.hpp>
 #include <kiwaku/utility/accessor/boundaries/restrictions.hpp>
+#include <kiwaku/utility/accessor/boundaries/window.hpp>
 #include <kiwaku/utility/accessor/pipeline.hpp>
 #include <kiwaku/utility/accessor/quantizers.hpp>
+#include <kiwaku/utility/accessor/recursion.hpp>
 #include <kiwaku/utility/accessor/space.hpp>
 #include <kiwaku/utility/accessor/traversal/affine.hpp>
 #include <kiwaku/utility/accessor/traversal/parametric.hpp>

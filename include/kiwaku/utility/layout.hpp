@@ -13,6 +13,7 @@
 #include <kiwaku/traits/product_type.hpp>
 #include <kiwaku/traits/shape.hpp>
 #include <kiwaku/utility/layout/axes.hpp>
+#include <kiwaku/utility/layout/axis.hpp>
 #include <kiwaku/utility/layout/storage_order.hpp>
 #include <kiwaku/utility/layout/shape.hpp>
 #include <kiwaku/utility/layout/stride.hpp>
