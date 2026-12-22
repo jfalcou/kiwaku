@@ -80,49 +80,9 @@
 //======================================================================================================================
 #define KIWAKU_HIDDEN_ABI KIWAKU_GPU inline
 
-//======================================================================================================================
-// KIWAKU_VARIABLE_ABI : namespace-scope objects ; host memory is invisible to kernels, so a device
-// pass gets a private copy.
-//======================================================================================================================
-#if defined(KIWAKU_DEVICE_PASS)
-#define KIWAKU_VARIABLE_ABI __device__
-#else
-#define KIWAKU_VARIABLE_ABI inline
-#endif
-
-//======================================================================================================================
-// KIWAKU_UNREACHABLE : invokes UB via std::unreachable(), __assume(false) on MSVC, else
-// __builtin_unreachable().
-//======================================================================================================================
-#if defined(__cpp_lib_unreachable)
-#define KIWAKU_UNREACHABLE() std::unreachable()
-#elif defined(SPY_COMPILER_IS_MSVC)
-#define KIWAKU_UNREACHABLE() __assume(false)
-#else
-#define KIWAKU_UNREACHABLE() __builtin_unreachable()
-#endif
-
 // Enforce EBO on MSVC : https://learn.microsoft.com/en-us/cpp/cpp/empty-bases?view=msvc-170
 #if defined(SPY_COMPILER_IS_MSVC) || defined(SPY_COMPILER_IS_CLANGCL)
 #define KIWAKU_STRUCT_ABI __declspec(empty_bases)
 #else
 #define KIWAKU_STRUCT_ABI
-#endif
-
-// CONST attribute (unused, scheduled for removal)
-#if defined(SPY_COMPILER_IS_MSVC)
-#define KIWAKU_CONST __declspec(noalias)
-#elif defined(SPY_COMPILER_IS_UNKNOWN)
-#define KIWAKU_CONST
-#else
-#define KIWAKU_CONST [[gnu::const]]
-#endif
-
-// PURE attribute
-#if defined(SPY_COMPILER_IS_MSVC)
-#define KIWAKU_PURE __declspec(noalias)
-#elif defined(SPY_COMPILER_IS_UNKNOWN)
-#define KIWAKU_PURE
-#else
-#define KIWAKU_PURE [[gnu::pure]]
 #endif

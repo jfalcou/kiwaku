@@ -13,60 +13,6 @@
 
 namespace kwk::__
 {
-  // A flag : identifier + boolean value for a kumi::record option.
-  template<kumi::str Name, typename T> struct flag : kumi::identifier<T>
-  {
-    using type            = T;
-    using identifier_type = T;
-
-    template<typename Self> constexpr bool operator()(this Self&&, identifier_type) { return true; }
-
-    static constexpr auto                  name() { return Name; }
-  };
-
-  //====================================================================================================================
-  /**
-    @ingroup kiwaku_developer_builder
-    @brief The base class of an option that is a flag, stored as the bit `ID` of a bag's flags
-
-    A flag is an option without a value. A class that derives from `enumerated` is the identifier
-    of a flag.
-
-    A bag keeps its flags out of its record of values. In `kwk::options<Flags, Values>`,
-    `contains` tests the bit `ID` of the parameter `Flags`, and `operator[]` returns a `maybe`
-    around `true` when the bit is set. No **KIWAKU** class derives from `enumerated`, so `Flags` is
-    0 in every bag that the library builds.
-
-    @tparam Name the flag name, which the static function `name()` returns.
-    @tparam T the class that derives from the base class.
-    @tparam ID the rank of the flag bit in `Flags`, which is also the value of `enumerated_value`.
-
-    ## Example:
-    @snippet{trimleft} doc/developer/options_internals.cpp enumerated
-  **/
-  //====================================================================================================================
-  template<kumi::str Name, typename T, int ID> struct enumerated : flag<Name, T>
-  {
-    static constexpr int enumerated_value = ID;
-  };
-
-  template<typename T> inline constexpr bool is_enumerated_v = requires { T::enumerated_value; };
-
-  template<typename T> using is_enumerated = std::bool_constant<is_enumerated_v<T>>;
-
-  template<kumi::concepts::field O>
-  inline constexpr int as_flags = []()
-  {
-    if constexpr(is_enumerated_v<O>) return (1 << O::type::enumerated_value);
-    else return 0;
-  }();
-
-  // The kumi::record of the non-enumerated fields only.
-  template<kumi::concepts::field... Os> constexpr auto as_values(Os&&... os)
-  {
-    return kumi::filter_not<is_enumerated>(kumi::record {KIWAKU_FWD(os)...});
-  }
-
   template<typename T> struct maybe_binder_t
   {
     T value;

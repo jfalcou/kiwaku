@@ -239,10 +239,9 @@ namespace kwk
     template<typename P>
     inline constexpr bool expiring_source_v<kumi::field<source_id, P>> = expiring_source_v<P>;
 
-    template<int Flags, typename Values>
-    inline constexpr bool expiring_source_v<kwk::options<Flags, Values>> =
-        expiring_source_v<source_slot_t<decltype(get<kwk::source>(
-            std::declval<kwk::options<Flags, Values> const&>()))>>;
+    template<typename Values>
+    inline constexpr bool expiring_source_v<kwk::options<Values>> = expiring_source_v<
+        source_slot_t<decltype(get<kwk::source>(std::declval<kwk::options<Values> const&>()))>>;
 
     // ── the carried order
     // ────────────────────────────────────────────────────────────────────────

@@ -130,9 +130,6 @@
 //! is both associative and function-backed. A read from such a view gives the key to the finder and
 //! then gives the callable the slot that the finder returns.
 //!
-//! `kwk::concepts::collection` also takes a pack of template parameters after `T`, which
-//! constrains nothing.
-//!
 //! @section kwk_dev_collection_factories Factories
 //!
 //! `kwk::table`, `kwk::view`, and `kwk::generator` give the builder the

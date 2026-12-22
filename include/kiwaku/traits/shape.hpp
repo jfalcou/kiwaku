@@ -23,21 +23,6 @@ namespace kwk
 {
   namespace __
   {
-    // Whether `Shape` is a STATICALLY nested shape : nested, with all-static extents in its
-    // innermost group. A pure shape classification : it no longer gates any readout branch.
-    template<kwk::concepts::shape Shape>
-    inline constexpr bool shape_is_static_nested_v = []()
-    {
-      constexpr std::size_t S = kumi::size_v<Shape>;
-      if constexpr(S == 0) return false;
-      else
-      {
-        using last = std::remove_cvref_t<kumi::result::back_t<Shape>>;
-        if constexpr(kumi::concepts::product_type<last>) return kwk::concepts::fully_static<last>;
-        else return false;
-      }
-    }();
-
     // Whether a shape's innermost group is itself a nested group : its last top-level extent is a
     // product, and that group's last extent is too (the constrained specialization keeps it total).
     template<typename Shape> inline constexpr bool innermost_nested_v = false;
@@ -301,5 +286,14 @@ namespace kwk
   template<typename T> inline constexpr bool is_static_nested_v = false;
 
   template<kwk::concepts::shape Shape>
-  inline constexpr bool is_static_nested_v<Shape> = kwk::__::shape_is_static_nested_v<Shape>;
+  inline constexpr bool is_static_nested_v<Shape> = []()
+  {
+    if constexpr(kumi::size_v<Shape> == 0) return false;
+    else
+    {
+      using last = std::remove_cvref_t<kumi::result::back_t<Shape>>;
+      if constexpr(kumi::concepts::product_type<last>) return kwk::concepts::fully_static<last>;
+      else return false;
+    }
+  }();
 }

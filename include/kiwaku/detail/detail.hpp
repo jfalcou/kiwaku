@@ -13,7 +13,7 @@
 
 #include <kiwaku/detail/ct_helpers.hpp>
 #include <kiwaku/detail/iterator.hpp>
-#include <kiwaku/detail/fwd.hpp>
+#include <kiwaku/detail/identifiers.hpp>
 #include <kiwaku/detail/type_traits.hpp>
 #include <kiwaku/detail/clone_ptr.hpp>
 #include <kiwaku/detail/settings.hpp>

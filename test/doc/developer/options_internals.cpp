@@ -39,22 +39,6 @@ void value_as_its_own_option()
   //! [self_property]
 }
 
-void flag_of_a_bag()
-{
-  //! [enumerated]
-  struct verbose : kwk::__::enumerated<"verbose", verbose, 3>
-  {
-  };
-
-  static_assert(verbose::enumerated_value == 3);
-  static_assert(verbose::name() == kwk::str {"verbose"});
-  static_assert(kwk::options<1 << 3, kumi::record<>>::contains(verbose {}));
-  static_assert(!decltype(kwk::options {
-      kwk::shape {2_c, 3_c}
-  })::contains(verbose {}));
-  //! [enumerated]
-}
-
 void lookup_in_a_bag()
 {
   //! [maybe]
@@ -493,7 +477,6 @@ void initializer_list_as_a_source()
 int main()
 {
   value_as_its_own_option();
-  flag_of_a_bag();
   lookup_in_a_bag();
   options_without_the_source();
   merge_of_two_bags();
