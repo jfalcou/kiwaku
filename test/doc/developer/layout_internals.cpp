@@ -92,7 +92,7 @@ void class_of_a_layout()
   using stride_t = decltype(kwk::stride {3_c, 1_c});
   using class_t  = kwk::__::layout_t<shape_t, stride_t>;
 
-  static_assert(std::same_as<kwk::layout_t<decltype(t)>, class_t>);
+  static_assert(std::same_as<kwk::layout_of_t<decltype(t)>, class_t>);
   static_assert(class_t::ndim == 2 && std::is_empty_v<class_t>);
   static_assert(class_t {shape_t {}, stride_t {}}.size() == 6);
   static_assert(class_t {shape_t {}, stride_t {}}.cosize() == 6);
@@ -148,7 +148,7 @@ void identifier_of_a_layout()
 void identifier_of_an_accessor()
 {
   //! [accessor_id]
-  static_assert(std::same_as<decltype(kwk::__::pipeline), kwk::__::accessor_id const>);
+  static_assert(std::same_as<decltype(kwk::__::accessor), kwk::__::accessor_id const>);
   static_assert(to_str(kwk::__::accessor_id {}) == kwk::str {"Accessor"});
   //! [accessor_id]
 }
@@ -162,7 +162,7 @@ void flat_axis_of_an_extent()
            4_c, 5_c
   },
       kwk::as<float>());
-  using shape_t = kwk::shape_t<decltype(t)>;
+  using shape_t = kwk::shape_of_t<decltype(t)>;
 
   static_assert(kwk::__::leading_rank_v<shape_t, 0> == 0);
   static_assert(kwk::__::leading_rank_v<shape_t, 1> == 2);
@@ -181,7 +181,7 @@ void shape_of_a_partial_index()
   using group_t = decltype(kwk::__::inner_shape<1>(nested));
 
   static_assert(std::same_as<rows_t, decltype(kwk::shape {3_c, 4_c})>);
-  static_assert(std::same_as<rows_t, kwk::shape_t<decltype(t[ 1 ])>>);
+  static_assert(std::same_as<rows_t, kwk::shape_of_t<decltype(t[ 1 ])>>);
   static_assert(std::same_as<group_t, kwk::shape<kwk::shape {3_c, 4_c}>>);
   static_assert(kwk::__::inner_shape<2>(nested) == kwk::shape {4_c});
   static_assert(kwk::__::inner_shape<1>(kwk::shape {
@@ -201,7 +201,7 @@ void stride_of_a_partial_index()
   using group_t = decltype(kwk::__::inner_stride<1>(nested));
 
   static_assert(std::same_as<rows_t, decltype(kwk::stride {4_c, 1_c})>);
-  static_assert(std::same_as<rows_t, kwk::stride_t<decltype(t[ 1 ])>>);
+  static_assert(std::same_as<rows_t, kwk::stride_of_t<decltype(t[ 1 ])>>);
   static_assert(std::same_as<group_t, kwk::stride<kwk::stride {4_c, 1_c}>>);
   static_assert(kwk::__::inner_stride<2>(nested) == kwk::stride {1_c});
   constexpr auto kept = kwk::__::inner_stride<1>(kwk::stride {
@@ -307,7 +307,7 @@ void axes_of_a_collection()
 {
   //! [axes_t]
   auto t             = kwk::table(kwk::shape {2_c, 3_c}, kwk::as<float>());
-  using table_axes_t = kwk::axes_t<decltype(t)>;
+  using table_axes_t = kwk::axes_of_t<decltype(t)>;
   using rows_t       = kwk::__::axis_<std::int32_t {0}>;
   using columns_t    = kwk::__::axis_<std::int32_t {1}>;
 
@@ -321,12 +321,12 @@ void axes_of_a_shape()
 {
   //! [as_axes_t]
   auto t         = kwk::table(kwk::shape {2_c, 3}, kwk::as<float>());
-  using flat_t   = kwk::__::as_axes_t<kwk::shape_t<decltype(t)>>;
+  using flat_t   = kwk::__::as_axes_t<kwk::shape_of_t<decltype(t)>>;
   using nested_t = kwk::__::as_axes_t<decltype(kwk::shape {
       2_c, 2_c, kwk::shape {2_c, 2_c}
   })>;
 
-  static_assert(std::same_as<flat_t, kwk::axes_t<decltype(t)>>);
+  static_assert(std::same_as<flat_t, kwk::axes_of_t<decltype(t)>>);
   static_assert(flat_t::naxes == 2 && nested_t::naxes == 4);
   static_assert(get<3>(nested_t {}) == kwk::along<3>);
   //! [as_axes_t]
@@ -377,7 +377,7 @@ void count_of_the_leaves()
   auto t         = kwk::table(kwk::shape {4_c}, kwk::as<record_t>());
 
   static_assert(kwk::__::leaf_count_v<record_t> == 4);
-  static_assert(kumi::size_v<kwk::topology_t<decltype(t)>> == 4);
+  static_assert(kumi::size_v<kwk::topology_of_t<decltype(t)>> == 4);
   static_assert(kwk::__::leaf_count_v<float> == 1);
   //! [leaf_count_v]
 }

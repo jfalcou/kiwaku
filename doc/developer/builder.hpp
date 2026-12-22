@@ -85,7 +85,7 @@
 //! | Option | Value | Written by |
 //! |--------|-------|------------|
 //! | `kwk::__::deduce_allocator` | itself | `kwk::table` |
-//! | `kwk::__::pipeline` | a whole `kwk::pipeline` | `collection::options()` and `kwk::get<I>` |
+//! | `kwk::__::accessor` | a whole `kwk::pipeline` | `collection::options()` and `kwk::get<I>` |
 //! | `kwk::topology` | a fiber or a bundle | `kwk::get<I>`, and the builder for a view over a collection of records |
 //! | `kwk::__::of_region` | a `kwk::__::region_t` | the builder for a view over a collection |
 //! | `kwk::__::placed` | a `kwk::__::placement_t` | the slice of a collection with a curve, and the builder for a view over such a slice |
@@ -210,7 +210,7 @@
 //!
 //! | Component | Function | Read from the bag |
 //! |-----------|----------|-------------------|
-//! | accessor | `layout_part` | `kwk::__::pipeline`, else `kwk::continuous`, `kwk::boundary`, `kwk::traversal`, and `kwk::base_index` |
+//! | accessor | `layout_part` | `kwk::__::accessor`, else `kwk::continuous`, `kwk::boundary`, `kwk::traversal`, and `kwk::base_index` |
 //! | topology | `layout_part` | `kwk::topology` |
 //! | axes | `layout_part` | `kwk::of_axes` |
 //! | layout | `layout_part` | |

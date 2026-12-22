@@ -75,7 +75,7 @@ TTS_CASE("Managed view : the boundary rides from the base, a user pipeline repla
   // The whole-pipeline override : mirror replaces the base's clamp. Mirror over extent 3 folds
   // on period 2*(E-1) = 4 : -1 and 3 both land on 1, -2 on 2, 4 on 0.
   auto w =
-      kwk::view(kwk::source = base, kwk::__::pipeline = kwk::pipeline(kwk::mirror, kwk::affine));
+      kwk::view(kwk::source = base, kwk::__::accessor = kwk::pipeline(kwk::mirror, kwk::affine));
   TTS_EQUAL(w[ -1 ], 2.f);
   TTS_EQUAL(w[ 3 ], 2.f);
   TTS_EQUAL(w[ -2 ], 3.f);

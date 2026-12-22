@@ -354,8 +354,8 @@ namespace kwk
     /**
       @brief Returns the pipeline itself, with the object's value category
 
-      `c->accessor()` calls this member on the pipeline of a collection `c`, and `kwk::accessor_t`
-      names the type of its result.
+      `c->accessor()` calls this member on the pipeline of a collection `c`, and
+      `kwk::accessor_of_t` names the type of its result.
     **/
     //================================================================================================================
     template<typename Self> constexpr decltype(auto) accessor(this Self&& self) noexcept

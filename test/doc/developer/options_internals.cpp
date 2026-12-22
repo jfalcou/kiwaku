@@ -120,7 +120,7 @@ void mark_of_a_table()
   static_assert(std::same_as<default_allocator::identifier_type, default_allocator>);
   static_assert(default_allocator::label() == kwk::str {"Deduced Allocator"});
   static_assert(kwk::concepts::allocator<default_allocator>);
-  static_assert(std::same_as<kwk::storage_t<decltype(t)>, kwk::blob<kwk::heap_allocator>>);
+  static_assert(std::same_as<kwk::storage_of_t<decltype(t)>, kwk::blob<kwk::heap_allocator>>);
   //! [default_allocator]
 }
 
@@ -161,7 +161,7 @@ void kind_of_a_collection()
   static_assert(std::same_as<decltype(kwk::as<float>()), float_kind_t>);
   static_assert(std::same_as<std::remove_cvref_t<decltype(t->kind())>, float_kind_t>);
   static_assert(float_kind_t::itemsize == sizeof(float));
-  static_assert(std::same_as<float_kind_t::kind_t, float>);
+  static_assert(std::same_as<float_kind_t::element_type, float>);
   static_assert(kwk::as<float>() == kwk::real32 && kwk::as<float>() != kwk::real64);
   //! [kind_option]
 }
@@ -173,7 +173,7 @@ void alignment_of_a_kind()
 
   static_assert(kwk::__::kind_alignment_v<float> == alignof(float));
   static_assert(kwk::__::kind_alignment_v<kumi::tuple<char, double>> == alignof(double));
-  static_assert(std::same_as<kwk::storage_t<decltype(t)>,
+  static_assert(std::same_as<kwk::storage_of_t<decltype(t)>,
                              kwk::blob<kwk::stack_allocator<6 * sizeof(float), alignof(float)>>>);
   //! [kind_alignment_v]
 }
@@ -438,9 +438,9 @@ void components_of_a_collection_source()
   using parts_t = kwk::__::source_components<decltype(t)>;
   using order_t = std::remove_const_t<decltype(kwk::order::row_major)>;
 
-  static_assert(std::same_as<parts_t::kind_t, float>);
-  static_assert(std::same_as<parts_t::shape_t, decltype(kwk::shape {2_c, 3_c})>);
-  static_assert(std::same_as<parts_t::order_t, order_t>);
+  static_assert(std::same_as<parts_t::element_type, float>);
+  static_assert(std::same_as<parts_t::shape_type, decltype(kwk::shape {2_c, 3_c})>);
+  static_assert(std::same_as<parts_t::order_type, order_t>);
   //! [source_components]
 }
 

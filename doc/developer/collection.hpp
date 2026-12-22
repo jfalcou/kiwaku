@@ -40,7 +40,8 @@
 //! - `cells.hpp` defines the functions that construct, assign, and destroy the elements of a table.
 //! - `builder.hpp` defines the builder.
 //! - `table.hpp`, `view.hpp`, and `generator.hpp` define the factories.
-//! - `traits.hpp` defines the aliases that name the type of each component, such as `kwk::shape_t`.
+//! - `traits.hpp` defines the aliases that name the type of each component, such as
+//!   `kwk::shape_of_t`.
 //!
 //! `kiwaku/concepts/collection.hpp` defines the concepts, and `kiwaku/memory/algorithms` contains
 //! `kwk::copy` and `kwk::fill`.

@@ -50,7 +50,7 @@
 //! `kwk::__::make_view_accessor` assembles the chain of a collection from these options, and
 //! `kwk::__::operator|` composes a chain without the [builder](@ref kwk_dev_builder). A
 //! collection built over another collection takes the chain of its source through the option
-//! `kwk::__::pipeline`.
+//! `kwk::__::accessor`.
 //!
 //! Over a shape of 3 by 4 with the row-major stride \f$(4, 1)\f$, the chain
 //! `kwk::floor | kwk::clamp | kwk::affine` resolves the position \f$(1.7, 9.2)\f$ in three steps.

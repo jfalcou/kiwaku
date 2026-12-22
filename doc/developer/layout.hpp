@@ -291,8 +291,8 @@
 //! The library uses axes only as a type, in three places:
 //!
 //! - `c->axes()`.
-//! - the trait `kwk::axes_t<T>`.
-//! - the member `axes_t` that `kwk::__::source_components` defines.
+//! - the trait `kwk::axes_of_t<T>`.
+//! - the member `axes_type` that `kwk::__::source_components` defines.
 //!
 //! No code in the library uses these names:
 //!
