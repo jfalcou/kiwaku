@@ -330,6 +330,7 @@
 //! |-----------|-------|---------|-----------------|
 //! | every option has its own identifier | `static_assert` | `Duplicate setting in options definition` | `kwk::table(kwk::shape {2_c}, kwk::shape {3_c})` |
 //! | the source of a bag that contains `kwk::offset` is a collection | `static_assert` | `[KIWAKU] - kwk::offset needs a collection source to anchor against` | `kwk::view(kwk::source = data, kwk::offset = 1)` |
+//! | a bag whose source is not a collection has no `kwk::callable` | `static_assert` | `[KIWAKU] - a collection has one value source: kwk::source and kwk::callable cannot be given together` | `kwk::table(kwk::source = data, kwk::callable = f, kwk::shape {4_c})` |
 //! | the stride has one step per extent | `static_assert` | `[KIWAKU] - an explicit of_stride must carry one step per shape dimension` | `kwk::view(kwk::source = data, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {1_c})` |
 //! | no step is negative | both | `[KIWAKU] - an explicit of_stride step is a count of flat elements, not a negative offset` | `kwk::table(kwk::source = data, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {int(-1), 3_c})` |
 //! | \f$0 \le C(e, s) < 2^{63} - 1\f$, and \f$C(e, s)\f$ is a value of `kwk::config::size_type` | both | `[KIWAKU] - an explicit of_stride's cosize over the shape leaves the layout's size domain` | `kwk::table(kwk::source = data, kwk::shape {2_c, 2_c}, kwk::of_stride = kwk::stride {5000000000000000000LL, 5000000000000000000LL})` |

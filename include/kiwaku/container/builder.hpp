@@ -76,8 +76,8 @@ namespace kwk
 
         Only a bag that contains a source or a callable, or that owns its region, satisfies the
         constraint of the operator. A source that is a temporary owning its elements satisfies it
-        only in a bag that owns its region. A `static_assert` fails for `kwk::offset` with a source
-        that is not a collection.
+        only in a bag that owns its region. With a source that is not a collection, a
+        `static_assert` fails for `kwk::offset`, and another for `kwk::callable`.
 
         The operator takes the source's collection through the reference that the source returns,
         without an added `const`, so a view over a mutable collection is writable.
@@ -115,6 +115,9 @@ namespace kwk
           {
             static_assert(!rebase,
                           "[KIWAKU] - kwk::offset needs a collection source to anchor against");
+            static_assert(!decltype(get<kwk::callable>(std::declval<Bag const&>()))::has_value,
+                          "[KIWAKU] - a collection has one value source: kwk::source and "
+                          "kwk::callable cannot be given together");
             auto const merged = right_merge(payload, user);
             return kumi::apply([ & ](auto&&... slots)
                                { return make_collection(merged, KIWAKU_FWD(slots)...); },

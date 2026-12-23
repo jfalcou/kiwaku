@@ -514,9 +514,6 @@ namespace kwk::__
         }
         else if constexpr(!std::is_same_v<src_t, void>)
         {
-          static_assert(!gen_opt.has_value,
-                        "[KIWAKU] - a table has one value source: kwk::source and kwk::callable "
-                        "cannot be given together");
           constexpr bool nested_array = nested_array_source_v<std::remove_cvref_t<src_t>>;
           auto const     c_stride     = kwk::to_stride(shp, kwk::order::row_major);
           auto const     src_stride   = [ & ]
