@@ -19,7 +19,8 @@ namespace kwk
     The class is empty. As a shape template argument, `kwk::_` stands for a run-time extent. As a
     constructor argument, it leaves an extent at its default value, so a shape never stores the
     wildcard. Two wildcards compare equal, and a wildcard differs from any other value. The
-    product of a wildcard and any value is a wildcard.
+    product of a wildcard and any value is a wildcard. The class has no value and no conversion to
+    an integer, so `kwk::_` models no constant concept. `kwk::is_wildcard_v` is true for its type.
 
     ## Example:
     @include doc/numeric.cpp
@@ -27,11 +28,6 @@ namespace kwk
   //====================================================================================================================
   struct wildcard_t
   {
-    using value_type                             = std::size_t;
-    static constexpr value_type            value = 0;
-
-    consteval                              operator value_type() const noexcept { return value; }
-
     KIWAKU_ABI friend constexpr bool       operator==(wildcard_t, wildcard_t) { return true; }
 
     KIWAKU_ABI friend constexpr bool       operator==(wildcard_t, auto) { return false; }

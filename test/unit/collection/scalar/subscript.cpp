@@ -7,6 +7,7 @@
 //==================================================================================================
 #include "test.hpp"
 #include <kiwaku/kiwaku.hpp>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -172,4 +173,23 @@ TTS_CASE("Subscript : a tuple of indices and wildcards is nothrow when its subsc
   TTS_EXPECT_NOT(noexcept(a[ _, 1, _ ]));
   TTS_EXPECT_NOT(noexcept(a[ kumi::tuple {_, 1, _} ]));
   TTS_EXPECT(noexcept(a[ kumi::tuple {1, 1, 1} ]));
+};
+
+TTS_CASE("kwk::_ alone slices a one-dimensional collection whole")
+{
+  int  ref[ 5 ] = {0, 1, 2, 3, 4};
+  auto v        = kwk::view(kwk::source = ref, kwk::shape {5});
+  auto all      = v[ _ ];
+
+  TTS_EQUAL(all->shape(), (kwk::shape {5}));
+  for(int i = 0; i < 5; ++i) TTS_EQUAL(all[ i ], v[ i ]);
+};
+
+TTS_CASE("kwk::_ converts to no integer and models no constant concept")
+{
+  TTS_EXPECT_NOT((std::convertible_to<kwk::wildcard_t, std::size_t>));
+  TTS_EXPECT_NOT((std::convertible_to<kwk::wildcard_t, int>));
+  TTS_EXPECT_NOT(kwk::concepts::static_constant<kwk::wildcard_t>);
+  TTS_EXPECT_NOT(kwk::concepts::integral_arithmetic_value<kwk::wildcard_t>);
+  TTS_EXPECT_NOT((kwk::concepts::position<kumi::tuple<kwk::wildcard_t, int>>));
 };

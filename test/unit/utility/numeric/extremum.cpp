@@ -6,6 +6,8 @@
 //==================================================================================================
 #include "test.hpp"
 #include <kiwaku/kiwaku.hpp>
+#include <sstream>
+#include <string>
 
 TTS_CASE("extremum : arithmetic with values")
 {
@@ -122,4 +124,41 @@ TTS_CASE("extremum : mixed signed/unsigned comparisons do not sign-wrap")
     TTS_EXPECT(drop2_u > drop_u);
     TTS_EXPECT(drop_s < drop2_u);
   }
+};
+
+TTS_CASE("The unary minus of kwk::extremum negates the offset and the factor")
+{
+  TTS_EQUAL((-(kwk::end - 2))(10), -8);
+  TTS_EQUAL((-(kwk::end + 3))(10), -13);
+  TTS_EQUAL((-kwk::end)(10), -10);
+  TTS_EQUAL((-(kwk::end * 2U))(10), -20);
+};
+
+TTS_CASE("kwk::extremum writes the formula it computes")
+{
+  auto text = [](auto e)
+  {
+    std::ostringstream os;
+    os << e;
+    return os.str();
+  };
+
+  TTS_EQUAL(text(kwk::end), std::string {"end"});
+  TTS_EQUAL(text(kwk::end - 2), std::string {"end - 2"});
+  TTS_EQUAL(text(kwk::end + 1), std::string {"end + 1"});
+  TTS_EQUAL(text(kwk::end / 2 - 1), std::string {"(end - 2) / 2"});
+  TTS_EQUAL(text(kwk::end / 3), std::string {"end / 3"});
+  TTS_EQUAL(text(2 * kwk::end), std::string {"2 * end"});
+  TTS_EQUAL(text(-(kwk::end - 2)), std::string {"-1 * end + 2"});
+  TTS_EQUAL(text(kwk::begin), std::string {"0"});
+};
+
+TTS_CASE("kwk::extremum orders affine bounds whatever the signs of their divisors")
+{
+  auto const below = (kwk::end + 1) / -2;
+  auto const above = (-kwk::end) / 2;
+
+  TTS_EXPECT(below < above);
+  TTS_EXPECT(above > below);
+  TTS_EXPECT(kwk::end / -2 < kwk::begin);
 };

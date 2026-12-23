@@ -120,3 +120,29 @@ TTS_CASE("ratio<T,U> : arithmetic operations")
     }
   }
 };
+
+TTS_CASE("kwk::ratio orders rational numbers whatever the signs of their denominators")
+{
+  TTS_EXPECT((kwk::ratio {1, -2} < kwk::ratio {0, 1}));
+  TTS_EXPECT((kwk::ratio {-1, -2} > kwk::ratio {1, 3}));
+  TTS_EXPECT((kwk::ratio {1, -2} == kwk::ratio {-1, 2}));
+  TTS_EXPECT((kwk::ratio {1, 2} / kwk::ratio {-1, 3} < 0));
+  TTS_EXPECT((0 > kwk::ratio {1, -2}));
+  TTS_EXPECT((kwk::ratio {-1, 2} < kwk::ratio {1U, 2U}));
+  TTS_EXPECT((kwk::ratio {-1, 2U} < kwk::ratio {0, 1}));
+};
+
+TTS_CASE("A default-constructed kwk::ratio is 0 over 1")
+{
+  constexpr kwk::ratio<int, int> r {};
+
+  TTS_CONSTEXPR_EQUAL(r.num(), 0);
+  TTS_CONSTEXPR_EQUAL(r.denom(), 1);
+};
+
+TTS_CASE("kwk::ratio with a run-time denominator of 0 fails a KIWAKU_ASSUME")
+{
+  int zero = 0;
+
+  TTS_THROW((kwk::ratio {1, zero}), char const*);
+};

@@ -9,6 +9,7 @@
 #pragma once
 
 #include <kiwaku/detail/detail.hpp>
+#include <kiwaku/traits/wildcard.hpp>
 
 namespace kwk::concepts
 {
@@ -110,6 +111,27 @@ namespace kwk::__
 
   template<kumi::concepts::product_type T>
   inline constexpr bool real_position<T> = kumi::apply_traits_t<real_position_t, T>::value;
+
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_slicing
+    @brief True for a product type whose leaves are integral values, constants, or wildcards
+
+    @tparam T the type to test.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/slicing_internals.cpp subscript_position_v
+  **/
+  //====================================================================================================================
+  template<typename T>
+  inline constexpr bool subscript_position_v = integral_position<T> || kwk::is_wildcard_v<T>;
+
+  template<typename... Ts>
+  using subscript_leaves_t = std::bool_constant<(subscript_position_v<Ts> && ...)>;
+
+  template<kumi::concepts::product_type T>
+  inline constexpr bool subscript_position_v<T> =
+      kumi::apply_traits_t<subscript_leaves_t, T>::value;
 }
 
 namespace kwk::concepts

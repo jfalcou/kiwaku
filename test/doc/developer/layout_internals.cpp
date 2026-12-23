@@ -52,7 +52,20 @@ void storage_of_the_extents()
   static_assert(storage_t::mapping[ 2 ] == 1);
   static_assert(get<0>(s.self()) == 4 && get<1>(s.self()) == 3 && get<2>(s.self()) == 5);
   static_assert(sizeof(s) == 2 * sizeof(kwk::config::size_type));
+  static_assert(storage_t::follow_mapping<kumi::tuple<int, kwk::constant<3>>>());
+  static_assert(!storage_t::follow_mapping<kumi::tuple<int, kwk::constant<4>>>());
+  static_assert(!storage_t::follow_mapping<kumi::tuple<int, kwk::constant<3>, int, int>>());
   //! [compressed_tuple]
+}
+
+void value_of_a_literal()
+{
+  //! [literal_value]
+  static_assert(kwk::__::literal_value<'2', '\'', '0', '0', '0'>() == 2000);
+  static_assert(kwk::__::literal_value<'0', 'x', '1', '0'>() == 16);
+  static_assert(kwk::__::literal_value<'0', 'b', '1', '0', '1'>() == 5);
+  static_assert(kwk::__::literal_value<'0', '1', '7'>() == 15);
+  //! [literal_value]
 }
 
 void storage_of_static_extents()
@@ -469,6 +482,7 @@ int main()
   stored_form_of_an_extent();
   base_class_of_a_shape();
   storage_of_the_extents();
+  value_of_a_literal();
   storage_of_static_extents();
   nesting_of_a_stride();
   class_of_a_layout();

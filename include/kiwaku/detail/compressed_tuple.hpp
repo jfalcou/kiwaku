@@ -89,6 +89,13 @@ namespace kwk::__
     its type is empty. The constructor converts each argument to the type of its stored element.
     A `KIWAKU_ASSUME` declares the precondition that each integral argument fits in that type.
 
+    `follow_mapping<U>()` returns `true` when `U` has at most `rank` elements and each one matches
+    the tuple element of the same index:
+      - an empty element matches `kwk::_` or a constant of its value. It also matches an empty type
+        without a `value` member.
+      - a stored element matches `kwk::_` or a type that converts to the stored type. The
+        constructor stores 0 for `kwk::_`.
+
     @tparam Ts the type of each element.
 
     ## Example:
@@ -122,13 +129,20 @@ namespace kwk::__
             return (u_type::value == kumi::element_t<I, base_tuple>::value);
           else return std::is_empty_v<u_type>;
         }
-        else return std::convertible_to<u_type, kumi::element_t<mapping[ I ], parent>>;
+        else
+          return std::same_as<u_type, kwk::wildcard_t> ||
+                 std::convertible_to<u_type, kumi::element_t<mapping[ I ], parent>>;
       };
 
-      [ & ]<std::size_t... I>(std::index_sequence<I...>)
-      { valid = (valid && ... && check(kumi::index<I>)); }(std::make_index_sequence<rank> {});
-
-      return valid;
+      if constexpr(kumi::size_v<U> > rank) return false;
+      else
+      {
+        [ & ]<std::size_t... I>(std::index_sequence<I...>)
+        {
+          valid = (valid && ... && check(kumi::index<I>));
+        }(std::make_index_sequence<kumi::size_v<U>> {});
+        return valid;
+      }
     }
 
     template<typename... Us> static constexpr auto pre_convert(Us&&... us)
@@ -142,12 +156,16 @@ namespace kwk::__
         else
         {
           using stored_t = kumi::element_t<mapping[ I ], parent>;
-          if constexpr(std::integral<stored_t> && !std::same_as<stored_t, decltype(m)>)
+          if constexpr(std::same_as<decltype(m), kwk::wildcard_t>) return stored_t {};
+          else
           {
-            KIWAKU_ASSUME(std::in_range<stored_t>(m + 0),
-                          "[KIWAKU] - a value is out of the range of the type that stores it");
+            if constexpr(std::integral<stored_t> && !std::same_as<stored_t, decltype(m)>)
+            {
+              KIWAKU_ASSUME(std::in_range<stored_t>(m + 0),
+                            "[KIWAKU] - a value is out of the range of the type that stores it");
+            }
+            return static_cast<stored_t>(m);
           }
-          return static_cast<stored_t>(m);
         }
       };
 

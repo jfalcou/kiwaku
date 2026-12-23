@@ -74,19 +74,6 @@ namespace kwk
         else return v;
       else return v;
     }
-
-    // One cross-product term, in the signed common type : an unsigned term must not promote a
-    // signed `extremum` offset (sign-wrap).
-    template<typename A, typename B> constexpr auto extremum_product(A a, B b) noexcept
-    {
-      using t = std::common_type_t<A, B>;
-      if constexpr(std::integral<t>)
-      {
-        using s = std::make_signed_t<t>;
-        return static_cast<s>(a) * static_cast<s>(b);
-      }
-      else return a * b;
-    }
   }
 
   //====================================================================================================================
@@ -190,9 +177,17 @@ namespace kwk
       return (n * factor() + offset()) / divisor();
     }
 
+    //================================================================================================================
+    /**
+      @brief Negates the affine mapping
+
+      @return the extremum `(n * -factor - offset) / divisor`, so `(-(kwk::end - 2))(10)`
+              returns -8.
+    **/
+    //================================================================================================================
     KIWAKU_ABI constexpr auto operator-() const noexcept
     {
-      return kwk::extremum {offset(), -ratio()};
+      return kwk::extremum {-__::signed_operand(offset()), -ratio()};
     }
 
     KIWAKU_ABI constexpr auto operator+() const noexcept { return *this; }
@@ -202,10 +197,10 @@ namespace kwk
     {
       // Cross-multiply in the signed common type : a mixed signed/unsigned comparison must not
       // promote the signed side.
-      return (__::extremum_product(lhs.factor(), rhs.divisor()) ==
-              __::extremum_product(rhs.factor(), lhs.divisor())) &&
-             (__::extremum_product(lhs.offset(), rhs.divisor()) ==
-              __::extremum_product(rhs.offset(), lhs.divisor()));
+      return (__::signed_product(lhs.factor(), rhs.divisor()) ==
+              __::signed_product(rhs.factor(), lhs.divisor())) &&
+             (__::signed_product(lhs.offset(), rhs.divisor()) ==
+              __::signed_product(rhs.offset(), lhs.divisor()));
     }
 
     template<kwk::concepts::arithmetic_value V>
@@ -221,8 +216,10 @@ namespace kwk
     {
       auto const cmp = lhs.ratio() <=> rhs.ratio();
       return cmp != 0 ? cmp
-                      : (__::extremum_product(lhs.offset(), rhs.divisor()) <=>
-                         __::extremum_product(rhs.offset(), lhs.divisor()));
+                      : __::signed_order(__::signed_product(lhs.offset(), rhs.divisor()),
+                                         __::signed_product(rhs.offset(), lhs.divisor()),
+                                         __::is_negative(lhs.divisor()) !=
+                                             __::is_negative(rhs.divisor()));
     }
 
     template<kwk::concepts::arithmetic_value V>
@@ -233,14 +230,40 @@ namespace kwk
       };
     }
 
+    //================================================================================================================
+    /**
+      @brief Writes the affine mapping as a formula of `end`
+
+      The formula has the signs and the parentheses of the computed function:
+        - `kwk::end - 2` prints as `end - 2`.
+        - `(kwk::end - 2) / 2` prints as `(end - 2) / 2`.
+        - `kwk::begin` prints as `0`.
+
+      @param os the output stream.
+      @param t the extremum to write.
+      @return `os`.
+    **/
+    //================================================================================================================
     template<typename CharT, typename Traits>
     friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                          extremum                           t)
     {
-      if(t.factor() != 1) os << t.factor() << " * end";
-      else os << "end";
-      if(t.divisor() != 1) os << '/' << t.divisor();
-      if(t.offset() != 0) os << t.offset();
+      auto const factor  = static_cast<std::intmax_t>(t.factor());
+      auto const offset  = static_cast<std::intmax_t>(t.offset());
+      auto const divisor = static_cast<std::intmax_t>(t.divisor());
+      bool const grouped = divisor != 1 && factor != 0 && offset != 0;
+
+      if(grouped) os << '(';
+      if(factor == 0) os << offset;
+      else
+      {
+        if(factor != 1) os << factor << " * ";
+        os << "end";
+        if(offset > 0) os << " + " << offset;
+        else if(offset < 0) os << " - " << -offset;
+      }
+      if(grouped) os << ')';
+      if(divisor != 1) os << " / " << divisor;
       return os;
     }
   };

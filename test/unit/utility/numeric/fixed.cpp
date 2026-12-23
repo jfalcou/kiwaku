@@ -128,3 +128,17 @@ TTS_CASE("fixed<N> : functional API")
   constexpr int x = 123_c;
   TTS_CONSTEXPR_EQUAL(x, 123);
 };
+
+TTS_CASE("The literal _c reads digit separators and base prefixes")
+{
+  using namespace kwk::literals;
+
+  TTS_CONSTEXPR_EQUAL((2'000_c).value, 2000U);
+  TTS_CONSTEXPR_EQUAL((0x10_c).value, 16U);
+  TTS_CONSTEXPR_EQUAL((0XfF_c).value, 255U);
+  TTS_CONSTEXPR_EQUAL((0b101_c).value, 5U);
+  TTS_CONSTEXPR_EQUAL((017_c).value, 15U);
+  TTS_CONSTEXPR_EQUAL((0_c).value, 0U);
+  TTS_CONSTEXPR_EQUAL((18'446'744'073'709'551'615_c).value, 18446744073709551615ULL);
+  TTS_CONSTEXPR_EQUAL((0x3_D).ndim, 3);
+};

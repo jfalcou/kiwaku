@@ -17,6 +17,8 @@
 
 #include <kumi/kumi.hpp>
 
+#include <array>
+
 namespace kwk
 {
   namespace __
@@ -26,7 +28,8 @@ namespace kwk
     {
       struct
       {
-        std::size_t data[ sizeof...(Dims) ], count = {};
+        std::array<std::size_t, sizeof...(Dims)> data  = {};
+        std::size_t                              count = {};
       } d {};
 
       [ & ]<std::size_t... I>(std::index_sequence<I...>)
@@ -193,20 +196,22 @@ namespace kwk
       /**
         @brief Constructor from fewer arguments than entries
 
-        The first entries receive the arguments, and every run-time extent after them is 0.
-        `follow_mapping` does not constrain this constructor: `kwk::shape<kwk::_, 7> {67}` has the
-        extents 67 and 7, and `kwk::shape<kwk::_, kwk::_> {5}` has the extents 5 and 0. It has
-        the preconditions of the constructor from one argument per entry.
+        The first entries receive the arguments, and every run-time extent after the arguments
+        is 0. The constructor has the constraint and the preconditions of the constructor from
+        one argument per entry, applied to each argument. `kwk::shape<kwk::_, 7> {67}` has the
+        extents 67 and 7, and `kwk::shape<kwk::_, kwk::_> {5}` has the extents 5 and 0.
+        `kwk::shape<3, 4> {5}` and `kwk::shape<3, kwk::_> {5}` are ill-formed.
 
         @param s the arguments of the first entries, fewer than `ndim`.
       **/
       //================================================================================================================
       template<concepts::deep_extent... S>
-        requires(sizeof...(S) < ndim)
+        requires(sizeof...(S) < ndim) &&
+                (storage_type::template follow_mapping<kumi::tuple<S...>>())
       constexpr shape_t(S... s)
           : storage_type {[ & ]<std::size_t... I>(std::index_sequence<I...>)
                           {
-                            return storage_type {s..., kumi::index<I * 0>...};
+                            return storage_type {s..., ((void)I, kwk::_)...};
                           }(std::make_index_sequence<ndim - sizeof...(S)> {})}
       {
         check_extents();
@@ -214,7 +219,12 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Assigns the extents of another shape of the same type
+        @brief Assigns the extents of a shape of another type
+
+        The assignment takes part in overload resolution when the constructor from one argument
+        per entry accepts the extents of `other`. A shape of type `kwk::shape<kwk::_, kwk::_>`
+        assigned from `kwk::shape<4, kwk::_> {4_c, 5}` has the extents 4 and 5, and the reverse
+        assignment does not compile, as `kwk::shape<4, kwk::_> {2, 3}` does not.
 
         @tparam D the template arguments of the assigned shape.
         @param other the shape to assign from.
@@ -222,10 +232,11 @@ namespace kwk
       **/
       //================================================================================================================
       template<concepts::extent auto... D>
+        requires(sizeof...(D) == ndim) && (storage_type::template follow_mapping<shape_t<D...>>())
       constexpr shape_t& operator=(shape_t<D...> const& other) & noexcept
       {
-        this->self() = other.self();
-        return *this;
+        return *this = [ & ]<std::size_t... I>(std::index_sequence<I...>)
+        { return shape_t {get<I>(other)...}; }(std::make_index_sequence<ndim> {});
       }
 
       //================================================================================================================
@@ -486,13 +497,13 @@ namespace kwk
 
       `4_D` is a shape of 4 run-time extents, each 0, so its `size()` is 0.
 
-      @return a `kwk::shape` whose rank is the number of `c` digits and whose every dimension is
+      @return a `kwk::shape` whose rank is the value of the literal and whose every dimension is
       `kwk::_` (fully dynamic).
     **/
     //====================================================================================================================
     template<char... c> inline constexpr auto operator""_D() noexcept
     {
-      return kwk::__::make_shape(std::make_index_sequence<kwk::__::b10<c...>()> {});
+      return kwk::__::make_shape(std::make_index_sequence<kwk::__::literal_value<c...>()> {});
     }
   }
 }

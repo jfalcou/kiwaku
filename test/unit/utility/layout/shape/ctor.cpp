@@ -243,3 +243,41 @@ TTS_CASE("Shape : a nested shape is indexed up to its rank")
   TTS_EXPECT_COMPILES(s, { s[ kumi::index<1> ]; });
   TTS_EXPECT_NOT_COMPILES(s, { s[ kumi::index<2> ]; });
 };
+
+TTS_CASE("The partial constructor of kwk::shape checks each argument against its static extent")
+{
+  using kwk::shape;
+
+  kwk::constant<3> c3;
+  kwk::constant<4> c4;
+  int              five = 5;
+
+  shape<3, kwk::_> s {c3};
+  TTS_EQUAL(get<0>(s), 3);
+  TTS_EQUAL(get<1>(s), 0);
+
+  shape<kwk::_, 7> d {67};
+  TTS_EQUAL(get<0>(d), 67);
+  TTS_EQUAL(get<1>(d), 7);
+
+  shape<kwk::_, shape<kwk::_, kwk::_> {}> n {5};
+  TTS_EQUAL(get<0>(n), 5);
+  TTS_EQUAL(get<1>(n), (shape<kwk::_, kwk::_> {0, 0}));
+
+  TTS_EXPECT_NOT_COMPILES(five, { (shape<3, 4> {five}); });
+  TTS_EXPECT_NOT_COMPILES(five, { (shape<3, kwk::_> {five}); });
+  TTS_EXPECT_NOT_COMPILES(c4, { (shape<3, kwk::_> {c4}); });
+};
+
+TTS_CASE("kwk::shape assigns a shape of another type entry by entry")
+{
+  using namespace kwk::literals;
+
+  kwk::shape<kwk::_, kwk::_> a {2, 3};
+  kwk::shape<4, kwk::_>      b {4_c, 5};
+
+  a = b;
+  TTS_EQUAL(get<0>(a), 4);
+  TTS_EQUAL(get<1>(a), 5);
+  TTS_EXPECT_NOT_COMPILES(a, b, { b = a; });
+};
