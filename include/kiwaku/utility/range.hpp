@@ -74,8 +74,9 @@ namespace kwk
     @ingroup utility
     @brief The shape of a range-like object, from the type of its elements
 
-    `container_shape<T>` peels a nested range-like `T` into one extent per container layer
-    (the innermost from `kumi::container_size_v`) ; a non-range type gives the empty shape.
+    `container_shape<T>` has one static extent per container layer of a nested range-like `T`,
+    the outer layer first, so `int[2][3]` and `std::array<std::array<int, 3>, 2>` give the shape
+    `{2_c, 3_c}`. A type that is not a range gives the empty shape.
 
     @tparam T the range-like type to analyze.
   **/
@@ -87,8 +88,9 @@ namespace kwk
 
   template<kwk::concepts::range T> struct container_shape<T>
   {
-    static constexpr auto value =
-        add_rank(container_shape<__::container_layer_t<T>>::value, kumi::container_size_v<T>);
+    static constexpr auto value = kumi::apply(
+        [](auto... inner) { return kwk::__::shape_t {fixed<kumi::container_size_v<T>>, inner...}; },
+        container_shape<__::container_layer_t<T>>::value);
   };
 
   //====================================================================================================================

@@ -120,7 +120,7 @@
 //! | Source | Kind | Shape | Pointer |
 //! |--------|------|-------|---------|
 //! | a pointer `T*` | `T` | one extent `kwk::_` | the pointer |
-//! | a C array, a `std::array`, a `std::span<T, N>` | its element type | one extent, the size of its type, stored at run time | the address of its first element |
+//! | a C array, a `std::array`, a `std::span<T, N>` | its element type | one static extent per level, the outer one first | the address of its first element |
 //! | a `std::vector`, a `std::span<T>` | its element type | one extent, its size at run time | its `data()` |
 //! | a `kumi::tuple` of pointers `T0*`, `T1*` | the record `kumi::tuple<T0, T1>` | one extent `kwk::_` | the tuple of pointers |
 //! | an initializer list given to `kwk::table` | the type of its innermost elements | its nesting, computed by the builder | none |
@@ -128,10 +128,9 @@
 //!
 //! An `int[10]` produces the shape \f$(10)\f$, and a `std::vector<int>` of four elements produces
 //! the shape \f$(4)\f$. The list `{1, 2, 3, 4, 5}` produces the shape \f$(5)\f$, and the list
-//! `{{1, 2, 3}, {4, 5, 6}}` produces the shape \f$(2, 3)\f$. Although the extent of an array is a
-//! constant of its type, the base bag still stores it at run time. A table built over a
-//! `float[6]` without a shape therefore has a heap region, and adding `kwk::shape {6_c}` to the
-//! call gives it a static shape.
+//! `{{1, 2, 3}, {4, 5, 6}}` produces the shape \f$(2, 3)\f$. The extents of an array are constants
+//! of its type, so a table built over a `float[6]` without a shape has the static shape
+//! `kwk::shape {6_c}`.
 //!
 //! If the pointee is `const`, the kind is `const` as well and the collection is read-only.
 //!

@@ -47,7 +47,7 @@ namespace kwk::__
     {
     }
 
-    static constexpr auto size = kumi::container_size_v<R>;
+    static constexpr auto size = static_cast<std::size_t>(container_shape_v<R>.size());
 
     template<typename Self>
     constexpr auto&& operator()(this Self&& self, base::identifier_type const&)

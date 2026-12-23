@@ -174,3 +174,34 @@ TTS_CASE("Scalar view : a view without a source or a callable does not compile")
   TTS_EXPECT_NOT_COMPILES(shp, { kwk::view(kwk::of_shape = shp); });
   TTS_EXPECT_NOT_COMPILES(shp, { kwk::view(kwk::of_shape = shp, kwk::allocator = kwk::heap); });
 };
+
+TTS_CASE(
+    "A view over a multi-dimensional array has the array's static shape, the outer extent first")
+{
+  using namespace kwk::literals;
+
+  int c_array[ 2 ][ 3 ] = {
+      {1, 2, 3},
+      {4, 5, 6}
+  };
+  auto nested = std::array<std::array<int, 3>, 2> {
+      {{1, 2, 3}, {4, 5, 6}}
+  };
+
+  auto vc = kwk::view(kwk::source = c_array);
+  auto vn = kwk::view(kwk::source = nested);
+
+  TTS_TYPE_IS(std::remove_cvref_t<decltype(vc->shape())>, decltype(kwk::shape {2_c, 3_c}));
+  TTS_TYPE_IS(std::remove_cvref_t<decltype(vn->shape())>, decltype(kwk::shape {2_c, 3_c}));
+  for(std::ptrdiff_t i = 0; i < 2; ++i)
+    for(std::ptrdiff_t j = 0; j < 3; ++j)
+    {
+      TTS_EQUAL((vc[ i, j ]), c_array[ i ][ j ]);
+      TTS_EQUAL((vn[ i, j ]), nested[ static_cast<std::size_t>(i) ][ static_cast<std::size_t>(j) ]);
+    }
+
+  auto t = kwk::table(kwk::source = c_array);
+  TTS_TYPE_IS(std::remove_cvref_t<decltype(t->shape())>, decltype(kwk::shape {2_c, 3_c}));
+  TTS_EQUAL((t[ 1, 0 ]), 4);
+  TTS_EQUAL((t[ 0, 2 ]), 3);
+};
