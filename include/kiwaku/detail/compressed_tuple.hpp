@@ -89,6 +89,13 @@ namespace kwk::__
     its type is empty. The constructor converts each argument to the type of its stored element.
     A `KIWAKU_ASSUME` declares the precondition that each integral argument fits in that type.
 
+    `follow_mapping<U>()` returns `true` when `U` has at most `rank` elements and each one matches
+    the tuple element of the same index:
+      - an empty element matches `kwk::_` or a constant of its value. It also matches an empty type
+        without a `value` member.
+      - a stored element matches `kwk::_` or a type that converts to the stored type. The
+        constructor stores 0 for `kwk::_`.
+
     @tparam Ts the type of each element.
 
     ## Example:
@@ -125,10 +132,15 @@ namespace kwk::__
         else return std::convertible_to<u_type, kumi::element_t<mapping[ I ], parent>>;
       };
 
-      [ & ]<std::size_t... I>(std::index_sequence<I...>)
-      { valid = (valid && ... && check(kumi::index<I>)); }(std::make_index_sequence<rank> {});
-
-      return valid;
+      if constexpr(kumi::size_v<U> > rank) return false;
+      else
+      {
+        [ & ]<std::size_t... I>(std::index_sequence<I...>)
+        {
+          valid = (valid && ... && check(kumi::index<I>));
+        }(std::make_index_sequence<kumi::size_v<U>> {});
+        return valid;
+      }
     }
 
     template<typename... Us> static constexpr auto pre_convert(Us&&... us)

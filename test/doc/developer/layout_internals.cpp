@@ -52,6 +52,9 @@ void storage_of_the_extents()
   static_assert(storage_t::mapping[ 2 ] == 1);
   static_assert(get<0>(s.self()) == 4 && get<1>(s.self()) == 3 && get<2>(s.self()) == 5);
   static_assert(sizeof(s) == 2 * sizeof(kwk::config::size_type));
+  static_assert(storage_t::follow_mapping<kumi::tuple<int, kwk::constant<3>>>());
+  static_assert(!storage_t::follow_mapping<kumi::tuple<int, kwk::constant<4>>>());
+  static_assert(!storage_t::follow_mapping<kumi::tuple<int, kwk::constant<3>, int, int>>());
   //! [compressed_tuple]
 }
 

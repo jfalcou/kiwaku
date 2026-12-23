@@ -193,20 +193,22 @@ namespace kwk
       /**
         @brief Constructor from fewer arguments than entries
 
-        The first entries receive the arguments, and every run-time extent after them is 0.
-        `follow_mapping` does not constrain this constructor: `kwk::shape<kwk::_, 7> {67}` has the
-        extents 67 and 7, and `kwk::shape<kwk::_, kwk::_> {5}` has the extents 5 and 0. It has
-        the preconditions of the constructor from one argument per entry.
+        The first entries receive the arguments, and every run-time extent after the arguments
+        is 0. The constructor has the constraint and the preconditions of the constructor from
+        one argument per entry, applied to each argument. `kwk::shape<kwk::_, 7> {67}` has the
+        extents 67 and 7, and `kwk::shape<kwk::_, kwk::_> {5}` has the extents 5 and 0.
+        `kwk::shape<3, 4> {5}` and `kwk::shape<3, kwk::_> {5}` are ill-formed.
 
         @param s the arguments of the first entries, fewer than `ndim`.
       **/
       //================================================================================================================
       template<concepts::deep_extent... S>
-        requires(sizeof...(S) < ndim)
+        requires(sizeof...(S) < ndim) &&
+                (storage_type::template follow_mapping<kumi::tuple<S...>>())
       constexpr shape_t(S... s)
           : storage_type {[ & ]<std::size_t... I>(std::index_sequence<I...>)
                           {
-                            return storage_type {s..., kumi::index<I * 0>...};
+                            return storage_type {s..., ((void)I, kwk::_)...};
                           }(std::make_index_sequence<ndim - sizeof...(S)> {})}
       {
         check_extents();
