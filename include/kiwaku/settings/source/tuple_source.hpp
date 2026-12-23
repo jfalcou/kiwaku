@@ -56,7 +56,6 @@ namespace kwk::__
     kumi::tuple<P...> pointers_;
   };
 
-  // Tuple (struct-of-pointers) option deduction guide
   template<kwk::concepts::pointer... P>
   tuple_option(kumi::tuple<P...>) -> tuple_option<kumi::tuple<P...>>;
 
@@ -81,39 +80,46 @@ namespace kwk::__
   {
     return source.data();
   }
+
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief Whether a type is a `kumi::tuple` of pointers
+
+    The trait is `true` for a `kumi::tuple` whose every element models `kwk::concepts::pointer`,
+    and `false` for any other type. `kwk::config::preprocess_source` tests it on the type without
+    its reference and its qualifiers, so `kwk::source` takes such a tuple as an lvalue, as a
+    `const` lvalue, or as an rvalue.
+
+    @tparam T the type.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp is_pointer_tuple_v
+  **/
+  //====================================================================================================================
+  template<typename T> inline constexpr bool is_pointer_tuple_v = false;
+
+  template<typename... P>
+  inline constexpr bool is_pointer_tuple_v<kumi::tuple<P...>> = (kwk::concepts::pointer<P> && ...);
 }
 
 namespace kwk::config
 {
-  // The base bag : the held per-field pointers, the record kind, and the pointer's shape fact —
-  // one unknown dynamic extent (a bare pointer names no extent).
-  template<kwk::concepts::pointer... P> struct preprocess_source<kumi::tuple<P...>>
-  {
-    static constexpr auto from(kumi::tuple<P...> t) noexcept
-    {
-      auto opt    = __::tuple_option {kumi::map([](auto p) { return p; }, t)};
-      using opt_t = std::remove_cvref_t<decltype(opt)>;
-      return kwk::options {KIWAKU_FWD(opt),
-                           kwk::kind     = kwk::as<typename opt_t::element_type>(),
-                           kwk::of_shape = kwk::__::shape_t {kwk::_}};
-    }
-  };
+  //====================================================================================================================
+  /**
+    @brief The conversion of a `kumi::tuple` of pointers given to `kwk::source`
 
-  template<kwk::concepts::pointer... P> struct preprocess_source<kumi::tuple<P...>&>
+    Its `from` returns a base bag of three options:
+      - a `tuple_option` over the pointers.
+      - the record kind of the pointees.
+      - a shape of one extent `kwk::_`, since a pointer names no extent.
+  **/
+  //====================================================================================================================
+  template<typename T>
+    requires(kwk::__::is_pointer_tuple_v<std::remove_cvref_t<T>>)
+  struct preprocess_source<T>
   {
-    static constexpr auto from(kumi::tuple<P...>& t) noexcept
-    {
-      auto opt    = __::tuple_option {kumi::map([](auto p) { return p; }, t)};
-      using opt_t = std::remove_cvref_t<decltype(opt)>;
-      return kwk::options {KIWAKU_FWD(opt),
-                           kwk::kind     = kwk::as<typename opt_t::element_type>(),
-                           kwk::of_shape = kwk::__::shape_t {kwk::_}};
-    }
-  };
-
-  template<kwk::concepts::pointer... P> struct preprocess_source<kumi::tuple<P...> const&>
-  {
-    static constexpr auto from(kumi::tuple<P...> const& t) noexcept
+    template<typename Tuple> static constexpr auto from(Tuple&& t) noexcept
     {
       auto opt    = __::tuple_option {kumi::map([](auto p) { return p; }, t)};
       using opt_t = std::remove_cvref_t<decltype(opt)>;
