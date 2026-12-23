@@ -49,12 +49,14 @@ namespace kwk::__
   **/
   //====================================================================================================================
   template<typename E, typename Shp, typename Stride, typename Order>
-  inline constexpr bool inline_region_v = []
-  {
-    if constexpr(kwk::concepts::fully_static<Stride> && kwk::concepts::fully_static<Shp>)
-      return static_region_bytes_v<E, Shp, Stride, Order> <= kwk::config::stack_limit();
-    else return false;
-  }();
+  inline constexpr bool inline_region_v = false;
+
+  template<typename E,
+           kwk::concepts::fully_static Shp,
+           kwk::concepts::fully_static Stride,
+           typename Order>
+  inline constexpr bool inline_region_v<E, Shp, Stride, Order> =
+      static_region_bytes_v<E, Shp, Stride, Order> <= kwk::config::stack_limit();
 
   //====================================================================================================================
   /**
