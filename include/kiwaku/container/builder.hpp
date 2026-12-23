@@ -1407,6 +1407,7 @@ namespace kwk
                collection
 
         `make_collection` calls the function and puts its result first in the component pack.
+
         A bag is function-backed when it contains `kwk::callable`, unless it owns its region and
         contains the option `kwk::__::accessor`. The bag of a table built over a generator is such
         a bag, and that table fills a region of its own from the callable.
