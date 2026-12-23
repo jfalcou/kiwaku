@@ -73,6 +73,22 @@ namespace kwk::__
   //====================================================================================================================
   /**
     @ingroup kiwaku_developer_builder
+    @brief True for the source option of an array of arrays, and false for any other type
+
+    @tparam S the source option type.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp nested_array_source_v
+  **/
+  //====================================================================================================================
+  template<typename S> inline constexpr bool nested_array_source_v = false;
+  template<kwk::concepts::contiguous_static_range R>
+  inline constexpr bool nested_array_source_v<array_option<R>> =
+      std::remove_cvref_t<decltype(container_shape_v<R>)>::ndim > 1;
+
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
     @brief Returns the pointer to the first element of an array source
 
     `array_option` is the source option of a C array, a `std::array`, or a `std::span<T, N>`. The

@@ -278,8 +278,9 @@
 //! `kwk::__::populate_t`. This constructor builds the components and then calls `populate_region`
 //! on the collection. `populate_region` copies the elements of a source in the order of the
 //! table's canonical stride. Instead, a nested initializer list gives the element written at
-//! `[i][j]` to the position \f$(i, j)\f$, whatever the storage order. A list of records is read
-//! the same way when each field's list nests one level per shape extent.
+//! `[i][j]` to the position \f$(i, j)\f$, whatever the storage order. An array of arrays is read
+//! the same way. A list of records is read the same way when each field's list nests one level per
+//! shape extent.
 //!
 //! Given the canonical stride \f$(c_i)\f$ of the shape and the stride \f$(s_i)\f$ of the table,
 //! `populate_region` stores the element of rank \f$r\f$ in the source at the slot \f$k\f$ of the

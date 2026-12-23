@@ -509,6 +509,21 @@ void initializer_list_as_a_source()
   //! [make_il_source]
 }
 
+void nested_array_as_a_source()
+{
+  //! [nested_array_source_v]
+  int data[ 2 ][ 3 ] = {
+      {1, 2, 3},
+      {4, 5, 6}
+  };
+  auto t = kwk::table(kwk::source = data, kwk::storage_order = kwk::order::column_major);
+
+  static_assert(kwk::__::nested_array_source_v<kwk::__::array_option<int (&)[ 2 ][ 3 ]>>);
+  static_assert(!kwk::__::nested_array_source_v<kwk::__::array_option<int (&)[ 6 ]>>);
+  expect(t[ 1, 0 ] == 4 && t[ 0, 2 ] == 3);
+  //! [nested_array_source_v]
+}
+
 void element_of_a_nested_list()
 {
   //! [il_at]
@@ -564,5 +579,6 @@ int main()
   offset_of_a_bag();
   initializer_list_as_a_source();
   element_of_a_nested_list();
+  nested_array_as_a_source();
   std::cout << "options internals checked\n";
 }

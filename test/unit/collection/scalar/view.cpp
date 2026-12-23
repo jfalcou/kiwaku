@@ -205,3 +205,24 @@ TTS_CASE(
   TTS_EQUAL((t[ 1, 0 ]), 4);
   TTS_EQUAL((t[ 0, 2 ]), 3);
 };
+
+TTS_CASE("kwk::table copies a nested array by position into a column-major table")
+{
+  int c_array[ 2 ][ 3 ] = {
+      {1, 2, 3},
+      {4, 5, 6}
+  };
+  auto nested = std::array<std::array<int, 3>, 2> {
+      {{1, 2, 3}, {4, 5, 6}}
+  };
+
+  auto tc = kwk::table(kwk::source = c_array, kwk::storage_order = kwk::order::column_major);
+  auto tn = kwk::table(kwk::source = nested, kwk::storage_order = kwk::order::column_major);
+
+  for(std::ptrdiff_t i = 0; i < 2; ++i)
+    for(std::ptrdiff_t j = 0; j < 3; ++j)
+    {
+      TTS_EQUAL((tc[ i, j ]), c_array[ i ][ j ]);
+      TTS_EQUAL((tn[ i, j ]), nested[ static_cast<std::size_t>(i) ][ static_cast<std::size_t>(j) ]);
+    }
+};

@@ -432,7 +432,8 @@ namespace kwk::__
       - for a bag with a source, the table stores at each position the source element of the
         same rank in the [canonical walk](@ref kwk_dev_builder_fill), after skipping
         `kwk::offset` elements of a collection source. Instead, a nested initializer list gives its
-        element at that position, and so does each nested field list of a list of records.
+        element at that position, and so do an array of arrays and each nested field list of a
+        list of records.
 
     One `std::memcpy` copies every element when three conditions hold:
       - the kind is a trivially copyable scalar.
@@ -516,6 +517,13 @@ namespace kwk::__
           static_assert(!gen_opt.has_value,
                         "[KIWAKU] - a table has one value source: kwk::source and kwk::callable "
                         "cannot be given together");
+          constexpr bool nested_array = nested_array_source_v<std::remove_cvref_t<src_t>>;
+          auto const     c_stride     = kwk::to_stride(shp, kwk::order::row_major);
+          auto const     src_stride   = [ & ]
+          {
+            if constexpr(nested_array) return c_stride;
+            else return canon;
+          }();
           auto const make_face = [ & ]()
           {
             using S = std::remove_cvref_t<src_t>;
@@ -588,9 +596,9 @@ namespace kwk::__
               if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(sp)>>)
               {
                 auto const lsrc   = kumi::flatten_all(sp);
-                auto const reader = [ lsrc, canon ](auto const& pos)
+                auto const reader = [ lsrc, src_stride ](auto const& pos)
                 {
-                  auto const r = __::positioned_dot(pos, canon);
+                  auto const r = __::positioned_dot(pos, src_stride);
                   return kwk::__::build_nested<element_e, 0>(
                       field_leafs_of<leaf_count_v<element_e>>(
                           [ & ]<std::size_t I>() -> decltype(auto)
@@ -600,9 +608,9 @@ namespace kwk::__
               }
               else if constexpr(kumi::concepts::product_type<element_e>)
               {
-                auto const reader = [ sp, canon ](auto const& pos)
+                auto const reader = [ sp, src_stride ](auto const& pos)
                 {
-                  auto const  r    = __::positioned_dot(pos, canon);
+                  auto const  r    = __::positioned_dot(pos, src_stride);
                   auto const* recs = reinterpret_cast<std::remove_const_t<element_e> const*>(sp);
                   return recs[ r ];
                 };
@@ -610,9 +618,9 @@ namespace kwk::__
               }
               else
               {
-                auto const reader = [ sp, canon ](auto const& pos)
+                auto const reader = [ sp, src_stride ](auto const& pos)
                 {
-                  auto const  r = __::positioned_dot(pos, canon);
+                  auto const  r = __::positioned_dot(pos, src_stride);
                   auto const* b =
                       reinterpret_cast<std::byte const*>(sp) +
                       static_cast<std::size_t>(r) * sizeof(std::remove_const_t<element_e>);
@@ -623,9 +631,11 @@ namespace kwk::__
             }
           };
           constexpr bool associative = kwk::__::collection_associative_v<decltype(coll)>;
-          constexpr bool fast = !is_product && !std::is_same_v<__::raw_pointer_t<src_t>, void> &&
-                                std::is_trivially_copyable_v<std::remove_const_t<element_e>>;
-          auto const     raw_copy = [ & ](auto const* sp)
+          constexpr bool fast =
+              !is_product && !std::is_same_v<__::raw_pointer_t<src_t>, void> &&
+              std::is_trivially_copyable_v<std::remove_const_t<element_e>> &&
+              (!nested_array || std::is_same_v<decltype(canon), decltype(c_stride)>);
+          auto const raw_copy = [ & ](auto const* sp)
           {
             std::memcpy(coll->storage().data(),
                         sp,
