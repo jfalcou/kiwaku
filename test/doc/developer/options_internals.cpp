@@ -402,6 +402,25 @@ void pointers_of_a_tuple_source()
   //! [source_pointer_tuple]
 }
 
+void tuple_of_pointers()
+{
+  //! [is_pointer_tuple_v]
+  struct columns
+  {
+    float xs[ 4 ];
+    int   ys[ 4 ];
+  };
+  columns    data {};
+  auto const fields = kumi::tuple {&data.xs[ 0 ], &data.ys[ 0 ]};
+  auto       v      = kwk::view(kwk::source = fields, kwk::shape {4_c});
+
+  static_assert(kwk::__::is_pointer_tuple_v<kumi::tuple<float*, int const*>>);
+  static_assert(!kwk::__::is_pointer_tuple_v<kumi::tuple<float*, int>>);
+  static_assert(!kwk::__::is_pointer_tuple_v<kumi::tuple<float*> const&>);
+  static_assert(std::same_as<kwk::value_type<decltype(v)>, kumi::tuple<float, int>>);
+  //! [is_pointer_tuple_v]
+}
+
 void collection_as_a_source()
 {
   //! [collection_source_option]
@@ -518,6 +537,7 @@ int main()
   pointer_of_an_array_source();
   pointer_of_a_range_source();
   pointers_of_a_tuple_source();
+  tuple_of_pointers();
   collection_as_a_source();
   source_option_of_a_collection();
   value_of_the_source_of_a_bag();

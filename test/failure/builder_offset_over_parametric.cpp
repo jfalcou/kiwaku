@@ -5,7 +5,7 @@
   SPDX-License-Identifier: BSL-1.0
 */
 //======================================================================================================================
-// build error: [KIWAKU] - a parametric source cannot be re-based
+// build error: [KIWAKU] - kwk::offset cannot be given with a source read along a curve
 
 #include <kiwaku/kiwaku.hpp>
 

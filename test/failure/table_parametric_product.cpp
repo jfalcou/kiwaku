@@ -5,7 +5,7 @@
   SPDX-License-Identifier: BSL-1.0
 */
 //======================================================================================================================
-// build error: [KIWAKU] - a parametric product table cannot be populated
+// build error: [KIWAKU] - a table of records read along a curve cannot be filled from a source
 
 #include <kiwaku/kiwaku.hpp>
 

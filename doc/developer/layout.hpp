@@ -39,9 +39,9 @@
 //!
 //! The library builds layouts in four places:
 //!
-//! - `layout_part` is a function in `kiwaku/container/builder.hpp`. It builds the layout of every
-//!   collection from a shape and a stride, taken from the [bag](@ref kwk_dev_builder_bag) or
-//!   computed by `kwk::to_stride`.
+//! - `layout_part` is a function in `kiwaku/container/builder/accessor.hpp`. It builds the layout
+//!   of every collection from a shape and a stride, taken from the
+//!   [bag](@ref kwk_dev_builder_bag) or computed by `kwk::to_stride`.
 //! - `kwk::__::make_window` builds the member `box` of a `kwk::window` with a stride of ones.
 //! - subscripts and operators of a layout return layouts.
 //! - solvers of a tiler return layouts.

@@ -5,7 +5,7 @@
   SPDX-License-Identifier: BSL-1.0
 */
 //======================================================================================================================
-// build error: [KIWAKU] - a key-addressed source cannot be re-based
+// build error: [KIWAKU] - kwk::offset cannot be given with a source that has a finder
 
 #include <kiwaku/kiwaku.hpp>
 #include <array>

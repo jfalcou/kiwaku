@@ -9,9 +9,11 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <initializer_list>
 #include <iostream>
+#include <limits>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -296,6 +298,97 @@ void finder_of_a_collection()
   //! [check_finder_lookup]
 }
 
+void bags_of_a_table_over_a_collection()
+{
+  //! [collection_table_of]
+  auto twice = [](kwk::config::position_type k) { return 2 * k; };
+  auto g     = kwk::generator(twice, kwk::shape {4_c});
+  auto copy  = kwk::right_merge(g.options(), kwk::options {kwk::__::deduce_allocator});
+
+  static_assert(kwk::__::collection_table_of<decltype(copy)>);
+  static_assert(!kwk::__::collection_table_of<decltype(g.options())>);
+  expect(kwk::table(kwk::source = g)[ 3 ] == 6);
+  //! [collection_table_of]
+
+  //! [function_backed_of]
+  static_assert(kwk::__::function_backed_of<decltype(g.options())>);
+  static_assert(!kwk::__::function_backed_of<decltype(copy)>);
+  static_assert(!kwk::__::function_backed_of<decltype(kwk::options {kwk::shape {4_c}})>);
+  //! [function_backed_of]
+}
+
+void sign_of_the_steps()
+{
+  //! [has_negative_step]
+  static_assert(!kwk::__::has_negative_step(kwk::stride {3_c, 1_c}));
+  static_assert(kwk::__::has_negative_step(kwk::stride {int(-1), 3_c}));
+  //! [has_negative_step]
+}
+
+void cosize_of_a_stride()
+{
+  //! [embedding_cosize]
+  constexpr std::int64_t huge = 5000000000000000000LL;
+  constexpr auto wide = kwk::__::embedding_cosize(kwk::shape {2_c, 2_c}, kwk::stride {huge, huge});
+
+  static_assert(kwk::__::embedding_cosize(kwk::shape {2_c, 3_c}, kwk::stride {5_c, 1_c}) == 8);
+  static_assert(wide == std::numeric_limits<std::int64_t>::max());
+  //! [embedding_cosize]
+
+  //! [embedding_cosize_in_domain]
+  static_assert(kwk::__::embedding_cosize_in_domain(8));
+  static_assert(!kwk::__::embedding_cosize_in_domain(-1));
+  static_assert(!kwk::__::embedding_cosize_in_domain(std::numeric_limits<std::int64_t>::max()));
+  //! [embedding_cosize_in_domain]
+}
+
+void leaves_of_a_value()
+{
+  //! [flat_leaf_refs_of]
+  using record = kumi::tuple<int, kumi::tuple<float, char>>;
+  record value {
+      1, {2.f, 'c'}
+  };
+  float scalar = 3.f;
+  auto  leaves = kwk::__::flat_leaf_refs_of(value);
+  auto  single = kwk::__::flat_leaf_refs_of(scalar);
+
+  static_assert(std::same_as<decltype(leaves), kumi::tuple<int const&, float const&, char const&>>);
+  static_assert(std::same_as<decltype(single), kumi::tuple<float const&>>);
+  expect(&kumi::get<1>(leaves) == &kumi::get<0>(kumi::get<1>(value)));
+  //! [flat_leaf_refs_of]
+}
+
+void leaves_of_the_fields()
+{
+  //! [field_leafs_of]
+  int   xs[ 2 ] = {1, 2};
+  float ys[ 2 ] = {3.f, 4.f};
+  auto  fetch   = [ & ]<std::size_t I>() -> decltype(auto)
+  {
+    if constexpr(I == 0) return (xs[ 1 ]);
+    else return (ys[ 1 ]);
+  };
+  auto leaves = kwk::__::field_leafs_of<2>(fetch);
+
+  static_assert(std::same_as<decltype(leaves), kumi::tuple<int const&, float const&>>);
+  expect(&kumi::get<1>(leaves) == &ys[ 1 ]);
+  //! [field_leafs_of]
+}
+
+void fill_along_a_curve()
+{
+  //! [parametric_check]
+  std::array<int, 16> values {};
+  auto m = kwk::table(kwk::source = values, kwk::shape {4_c, 4_c}, kwk::traversal = kwk::morton);
+  using bag_t = decltype(kwk::options {kwk::source = values, kwk::__::deduce_allocator});
+
+  static_assert(kwk::accessor_of_t<decltype(m)>::parametric_sink);
+  kwk::__::parametric_check<int, bag_t>(m->accessor(), m->shape(), m->stride(), m->order());
+  expect(m->stride() == kwk::to_stride(m->shape(), m->order()));
+  //! [parametric_check]
+}
+
 void fill_of_a_table()
 {
   //! [flat_fill]
@@ -326,14 +419,13 @@ void pointer_of_a_source()
 void region_of_a_collection()
 {
   //! [region_part]
-  using record  = kumi::tuple<int, double>;
-  auto t        = kwk::table(kwk::shape {4_c}, kwk::as<record>());
-  auto bag      = kwk::options {kwk::shape {4_c}};
-  using order_t = std::remove_cvref_t<decltype(t->order())>;
-  using kwk::__::builder_t;
+  using record     = kumi::tuple<int, double>;
+  auto t           = kwk::table(kwk::shape {4_c}, kwk::as<record>());
+  auto bag         = kwk::options {kwk::shape {4_c}};
+  using order_t    = std::remove_cvref_t<decltype(t->order())>;
 
-  auto levels_part = builder_t::region_part<record, order_t>(bag, t->shape(), t->stride());
-  auto nothing     = builder_t::region_part<float, order_t>(bag, t->shape(), t->stride());
+  auto levels_part = kwk::__::region_part<record, order_t>(bag, t->shape(), t->stride());
+  auto nothing     = kwk::__::region_part<float, order_t>(bag, t->shape(), t->stride());
 
   static_assert(std::same_as<decltype(kumi::get<0>(levels_part)), decltype(t->region())>);
   static_assert(std::same_as<decltype(nothing), kumi::tuple<>>);
@@ -344,12 +436,11 @@ void placement_of_a_view()
 {
   //! [placement_part]
   std::array<int, 16> values {};
-  auto m = kwk::table(kwk::source = values, kwk::shape {4_c, 4_c}, kwk::traversal = kwk::morton);
-  auto s = m[ kwk::slicer {2, 4, 1}, kwk::slicer {1, 3, 1} ];
-  using kwk::__::builder_t;
+  auto m    = kwk::table(kwk::source = values, kwk::shape {4_c, 4_c}, kwk::traversal = kwk::morton);
+  auto s    = m[ kwk::slicer {2, 4, 1}, kwk::slicer {1, 3, 1} ];
 
-  auto part = builder_t::placement_part(kwk::options {kwk::__::placed = s->placement()});
-  auto none = builder_t::placement_part(kwk::options {
+  auto part = kwk::__::placement_part(kwk::options {kwk::__::placed = s->placement()});
+  auto none = kwk::__::placement_part(kwk::options {
       kwk::shape {2, 2}
   });
 
@@ -609,7 +700,6 @@ void layout_values_of_a_bag()
 void storage_component_of_a_bag()
 {
   //! [storage_part]
-  using kwk::__::builder_t;
   float data[ 4 ]     = {};
   auto  twice         = [](kwk::config::position_type k) { return 2 * k; };
   auto  v             = kwk::view(kwk::source = data, kwk::shape {4_c});
@@ -619,7 +709,7 @@ void storage_component_of_a_bag()
   using order_t       = std::remove_cvref_t<decltype(v->order())>;
   auto part           = [ & ](auto const& bag)
   {
-    return builder_t::storage_part<float, view_shape_t, view_stride_t, order_t>(
+    return kwk::__::storage_part<float, view_shape_t, view_stride_t, order_t>(
         bag, v->shape(), v->stride(), v->topology());
   };
 
@@ -634,12 +724,11 @@ void storage_component_of_a_bag()
 void layout_components_of_a_bag()
 {
   //! [layout_part]
-  using kwk::__::builder_t;
   auto t        = kwk::table(kwk::shape {2_c, 3_c}, kwk::as<float>(), kwk::clamp);
   using owner_t = decltype(t);
   using order_t = std::remove_cvref_t<decltype(t->order())>;
 
-  auto parts    = builder_t::layout_part<float, kwk::shape_of_t<owner_t>, order_t>(
+  auto parts    = kwk::__::layout_part<float, kwk::shape_of_t<owner_t>, order_t>(
       kwk::options {kwk::clamp}, t->shape(), t->stride(), t->order());
 
   static_assert(std::same_as<std::remove_cvref_t<decltype(kumi::get<0>(parts))>,
@@ -654,15 +743,14 @@ void layout_components_of_a_bag()
 void callable_component_of_a_bag()
 {
   //! [generator_part]
-  using kwk::__::builder_t;
   auto twice = [](kwk::config::position_type k) { return 2 * k; };
   auto g     = kwk::generator(twice, kwk::shape {4_c});
   auto copy  = kwk::right_merge(g.options(), kwk::options {kwk::__::deduce_allocator});
 
-  auto part  = builder_t::generator_part(kwk::options {kwk::callable = twice});
+  auto part  = kwk::__::generator_part(kwk::options {kwk::callable = twice});
 
-  static_assert(std::same_as<decltype(builder_t::generator_part(copy)), kumi::tuple<>>);
-  static_assert(std::same_as<decltype(builder_t::generator_part(kwk::options {kwk::shape {4_c}})),
+  static_assert(std::same_as<decltype(kwk::__::generator_part(copy)), kumi::tuple<>>);
+  static_assert(std::same_as<decltype(kwk::__::generator_part(kwk::options {kwk::shape {4_c}})),
                              kumi::tuple<>>);
   expect(kumi::get<0>(part).generator()(3) == 6);
   //! [generator_part]
@@ -690,14 +778,13 @@ void assembly_of_a_collection()
 void elements_of_a_new_table()
 {
   //! [populate_region]
-  using kwk::__::builder_t;
   int  data[ 6 ] = {1, 2, 3, 4, 5, 6};
   auto bag       = kwk::options {kwk::__::pointer_option {data}, kwk::__::deduce_allocator};
   auto out       = kwk::table(kwk::shape {2_c, 3_c}, kwk::as<int>(), kwk::stride {4_c, 1_c});
   using owner_t  = decltype(out);
   using order_t  = std::remove_cvref_t<decltype(out->order())>;
 
-  builder_t::populate_region<int, kwk::shape_of_t<owner_t>, kwk::stride_of_t<owner_t>, order_t>(
+  kwk::__::populate_region<int, kwk::shape_of_t<owner_t>, kwk::stride_of_t<owner_t>, order_t>(
       bag, out->shape(), out->stride(), out->order(), out);
   expect(out[ 1, 0 ] == 4);
   expect(&out[ 1, 0 ] == &kumi::get<0>(kwk::__::cell_refs(out, 4)));
@@ -733,6 +820,12 @@ int main()
   finder_of_a_collection();
   fill_of_a_table();
   pointer_of_a_source();
+  bags_of_a_table_over_a_collection();
+  sign_of_the_steps();
+  cosize_of_a_stride();
+  leaves_of_a_value();
+  leaves_of_the_fields();
+  fill_along_a_curve();
   region_of_a_collection();
   placement_of_a_view();
   constructor_of_a_new_table();

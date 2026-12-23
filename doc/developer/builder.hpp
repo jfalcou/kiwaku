@@ -39,9 +39,9 @@
 //!
 //! `kiwaku/settings/options.hpp` defines the bag, and `kiwaku/detail/settings.hpp` the type that a
 //! lookup returns. Each option is declared in a header of `kiwaku/settings`, and each source type
-//! in a header of `kiwaku/settings/source`. The builder is implemented in
-//! `kiwaku/container/builder.hpp`, and the factories in `table.hpp`, `view.hpp`, and
-//! `generator.hpp` of the same folder.
+//! in a header of `kiwaku/settings/source`. The factories are implemented in `table.hpp`,
+//! `view.hpp`, and `generator.hpp` of `kiwaku/container`, and the builder in
+//! `kiwaku/container/builder.hpp` and the [headers of its steps](@ref kwk_dev_builder_steps).
 //!
 //! @section kwk_dev_builder_options Options
 //!
@@ -186,7 +186,20 @@
 //! @section kwk_dev_builder_steps Builder steps
 //!
 //! `kwk::builder` is an instance of `kwk::__::builder_t`. The static functions of this class
-//! perform the construction steps.
+//! perform the construction steps, and free functions of `kwk::__` build the components and check
+//! the options. `kiwaku/container/builder.hpp` defines `builder_t`, and the
+//! `kiwaku/container/builder` headers define the free functions:
+//!
+//! - `topology.hpp` defines `first_slot` and `rebased_product_bundle`, which give the first slot
+//!   and the bundle of a view over a collection of records.
+//! - `source.hpp` defines `collection_transform`, which derives the options of a view over a
+//!   collection, and `populate_region`, which constructs the elements of a new table.
+//! - `checks.hpp` defines the functions that check the options, such as `check_collection_init`,
+//!   `check_finder`, and `parametric_check`.
+//! - `storage.hpp` defines `storage_part` and `region_part`, which build the storage and the
+//!   region.
+//! - `accessor.hpp` defines `layout_part` and `placement_part`, which build the layout, the
+//!   topology, the axes, the accessor, and the placement.
 //!
 //! @htmlinclude[block] developer/builder-functions.svg
 //!
@@ -325,7 +338,7 @@
 //! | an initializer list has at most two levels | `static_assert` | `[KIWAKU] - initializer-list source is capped at 2 nesting levels (jagged / arbitrary-depth ND is deferred)` | `kwk::table` over a `std::initializer_list` of three levels |
 //! | an initializer list for a record has one list per field | `KIWAKU_ASSUME` | `[KIWAKU] - initializer-list source field count must match the product kind` | `kwk::table({{1, 2}, {3, 4}, {5, 6}}, kwk::as<kumi::tuple<int, int>>())` |
 //! | an initializer list has the shape the call gives | `KIWAKU_ASSUME` | `[KIWAKU] - initializer-list source must match the requested shape` | `kwk::table({1, 2, 3, 4, 5, 6}, kwk::shape {2_c, 3_c})` |
-//! | a table of records filled from a source has no curve | `static_assert` | `[KIWAKU] - a parametric product table cannot be populated : the per-leaf fill is standard, the read is curve-ordered` | `kwk::table({{1, 2, 3, 4}, {5, 6, 7, 8}}, kwk::shape {4_c}, kwk::as<kumi::tuple<int, int>>(), kwk::traversal = kwk::morton)` |
+//! | a table of records filled from a source has no curve | `static_assert` | `[KIWAKU] - a table of records read along a curve cannot be filled from a source: the fill follows the canonical walk and the read follows the curve` | `kwk::table({{1, 2, 3, 4}, {5, 6, 7, 8}}, kwk::shape {4_c}, kwk::as<kumi::tuple<int, int>>(), kwk::traversal = kwk::morton)` |
 //! | a table with a curve filled from a source has the canonical stride | `KIWAKU_ASSUME` | `[KIWAKU] - a parametric table cannot be populated over a free embedding : the fill scatters the source to the strided slots, the read is curve-ordered` | `kwk::table(kwk::source = data, kwk::shape {2_c, 2_c}, kwk::traversal = kwk::morton, kwk::of_stride = kwk::stride {4_c, 1_c})` |
 //! | in a view over a tuple of pointers, pointer \f$I\f$ is the first pointer plus the origin of leaf \f$I\f$ in the bundle | `KIWAKU_ASSUME` | `[KIWAKU] - a borrowed view over a per-field pointer source requires one canonical region : every field's pointer must sit at the first field's address plus its bundle offset (separated allocations need an owning table)` | `kwk::view(kwk::source = kumi::tuple {xs, ys}, kwk::shape {4_c})` with `ys` in another buffer than `xs` |
 //! | in an AoS view over a pointer to records, the size of the record is the size of its fields and of their padding | `static_assert` | `[KIWAKU] - an AoS view of an array of records requires records made of their fields and padding alone` | `kwk::view(kwk::source = &accounts[0], kwk::of_shape = kwk::shape {2_c}, kwk::storage_order = kwk::order::aos)`, where the class of `accounts` has a member that is not a field |
@@ -349,14 +362,14 @@
 //!
 //! | Rejected | Message | Call that fails |
 //! |---------|---------|-----------------|
-//! | `kwk::boundary`, `kwk::traversal`, `kwk::continuous`, `kwk::base_index`, `kwk::callable`, or `kwk::finder` | `[KIWAKU] - this option is not allowed over a collection source : the collection carries its own addressing (the whole pipeline is the unit of replacement)` | `kwk::view(kwk::source = c, kwk::mirror)` |
-//! | a `kwk::kind` that is not the kind of the source | `[KIWAKU] - the collection source's kind is fixed : kwk::as<...> over a collection must name the source's element type` | `kwk::view(kwk::source = c, kwk::as<double>())` over `float` |
-//! | a `kwk::storage_order` whose type is not the one of the source | `[KIWAKU] - the collection source's storage order is fixed : a view / table over a collection borrows the source's order` | `kwk::view(kwk::source = c, kwk::storage_order = kwk::order::column_major)` over a row-major `c` |
+//! | `kwk::boundary`, `kwk::traversal`, `kwk::continuous`, `kwk::base_index`, `kwk::callable`, or `kwk::finder` | `[KIWAKU] - a collection source has its own accessor, callable, and finder, which no option of the call can replace` | `kwk::view(kwk::source = c, kwk::mirror)` |
+//! | a `kwk::kind` that is not the kind of the source | `[KIWAKU] - kwk::as given with a collection source must name the source's element type` | `kwk::view(kwk::source = c, kwk::as<double>())` over `float` |
+//! | a `kwk::storage_order` whose type is not the one of the source | `[KIWAKU] - kwk::storage_order given with a collection source must name the source's storage order` | `kwk::view(kwk::source = c, kwk::storage_order = kwk::order::column_major)` over a row-major `c` |
 //! | a shape of another type without a stride, over a nested shape or a curve | `[KIWAKU] - a reshape over a collection source needs a flat base (no tiles, no per-field fibers)` | `kwk::view(kwk::source = c, kwk::shape {12_c})` over the shape `kwk::shape {3_c, kwk::shape {2_c, 2_c}}` |
-//! | `kwk::offset` over a source with a curve | `[KIWAKU] - a parametric source cannot be re-based : the curve over a sub-region is not the source's curve restricted to the slice` | `kwk::view(kwk::source = c, kwk::offset = 1)` over `kwk::traversal = kwk::morton` |
-//! | `kwk::offset` over a source with a finder | `[KIWAKU] - a key-addressed source cannot be re-based : the finder maps keys into the source's full flat space, not the re-based window` | `kwk::view(kwk::source = c, kwk::offset = 1, kwk::shape {2_c})` over a `kwk::associative` finder |
-//! | a table over a source with a placement | `[KIWAKU] - a slice of a collection read along a curve is not a source of a table` | `kwk::table(kwk::source = s)` over a slice `s` of a Morton table |
-//! | `kwk::of_shape` over a source with a placement | `[KIWAKU] - a view of a slice of a collection read along a curve keeps the shape of the slice` | `kwk::view(kwk::source = s, kwk::of_shape = kwk::shape {4_c, 2_c})` over such a slice |
+//! | `kwk::offset` over a source with a curve | `[KIWAKU] - kwk::offset cannot be given with a source read along a curve: the curve over a part of the region differs from the source's curve` | `kwk::view(kwk::source = c, kwk::offset = 1)` over `kwk::traversal = kwk::morton` |
+//! | `kwk::offset` over a source with a finder | `[KIWAKU] - kwk::offset cannot be given with a source that has a finder: the finder maps its keys to the source's whole region` | `kwk::view(kwk::source = c, kwk::offset = 1, kwk::shape {2_c})` over a `kwk::associative` finder |
+//! | a table over a source with a placement | `[KIWAKU] - a slice of a collection read along a curve cannot be a table source` | `kwk::table(kwk::source = s)` over a slice `s` of a Morton table |
+//! | `kwk::of_shape` over a source with a placement | `[KIWAKU] - a shape cannot be given with a source that is a slice of a collection read along a curve` | `kwk::view(kwk::source = s, kwk::of_shape = kwk::shape {4_c, 2_c})` over such a slice |
 //!
 //! If `c` has the shape \f$(2, 3)\f$, `kwk::view(kwk::source = c, kwk::shape {3_c, 2_c})` has a
 //! shape of a new type and no stride, so it takes the canonical stride \f$(2, 1)\f$.

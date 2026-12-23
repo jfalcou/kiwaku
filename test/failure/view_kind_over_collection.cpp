@@ -5,7 +5,7 @@
   SPDX-License-Identifier: BSL-1.0
 */
 //======================================================================================================================
-// build error: [KIWAKU] - the collection source's kind is fixed
+// build error: [KIWAKU] - kwk::as given with a collection source must name
 
 #include <kiwaku/kiwaku.hpp>
 

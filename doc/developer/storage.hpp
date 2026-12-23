@@ -41,8 +41,8 @@
 //! the folder `kiwaku/memory/blob` contains the three backends and the folder
 //! `kiwaku/memory/allocators` contains the allocators. `kiwaku/concepts/allocator.hpp` defines the
 //! concept `kwk::concepts::allocator`, `kiwaku/settings/allocator.hpp` defines the option
-//! `kwk::allocator`, and the function `kwk::__::make_storage` in `kiwaku/container/builder.hpp`
-//! selects the backend.
+//! `kwk::allocator`, and the function `kwk::__::make_storage` in
+//! `kiwaku/container/builder/storage.hpp` selects the backend.
 //!
 //! @section kwk_dev_storage_blob Blob
 //!
@@ -101,7 +101,7 @@
 //!
 //! @section kwk_dev_storage_selection Backend selection
 //!
-//! The [builder](@ref kwk_dev_builder) creates the storage inside `builder_t::storage_part`, which
+//! The [builder](@ref kwk_dev_builder) creates the storage inside `kwk::__::storage_part`, which
 //! calls `kwk::__::make_storage`. The backend depends on this function's template arguments, which
 //! are types, and never on values.
 //!

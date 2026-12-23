@@ -150,7 +150,7 @@
 //! levels of the collection's records, and the extents of the table that a curve orders. A region
 //! without a stored level and without a run-time extent is an empty class.
 //!
-//! The builder gives a region to a collection with `kwk::__::builder_t::region_part`. A view over
+//! The builder gives a region to a collection with `kwk::__::region_part`. A view over
 //! a collection copies the region of its source, and `kwk::__::carried_space` passes that region
 //! to the builder. A table computes its own region, even over the elements of another collection.
 //!

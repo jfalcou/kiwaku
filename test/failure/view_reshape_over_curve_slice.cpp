@@ -5,7 +5,7 @@
   SPDX-License-Identifier: BSL-1.0
 */
 //======================================================================================================================
-// build error: [KIWAKU] - a view of a slice of a collection read along a curve keeps the shape
+// build error: [KIWAKU] - a shape cannot be given with a source that is a slice of a collection
 
 #include <kiwaku/kiwaku.hpp>
 

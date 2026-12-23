@@ -5,7 +5,7 @@
   SPDX-License-Identifier: BSL-1.0
 */
 //======================================================================================================================
-// build error: [KIWAKU] - this option is not allowed over a collection source
+// build error: [KIWAKU] - a collection source has its own accessor, callable, and finder
 
 #include <kiwaku/kiwaku.hpp>
 
