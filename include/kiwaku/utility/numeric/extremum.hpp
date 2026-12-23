@@ -74,19 +74,6 @@ namespace kwk
         else return v;
       else return v;
     }
-
-    // One cross-product term, in the signed common type : an unsigned term must not promote a
-    // signed `extremum` offset (sign-wrap).
-    template<typename A, typename B> constexpr auto extremum_product(A a, B b) noexcept
-    {
-      using t = std::common_type_t<A, B>;
-      if constexpr(std::integral<t>)
-      {
-        using s = std::make_signed_t<t>;
-        return static_cast<s>(a) * static_cast<s>(b);
-      }
-      else return a * b;
-    }
   }
 
   //====================================================================================================================
@@ -210,10 +197,10 @@ namespace kwk
     {
       // Cross-multiply in the signed common type : a mixed signed/unsigned comparison must not
       // promote the signed side.
-      return (__::extremum_product(lhs.factor(), rhs.divisor()) ==
-              __::extremum_product(rhs.factor(), lhs.divisor())) &&
-             (__::extremum_product(lhs.offset(), rhs.divisor()) ==
-              __::extremum_product(rhs.offset(), lhs.divisor()));
+      return (__::signed_product(lhs.factor(), rhs.divisor()) ==
+              __::signed_product(rhs.factor(), lhs.divisor())) &&
+             (__::signed_product(lhs.offset(), rhs.divisor()) ==
+              __::signed_product(rhs.offset(), lhs.divisor()));
     }
 
     template<kwk::concepts::arithmetic_value V>
@@ -229,8 +216,10 @@ namespace kwk
     {
       auto const cmp = lhs.ratio() <=> rhs.ratio();
       return cmp != 0 ? cmp
-                      : (__::extremum_product(lhs.offset(), rhs.divisor()) <=>
-                         __::extremum_product(rhs.offset(), lhs.divisor()));
+                      : __::signed_order(__::signed_product(lhs.offset(), rhs.divisor()),
+                                         __::signed_product(rhs.offset(), lhs.divisor()),
+                                         __::is_negative(lhs.divisor()) !=
+                                             __::is_negative(rhs.divisor()));
     }
 
     template<kwk::concepts::arithmetic_value V>

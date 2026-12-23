@@ -152,3 +152,13 @@ TTS_CASE("kwk::extremum writes the formula it computes")
   TTS_EQUAL(text(-(kwk::end - 2)), std::string {"-1 * end + 2"});
   TTS_EQUAL(text(kwk::begin), std::string {"0"});
 };
+
+TTS_CASE("kwk::extremum orders affine bounds whatever the signs of their divisors")
+{
+  auto const below = (kwk::end + 1) / -2;
+  auto const above = (-kwk::end) / 2;
+
+  TTS_EXPECT(below < above);
+  TTS_EXPECT(above > below);
+  TTS_EXPECT(kwk::end / -2 < kwk::begin);
+};

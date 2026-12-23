@@ -6,6 +6,7 @@
 */
 //======================================================================================================================
 #include <kiwaku/kiwaku.hpp>
+#include <compare>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -380,8 +381,28 @@ void signed_domain()
   //! [signed_operand]
 }
 
+void sign_of_a_denominator()
+{
+  //! [is_negative]
+  static_assert(kwk::__::is_negative(-2));
+  static_assert(kwk::__::is_negative(kwk::fixed<-2>));
+  static_assert(!kwk::__::is_negative(2U));
+  //! [is_negative]
+
+  //! [signed_product]
+  static_assert(kwk::__::signed_product(-1, 2U) == -2);
+  static_assert(std::same_as<decltype(kwk::__::signed_product(-1, 2U)), int>);
+  //! [signed_product]
+
+  //! [signed_order]
+  static_assert(kwk::__::signed_order(1 * 1, -2 * 0, true) == std::strong_ordering::less);
+  static_assert(kwk::__::signed_order(1 * 1, 0 * 2, false) == std::strong_ordering::greater);
+  //! [signed_order]
+}
+
 int main()
 {
+  sign_of_a_denominator();
   classes_of_slicer();
   conversion_to_a_slicer();
   indices_of_a_subscript();
