@@ -509,6 +509,25 @@ void initializer_list_as_a_source()
   //! [make_il_source]
 }
 
+void element_of_a_nested_list()
+{
+  //! [il_at]
+  std::initializer_list<std::initializer_list<int>> list = {
+      {1, 2, 3},
+      {4, 5, 6}
+  };
+  auto t = kwk::table(
+      {
+          {1, 2, 3},
+          {4, 5, 6}
+  },
+      kwk::storage_order = kwk::order::column_major);
+
+  expect(kwk::__::il_at(list, kumi::tuple {1, 0}) == 4);
+  expect(t[ 1, 0 ] == 4 && t[ 0, 2 ] == 3);
+  //! [il_at]
+}
+
 int main()
 {
   value_as_its_own_option();
@@ -544,5 +563,6 @@ int main()
   components_of_a_collection_source();
   offset_of_a_bag();
   initializer_list_as_a_source();
+  element_of_a_nested_list();
   std::cout << "options internals checked\n";
 }

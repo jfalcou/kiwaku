@@ -23,9 +23,10 @@ namespace kwk
     constructs its elements in a new region, from the source when the options name one, and the
     builder selects the [backend of that region](@ref kwk_dev_storage_selection).
 
-    Two overloads take a `std::initializer_list` before the options, and give it to the first
-    overload as the source. A list is flat or nested once, and a list nested twice fails a
-    `static_assert`.
+    Four overloads take a nested `std::initializer_list` of up to four levels before the options,
+    and pass the list to the builder as the source. The table element at position \f$(i, j)\f$ is
+    the list element written as `[i][j]`, whatever the storage order. In a list of records, the
+    outer level indexes the fields.
 
     ## Example:
     @include doc/container.cpp
@@ -41,26 +42,40 @@ namespace kwk
       return builder(kwk::options {KIWAKU_FWD(opts)..., kwk::__::deduce_allocator});
     }
 
-    // A braced initializer list rides a dedicated source (`make_il_source`) — no `std::vector`
-    // is materialized, and the rvalue-only path keeps a `view` over a list unbuildable. The base
-    // bag is not a kumi field, so it rides the `source` slot wrapped in the `source_id` field —
-    // the same wrapping the `kwk::source = ...` protocol produces.
     template<typename E, kumi::concepts::field... Options>
     KIWAKU_ABI constexpr auto operator()(std::initializer_list<E> init, Options&&... opts) const
     {
-      using bag_t = std::remove_cvref_t<decltype(kwk::__::make_il_source(KIWAKU_FWD(init)))>;
-      return (*this)(
-          kumi::field<kwk::__::source_id, bag_t> {kwk::__::make_il_source(KIWAKU_FWD(init))},
-          KIWAKU_FWD(opts)...);
+      return from_list(KIWAKU_FWD(init), KIWAKU_FWD(opts)...);
     }
 
     template<typename E, kumi::concepts::field... Options>
     KIWAKU_ABI constexpr auto operator()(std::initializer_list<std::initializer_list<E>> init,
                                          Options&&... opts) const
     {
-      static_assert(!kwk::__::is_initializer_list_v<E>,
-                    "[KIWAKU] - initializer-list source is capped at 2 nesting levels (jagged / "
-                    "arbitrary-depth ND is deferred)");
+      return from_list(KIWAKU_FWD(init), KIWAKU_FWD(opts)...);
+    }
+
+    template<typename E, kumi::concepts::field... Options>
+    KIWAKU_ABI constexpr auto
+    operator()(std::initializer_list<std::initializer_list<std::initializer_list<E>>> init,
+               Options&&... opts) const
+    {
+      return from_list(KIWAKU_FWD(init), KIWAKU_FWD(opts)...);
+    }
+
+    template<typename E, kumi::concepts::field... Options>
+    KIWAKU_ABI constexpr auto
+    operator()(std::initializer_list<
+                   std::initializer_list<std::initializer_list<std::initializer_list<E>>>> init,
+               Options&&... opts) const
+    {
+      return from_list(KIWAKU_FWD(init), KIWAKU_FWD(opts)...);
+    }
+
+  private:
+    template<typename E, typename... Options>
+    KIWAKU_ABI constexpr auto from_list(std::initializer_list<E>&& init, Options&&... opts) const
+    {
       using bag_t = std::remove_cvref_t<decltype(kwk::__::make_il_source(KIWAKU_FWD(init)))>;
       return (*this)(
           kumi::field<kwk::__::source_id, bag_t> {kwk::__::make_il_source(KIWAKU_FWD(init))},

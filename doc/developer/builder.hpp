@@ -24,8 +24,8 @@
 //! region for it and then fills that region. Any other bag produces a collection that either reads
 //! the source memory or computes each element with the callable.
 //!
-//! Two more overloads of `kwk::table` take an initializer list of one or two levels as their first
-//! argument.
+//! Four more overloads of `kwk::table` take an initializer list of one to four levels as their
+//! first argument.
 //!
 //! With `float data[6]`, the call `kwk::table(kwk::source = data, kwk::shape {2_c, 3_c})` is
 //! processed as follows:
@@ -134,7 +134,7 @@
 //!
 //! If the pointee is `const`, the kind is `const` as well and the collection is read-only.
 //!
-//! `preprocess_source` has no specialization for initializer lists. The two overloads of
+//! `preprocess_source` has no specialization for initializer lists. The four overloads of
 //! `kwk::table` build the base bag of a list with `kwk::__::make_il_source`, so a view cannot be
 //! built over a list.
 //!
@@ -277,7 +277,9 @@
 //! If the bag is an owning bag, `make_collection` calls the collection constructor that takes a
 //! `kwk::__::populate_t`. This constructor builds the components and then calls `populate_region`
 //! on the collection. `populate_region` copies the elements of a source in the order of the
-//! table's canonical stride.
+//! table's canonical stride. Instead, a nested initializer list gives the element written at
+//! `[i][j]` to the position \f$(i, j)\f$, whatever the storage order. A list of records is read
+//! the same way when each field's list nests one level per shape extent.
 //!
 //! Given the canonical stride \f$(c_i)\f$ of the shape and the stride \f$(s_i)\f$ of the table,
 //! `populate_region` stores the element of rank \f$r\f$ in the source at the slot \f$k\f$ of the
@@ -336,8 +338,10 @@
 //! | a view over a source of \f$n\f$ elements has \f$C(e, s) \le n\f$ | `KIWAKU_ASSUME` | `[KIWAKU] - the stride's cosize over the shape runs past the source's region` | `kwk::view(kwk::source = data, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {4_c, 1_c})` over 6 elements |
 //! | a table over a source of \f$n\f$ elements has \f$\prod_i e_i \le n\f$ | `KIWAKU_ASSUME` | `[KIWAKU] - the source's region does not carry the shape's element count` | `kwk::table(kwk::source = data, kwk::shape {2_c, 4_c})` over 6 elements |
 //! | the lists of an initializer list have the same length | `KIWAKU_ASSUME` | `[KIWAKU] - initializer-list source must be rectangular` | `kwk::table({{1, 2, 3}, {4, 5}})` |
-//! | an initializer list has at most two levels | `static_assert` | `[KIWAKU] - initializer-list source is capped at 2 nesting levels (jagged / arbitrary-depth ND is deferred)` | `kwk::table` over a `std::initializer_list` of three levels |
+//! | an initializer list has at most four levels | `static_assert` | `[KIWAKU] - an initializer list given to kwk::table has at most 4 levels` | `kwk::table` over a `std::initializer_list` of five levels |
 //! | an initializer list for a record has one list per field | `KIWAKU_ASSUME` | `[KIWAKU] - initializer-list source field count must match the product kind` | `kwk::table({{1, 2}, {3, 4}, {5, 6}}, kwk::as<kumi::tuple<int, int>>())` |
+//! | an initializer list has at most one level per extent | `static_assert` | `[KIWAKU] - an initializer list has at most one level per extent of the shape` | `kwk::table({{1, 2, 3}, {4, 5, 6}}, kwk::shape {6_c})` |
+//! | each field of a list of records is flat or has one level per extent | `static_assert` | `[KIWAKU] - each field of a list of records is a flat list or has one level per extent of the shape` | a list of records with two levels per field and `kwk::shape {2_c, 2_c, 2_c}` |
 //! | an initializer list has the shape the call gives | `KIWAKU_ASSUME` | `[KIWAKU] - initializer-list source must match the requested shape` | `kwk::table({1, 2, 3, 4, 5, 6}, kwk::shape {2_c, 3_c})` |
 //! | a table of records filled from a source has no curve | `static_assert` | `[KIWAKU] - a table of records read along a curve cannot be filled from a source: the fill follows the canonical walk and the read follows the curve` | `kwk::table({{1, 2, 3, 4}, {5, 6, 7, 8}}, kwk::shape {4_c}, kwk::as<kumi::tuple<int, int>>(), kwk::traversal = kwk::morton)` |
 //! | a table with a curve filled from a source has the canonical stride | `KIWAKU_ASSUME` | `[KIWAKU] - a parametric table cannot be populated over a free embedding : the fill scatters the source to the strided slots, the read is curve-ordered` | `kwk::table(kwk::source = data, kwk::shape {2_c, 2_c}, kwk::traversal = kwk::morton, kwk::of_stride = kwk::stride {4_c, 1_c})` |

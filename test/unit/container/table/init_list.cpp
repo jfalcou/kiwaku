@@ -68,8 +68,6 @@ int const ref[ 2 ][ 3 ] = {
 for(std::size_t i = 0; i < 2; ++i)
   for(std::size_t j = 0; j < 3; ++j) TTS_EQUAL((t[ i, j ]), ref[ i ][ j ]);
 }
-// 2D (rank <= 2) is the deepest the braced-list source goes; 3D+ is deferred to a dedicated
-// jagged-array feature, so no rank-3 case lives here.
 }
 ;
 
@@ -154,4 +152,56 @@ TTS_CASE("Table : an initializer list can never be a borrowed source")
 
   // A kwk::view always borrows : it can never be built over an initializer-list source.
   TTS_EXPECT_NOT_COMPILES(named, { (void)kwk::view(kwk::source = named, kwk::shape {3_c}); });
+};
+
+TTS_CASE(
+    "kwk::table stores a nested list's element [i][j] at position (i, j) in column-major order")
+{
+  auto t = kwk::table(
+      {
+          {1, 2, 3}, {4, 5, 6}},
+      kwk::storage_order = kwk::order::column_major);
+
+  int const ref[ 2 ][ 3 ] = {
+      {1, 2, 3}, {4, 5, 6}};
+  for(std::ptrdiff_t i = 0; i < 2; ++i)
+    for(std::ptrdiff_t j = 0; j < 3; ++j) TTS_EQUAL((t[ i, j ]), ref[ i ][ j ]);
+};
+
+TTS_CASE("kwk::table builds tables of rank 3 and 4 from a nested list")
+{
+  auto t3 = kwk::table({
+      {{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}});
+  auto c3 = kwk::table(
+      {
+          {{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}},
+      kwk::storage_order = kwk::order::column_major);
+  auto t4 = kwk::table({
+      {{{1, 2}}, {{3, 4}}}, {{{5, 6}}, {{7, 8}}}});
+
+  TTS_EQUAL(t3->shape(), (kwk::shape {2, 2, 2}));
+  TTS_EQUAL(t4->shape(), (kwk::shape {2, 2, 1, 2}));
+  for(std::ptrdiff_t i = 0; i < 2; ++i)
+    for(std::ptrdiff_t j = 0; j < 2; ++j)
+      for(std::ptrdiff_t k = 0; k < 2; ++k)
+      {
+        auto const expected = static_cast<int>(4 * i + 2 * j + k + 1);
+        TTS_EQUAL((t3[ i, j, k ]), expected);
+        TTS_EQUAL((c3[ i, j, k ]), expected);
+        TTS_EQUAL((t4[ i, j, 0, k ]), expected);
+      }
+};
+
+TTS_CASE("kwk::table builds a 2-D table of records from a list with a level per field")
+{
+  using K = kumi::tuple<int, int>;
+
+  auto t  = kwk::table(
+      {
+          {{1, 2, 3}, {4, 5, 6}}, {{7, 8, 9}, {10, 11, 12}}},
+      kwk::as<K>());
+
+  TTS_EQUAL(t->shape(), (kwk::shape {2, 3}));
+  TTS_EQUAL((t[ 1, 0 ]), (K {4, 10}));
+  TTS_EQUAL((t[ 0, 2 ]), (K {3, 9}));
 };

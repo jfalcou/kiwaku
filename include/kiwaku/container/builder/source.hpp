@@ -431,7 +431,8 @@ namespace kwk::__
         that the callable returns for the slot.
       - for a bag with a source, the table stores at each position the source element of the
         same rank in the [canonical walk](@ref kwk_dev_builder_fill), after skipping
-        `kwk::offset` elements of a collection source.
+        `kwk::offset` elements of a collection source. Instead, a nested initializer list gives its
+        element at that position, and so does each nested field list of a list of records.
 
     One `std::memcpy` copies every element when three conditions hold:
       - the kind is a trivially copyable scalar.
@@ -523,41 +524,35 @@ namespace kwk::__
               auto const list = src.value.list_;
               if constexpr(kumi::concepts::product_type<element_e>)
               {
-                auto const reader = [ list, canon ](auto const& pos)
+                using field_list_t = typename std::decay_t<decltype(list)>::value_type;
+                auto const reader  = [ list, canon ](auto const& pos)
                 {
-                  auto const r = __::positioned_dot(pos, canon);
+                  constexpr auto rank        = kumi::size_v<std::remove_cvref_t<decltype(pos)>>;
+                  constexpr bool by_position = il_rank_v<field_list_t> == rank;
+                  static_assert(by_position || il_rank_v<field_list_t> == 1,
+                                "[KIWAKU] - each field of a list of records is a flat list or has "
+                                "one level per extent of the shape");
                   return kwk::__::build_nested<element_e, 0>(
                       field_leafs_of<kumi::size_v<element_e>>(
                           [ & ]<std::size_t I>() -> decltype(auto)
-                          { return list.begin()[ I ].begin()[ r ]; }));
+                          {
+                            if constexpr(by_position) return il_at(list.begin()[ I ], pos);
+                            else return list.begin()[ I ].begin()[ __::positioned_dot(pos, canon) ];
+                          }));
                 };
                 return face_of(reader);
               }
               else
               {
-                using list_t   = std::decay_t<decltype(list)>;
-                using list_val = typename list_t::value_type;
-                if constexpr(is_initializer_list_v<list_val>)
+                auto const reader = [ list ](auto const& pos)
                 {
-                  auto const flat_shp = kumi::flatten_all(shp);
-                  auto const e1 =
-                      static_cast<std::size_t>(get<kumi::size_v<decltype(flat_shp)> - 1>(flat_shp));
-                  auto const reader = [ list, canon, e1 ](auto const& pos)
-                  {
-                    auto const r = __::positioned_dot(pos, canon);
-                    return list.begin()[ r / e1 ].begin()[ r % e1 ];
-                  };
-                  return face_of(reader);
-                }
-                else
-                {
-                  auto const reader = [ list, canon ](auto const& pos)
-                  {
-                    auto const r = __::positioned_dot(pos, canon);
-                    return list.begin()[ r ];
-                  };
-                  return face_of(reader);
-                }
+                  static_assert(il_rank_v<std::decay_t<decltype(list)>> <=
+                                    kumi::size_v<std::remove_cvref_t<decltype(pos)>>,
+                                "[KIWAKU] - an initializer list has at most one level per extent "
+                                "of the shape");
+                  return il_at(list, pos);
+                };
+                return face_of(reader);
               }
             }
             else if constexpr(is_collection_source_option<S>)
