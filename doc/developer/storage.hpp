@@ -94,10 +94,9 @@
 //! `model_t<A>`. Each blob therefore owns its own `model_t<A>`.
 //!
 //! The option `kwk::allocator = a` only accepts models of the concept, because its `operator=` is
-//! deleted for any other type, so `kwk::allocator = kwk::stack<16, 4>` does not compile. Allocators
-//! are stateless: the builder reads the option's type `A` alone, and builds the region's allocator
-//! as `A {}`. Two `static_assert` of the builder fail for a type `A` that is not an empty class or
-//! not default constructible, such as `kwk::any_allocator`.
+//! deleted for any other type, so `kwk::allocator = kwk::stack<16, 4>` does not compile. The
+//! builder gives the option's object `a` to the blob, so the region's allocator is a copy of `a`
+//! with its state.
 //!
 //! @section kwk_dev_storage_selection Backend selection
 //!
@@ -288,8 +287,10 @@
 //! - both functions take the allocator as `A&` or as `A const&`, since the library calls them on
 //!   the copy that `model_t<A>` stores. The functions of `kwk::heap_allocator` take `A const&`,
 //!   which also accepts the `constexpr` object `kwk::heap`.
-//! - the types are empty classes and default constructible, because the builder builds the
-//!   allocator as `A {}`, and copy constructible, because `kwk::any_allocator` copies it.
+//! - the types are copy constructible and copy assignable, because `kwk::any_allocator` copies the
+//!   allocator with its state, and `kwk::options` assigns its options. A reference or a `const`
+//!   member makes the type not copy assignable, whereas a pointer to an arena leaves it copy
+//!   assignable.
 //!
 //! Each **KIWAKU** allocator has its header in `kiwaku/memory/allocators`, with an include line in
 //! `kiwaku/memory/allocators.hpp`.

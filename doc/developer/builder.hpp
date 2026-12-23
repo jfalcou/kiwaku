@@ -63,7 +63,7 @@
 //! | `kwk::of_stride` | a product type of steps | `kwk::stride {...}` | the stride | `kwk::to_stride(shape, order)` |
 //! | `kwk::storage_order` | an order of `kwk::order`, or an empty callable | `kwk::order::row_major`, `column_major`, `soa`, `aos`, `aosoa` | the storage order | `kwk::order::row_major` |
 //! | `kwk::kind` | a `kwk::as<T>()` | `kwk::as<T>()`, `kwk::real32`, `kwk::real64`, `kwk::int8` to `kwk::int64`, `kwk::uint8` to `kwk::uint64` | the kind | the kind of the source, else the result type of the callable, else `kwk::real64` |
-//! | `kwk::allocator` | an object whose type models `kwk::concepts::allocator` | | an owning bag, and the type of the allocator of its storage | no allocator |
+//! | `kwk::allocator` | an object whose type models `kwk::concepts::allocator` | | an owning bag, and the allocator of its storage | no allocator |
 //! | `kwk::boundary` | a boundary | `kwk::clamp`, `kwk::wrap`, `kwk::mirror`, `kwk::extend<N>` | the boundary of the accessor | no boundary |
 //! | `kwk::traversal` | a sink | | the sink of the accessor | `kwk::affine` |
 //! | `kwk::continuous` | a quantizer, or a callable | | the continuous stage of the accessor | no continuous stage |
@@ -336,8 +336,6 @@
 //! | the stride has one step per extent | `static_assert` | `[KIWAKU] - an explicit of_stride must carry one step per shape dimension` | `kwk::view(kwk::source = data, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {1_c})` |
 //! | no step is negative | both | `[KIWAKU] - an explicit of_stride step is a count of flat elements, not a negative offset` | `kwk::table(kwk::source = data, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {int(-1), 3_c})` |
 //! | \f$0 \le C(e, s) < 2^{63} - 1\f$, and \f$C(e, s)\f$ is a value of `kwk::config::size_type` | both | `[KIWAKU] - an explicit of_stride's cosize over the shape leaves the layout's size domain` | `kwk::table(kwk::source = data, kwk::shape {2_c, 2_c}, kwk::of_stride = kwk::stride {5000000000000000000LL, 5000000000000000000LL})` |
-//! | the type of a `kwk::allocator` is an empty class | `static_assert` | `[KIWAKU] - an allocator is an empty class` | `kwk::table(kwk::shape {4_c}, kwk::as<float>(), kwk::allocator = a)` where the type of `a` has a pointer member |
-//! | the type of a `kwk::allocator` is default constructible | `static_assert` | `[KIWAKU] - an allocator is default-constructible` | `kwk::table(kwk::shape {4_c}, kwk::as<float>(), kwk::allocator = a)` where the type of `a` has a constructor from `int` alone |
 //! | no two positions have the same slot | `KIWAKU_ASSUME` | `[KIWAKU] - an explicit of_stride must not place two positions in one slot` | `kwk::table(kwk::source = data, kwk::shape {2_c, 5_c}, kwk::of_stride = kwk::stride {4_c, 1_c})` |
 //! | a view over a source of \f$n\f$ elements has \f$C(e, s) \le n\f$ | `KIWAKU_ASSUME` | `[KIWAKU] - the stride's cosize over the shape runs past the source's region` | `kwk::view(kwk::source = data, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {4_c, 1_c})` over 6 elements |
 //! | a table over a source of \f$n\f$ elements has \f$\prod_i e_i \le n\f$ | `KIWAKU_ASSUME` | `[KIWAKU] - the source's region does not carry the shape's element count` | `kwk::table(kwk::source = data, kwk::shape {2_c, 4_c})` over 6 elements |
