@@ -84,6 +84,89 @@ TTS_CASE("Base index : an arbitrary origin via base_index = N_c")
   TTS_EQUAL(tb[ 6 ], 50.f);
 };
 
+TTS_CASE("Base index : a negative base_index shifts the origin below 0")
+{
+  using namespace kwk::literals;
+
+  float ref[ 5 ] = {10.f, 20.f, 30.f, 40.f, 50.f};
+  auto  v        = kwk::view(kwk::source = ref, kwk::shape {5_c}, kwk::base_index = -1_c);
+  auto  t        = kwk::table(kwk::source = ref, kwk::shape {5_c}, kwk::base_index = -2_c);
+  auto  v0       = kwk::view(kwk::source = ref, kwk::shape {5_c});
+
+  TTS_EQUAL(v[ -1 ], 10.f);
+  TTS_EQUAL(v[ 0 ], 20.f);
+  TTS_EQUAL(v[ 3 ], 50.f);
+  TTS_EQUAL(t[ -2 ], 10.f);
+  TTS_EQUAL(t[ 2 ], 50.f);
+  TTS_EQUAL(sizeof(v), sizeof(v0));
+};
+
+TTS_CASE("Base index : a negative base_index shifts the origin along every dimension")
+{
+  using namespace kwk::literals;
+
+  float ref[ 6 ] = {0.f, 1.f, 2.f, 3.f, 4.f, 5.f};
+  auto  t        = kwk::table(kwk::source = ref, kwk::shape {2_c, 3_c}, kwk::base_index = -1_c);
+
+  TTS_EQUAL((t[ -1, -1 ]), 0.f);
+  TTS_EQUAL((t[ -1, 1 ]), 2.f);
+  TTS_EQUAL((t[ 0, 1 ]), 5.f);
+
+  auto row = t[ 0 ];
+  TTS_EQUAL(row[ -1 ], 3.f);
+  TTS_EQUAL(row[ 1 ], 5.f);
+};
+
+TTS_CASE("Base index : a boundary applies after the shift by a negative base_index")
+{
+  using namespace kwk::literals;
+
+  float ref[ 4 ] = {10.f, 20.f, 30.f, 40.f};
+  auto  w = kwk::view(kwk::source = ref, kwk::shape {4_c}, kwk::base_index = -1_c, kwk::wrap);
+  auto  c = kwk::view(kwk::source = ref, kwk::shape {4_c}, kwk::base_index = -1_c, kwk::clamp);
+
+  TTS_EQUAL(w[ -1 ], 10.f);
+  TTS_EQUAL(w[ 3 ], 10.f);
+  TTS_EQUAL(w[ -2 ], 40.f);
+  TTS_EQUAL(c[ -5 ], 10.f);
+  TTS_EQUAL(c[ 9 ], 40.f);
+};
+
+TTS_CASE("Base index : indexes start at a negative base_index")
+{
+  using namespace kwk::literals;
+
+  float          ref[ 5 ] = {10.f, 20.f, 30.f, 40.f, 50.f};
+  auto           v        = kwk::view(kwk::source = ref, kwk::shape {5_c}, kwk::base_index = -1_c);
+  std::ptrdiff_t count    = 0;
+
+  for(auto p: v->indexes(0))
+  {
+    TTS_EQUAL(static_cast<std::ptrdiff_t>(p), count - 1);
+    TTS_EQUAL(v[ p ], ref[ count ]);
+    ++count;
+  }
+  TTS_EQUAL(count, 5);
+};
+
+TTS_CASE("Base index : a slice keeps a negative base_index and counts slicer bounds from 0")
+{
+  using namespace kwk::literals;
+  using kwk::_;
+
+  int grid[ 12 ];
+  for(int k = 0; k < 12; ++k) grid[ k ] = k;
+
+  auto f      = kwk::view(kwk::source = grid, kwk::shape {3_c, 4_c}, kwk::base_index = -1_c);
+  auto column = f[ _, 0 ];
+  TTS_EQUAL((column[ -1, -1 ]), (f[ -1, 0 ]));
+  TTS_EQUAL((column[ 1, -1 ]), (f[ 1, 0 ]));
+
+  auto rows = f[ kwk::slicer {1, 3, 1}, _ ];
+  TTS_EQUAL((rows[ -1, -1 ]), (f[ 0, -1 ]));
+  TTS_EQUAL((rows[ 0, 2 ]), (f[ 1, 2 ]));
+};
+
 TTS_CASE("Base index : 2-D geographic reads on both axes")
 {
   using namespace kwk::literals;

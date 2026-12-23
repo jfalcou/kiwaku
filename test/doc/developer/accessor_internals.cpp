@@ -42,7 +42,7 @@ void base_of_a_pipeline()
   float data[ 4 ] = {10.f, 20.f, 30.f, 40.f};
   auto  t         = kwk::table(kwk::source = data, kwk::shape {4_c}, kwk::fortran_index);
   using chain_t   = kwk::accessor_of_t<decltype(t)>;
-  using origin_t  = kwk::__::base_t<std::size_t {1}>;
+  using origin_t  = kwk::__::base_t<kwk::config::index_type {1}>;
 
   static_assert(std::same_as<chain_t, kwk::pipeline<kwk::__::affine_t, origin_t>>);
   static_assert(sizeof(chain_t) == 1 && chain_t {}.base_origin() == 1);
@@ -198,7 +198,7 @@ void sink_of_a_pipeline()
 void members_of_a_pipeline()
 {
   //! [kwk_pipeline]
-  using base_1          = kwk::__::base_t<std::size_t {1}>;
+  using base_1          = kwk::__::base_t<kwk::config::index_type {1}>;
   constexpr auto shape  = kwk::shape {5_c};
   constexpr auto stride = kwk::stride {1_c};
   constexpr auto chain  = kwk::pipeline {kwk::extend<2>, kwk::affine, base_1 {}};
@@ -219,7 +219,7 @@ void composition_of_stages()
 {
   //! [operator_pipe]
   using clamp_option   = std::remove_const_t<decltype(kwk::clamp)>;
-  using base_1         = kwk::__::base_t<std::size_t {1}>;
+  using base_1         = kwk::__::base_t<kwk::config::index_type {1}>;
   constexpr auto front = kwk::pipeline {kwk::clamp, base_1 {}};
   constexpr auto back  = kwk::pipeline {kwk::affine, base_1 {}};
 

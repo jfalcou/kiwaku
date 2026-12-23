@@ -8,10 +8,10 @@
 //======================================================================================================================
 #pragma once
 
+#include <kiwaku/configuration.hpp>
 #include <kiwaku/utility/numeric/fixed.hpp>
 #include <kumi/kumi.hpp>
 
-#include <cstddef>
 #include <utility>
 
 namespace kwk
@@ -26,23 +26,37 @@ namespace kwk
 
   namespace __
   {
-    // A `kumi::index_t<N>` with `element_type` so it can sit in the option bag.
-    template<std::size_t N> struct base_index_option : kumi::index_t<N>
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_builder
+      @brief The value of the option `kwk::base_index`, a base index known at compile time
+
+      @tparam N the base index, which can be negative. The member `value` is of type
+                `kwk::config::index_type`, and the class converts to that type.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/options_internals.cpp base_index_option
+    **/
+    //==================================================================================================================
+    template<kwk::config::index_type N> struct base_index_option
     {
-      using element_type = kumi::index_t<N>;
+      using element_type                             = kwk::config::index_type;
+      static constexpr kwk::config::index_type value = N;
+
+      constexpr operator kwk::config::index_type() const noexcept { return value; }
     };
 
     struct base_index_id : kumi::identifier<base_index_id>
     {
       template<auto N> constexpr auto operator=(kwk::constant<N> const&) const noexcept
       {
-        static_assert(std::cmp_greater_equal(kwk::constant<N>::value, 0),
-                      "[KIWAKU] - a base index is negative");
-        constexpr auto origin = static_cast<std::size_t>(kwk::constant<N>::value);
+        static_assert(std::in_range<kwk::config::index_type>(kwk::constant<N>::value),
+                      "[KIWAKU] - a base index is outside the range of kwk::config::index_type");
+        constexpr auto origin = static_cast<kwk::config::index_type>(kwk::constant<N>::value);
         return kumi::field<base_index_id, base_index_option<origin>> {};
       }
 
-      template<std::size_t N>
+      template<kwk::config::index_type N>
       constexpr auto
       operator=(kumi::field<base_index_id, base_index_option<N>> const& option) const noexcept
       {

@@ -271,8 +271,8 @@ namespace kwk
                              .transform(
                                  [ & ](auto const& b)
                                  {
-                                  using opt_t             = std::remove_cvref_t<decltype(b)>;
-                                  constexpr std::size_t n = opt_t::value;
+                                  using opt_t      = std::remove_cvref_t<decltype(b)>;
+                                  constexpr auto n = opt_t::value;
                                   if constexpr(n != 0) return kumi::tuple {kwk::__::base_t<n> {}};
                                   else return kumi::tuple<> {};
                                  })
