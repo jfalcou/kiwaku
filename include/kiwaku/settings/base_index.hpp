@@ -8,7 +8,11 @@
 //======================================================================================================================
 #pragma once
 
+#include <kiwaku/utility/numeric/fixed.hpp>
 #include <kumi/kumi.hpp>
+
+#include <cstddef>
+#include <utility>
 
 namespace kwk
 {
@@ -30,9 +34,19 @@ namespace kwk
 
     struct base_index_id : kumi::identifier<base_index_id>
     {
-      template<std::size_t N> constexpr auto operator=(kumi::index_t<N> const&) const noexcept
+      template<auto N> constexpr auto operator=(kwk::constant<N> const&) const noexcept
       {
-        return kumi::field<base_index_id, base_index_option<N>> {};
+        static_assert(std::cmp_greater_equal(kwk::constant<N>::value, 0),
+                      "[KIWAKU] - a base index is negative");
+        constexpr auto origin = static_cast<std::size_t>(kwk::constant<N>::value);
+        return kumi::field<base_index_id, base_index_option<origin>> {};
+      }
+
+      template<std::size_t N>
+      constexpr auto
+      operator=(kumi::field<base_index_id, base_index_option<N>> const& option) const noexcept
+      {
+        return option;
       }
 
       friend constexpr auto to_str(base_index_id) { return kwk::str {"Base Index"}; }
@@ -57,7 +71,7 @@ namespace kwk
     @see base_index
   **/
   //====================================================================================================================
-  inline constexpr auto              c_index       = (base_index = kumi::index<0>);
+  inline constexpr auto              c_index       = (base_index = fixed<0>);
 
   //====================================================================================================================
   /**
@@ -66,5 +80,5 @@ namespace kwk
     @see base_index
   **/
   //====================================================================================================================
-  inline constexpr auto              fortran_index = (base_index = kumi::index<1>);
+  inline constexpr auto              fortran_index = (base_index = fixed<1>);
 }

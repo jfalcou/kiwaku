@@ -43,7 +43,7 @@ namespace kwk
 
       A base known at compile time is a template argument and takes no storage, and a base written
       `kwk::_` is stored at run time in a `kwk::config::size_type`. `kwk::base_index` takes a
-      `kumi::index`, and no option produces a base stored at run time or a base per axis.
+      `kwk::constant`, and no option produces a base stored at run time or a base per axis.
 
       @warning The pipeline reads the first base alone and applies it to every axis: the other
       bases of a `base_t` with one base per axis have no effect.

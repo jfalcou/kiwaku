@@ -67,7 +67,7 @@
 //! | `kwk::boundary` | a boundary | `kwk::clamp`, `kwk::wrap`, `kwk::mirror`, `kwk::extend<N>` | the boundary of the accessor | no boundary |
 //! | `kwk::traversal` | a sink | | the sink of the accessor | `kwk::affine` |
 //! | `kwk::continuous` | a quantizer, or a callable | | the continuous stage of the accessor | no continuous stage |
-//! | `kwk::base_index` | a `kumi::index<N>` | `kwk::c_index`, `kwk::fortran_index` | the base index of the accessor | the base index 0 |
+//! | `kwk::base_index` | a `kwk::constant` | `kwk::c_index`, `kwk::fortran_index` | the base index of the accessor | the base index 0 |
 //! | `kwk::finder` | a finder | `kwk::associative(keys, fallback)` | the finder | no finder |
 //! | `kwk::callable` | a callable of one `kwk::config::position_type` | | the generator | no callable |
 //! | `kwk::offset` | an integer | | the first slot of a view or of a table over a collection | the slot 0 |

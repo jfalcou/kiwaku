@@ -102,8 +102,8 @@ TTS_CASE("Merge : merging with an empty bag leaves the other bag intact")
 
 TTS_CASE("Merge : a base_index conflict resolves on the winner's value")
 {
-  auto left   = kwk::options(kwk::base_index = kumi::index<1>);
-  auto right  = kwk::options(kwk::base_index = kumi::index<0>);
+  auto left   = kwk::options(kwk::base_index = 1_c);
+  auto right  = kwk::options(kwk::base_index = 0_c);
 
   auto merged = kwk::right_merge(left, right);
   TTS_EQUAL(static_cast<std::size_t>(merged[ kwk::base_index ].value), std::size_t {0});

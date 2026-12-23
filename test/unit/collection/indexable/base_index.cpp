@@ -71,12 +71,12 @@ TTS_CASE("Base index : fortran_index shifts the origin to 1 (1D) (view)")
   TTS_EQUAL(sizeof(vf), sizeof(ref0));
 };
 
-TTS_CASE("Base index : an arbitrary origin via base_index = kumi::index<N>")
+TTS_CASE("Base index : an arbitrary origin via base_index = N_c")
 {
   using namespace kwk::literals;
 
   float ref[ 5 ] = {10.f, 20.f, 30.f, 40.f, 50.f};
-  auto  tb = kwk::table(kwk::source = ref, kwk::shape {5_c}, kwk::base_index = kumi::index<2>);
+  auto  tb       = kwk::table(kwk::source = ref, kwk::shape {5_c}, kwk::base_index = 2_c);
 
   // Logical position k maps to physical k-2 : k = 2 -> 0.
   TTS_EQUAL(tb[ 2 ], 10.f);
@@ -161,8 +161,7 @@ TTS_CASE("Base index : a static origin wider than the coordinate domain stays ex
   // The origin is unbounded by the extent or the coordinate domain : a static base past INT_MAX
   // keeps the full-pack read exact (the element-count domain) and the partial-indexing anchor
   float ref[ 6 ] = {1.f, 2.f, 3.f, 4.f, 5.f, 6.f};
-  auto  t        = kwk::table(
-      kwk::source = ref, kwk::shape {2_c, 3_c}, kwk::base_index = kumi::index<3000000000u>);
+  auto  t = kwk::table(kwk::source = ref, kwk::shape {2_c, 3_c}, kwk::base_index = 3000000000_c);
 
   // logical (3e9 + i, 3e9 + j) -> physical (i, j) -> flat i*3 + j.
   TTS_EQUAL((t[ 3000000000u, 3000000000u ]), 1.f); // (0, 0)

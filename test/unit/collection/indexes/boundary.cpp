@@ -139,11 +139,9 @@ TTS_CASE("Indexes : a nonzero base_index is the starting point of the enumeratio
   TTS_EQUAL(vf[ 0 ], 10.f); // physical -1 -> clamp -> 0
   TTS_EQUAL(vf[ 6 ], 50.f); // physical 5 -> clamp -> 4
 
-  // base_index = kumi::index<2> : the range walks [2, 7), position p reads physical p - 2.
-  auto v2 =
-      kwk::view(kwk::source = ref, kwk::shape {5_c}, kwk::base_index = kumi::index<2>, kwk::clamp);
+  auto v2 = kwk::view(kwk::source = ref, kwk::shape {5_c}, kwk::base_index = 2_c, kwk::clamp);
 
-  count = 0;
+  count   = 0;
   for(auto p: v2->indexes(0))
   {
     TTS_EQUAL(static_cast<std::ptrdiff_t>(p), static_cast<std::ptrdiff_t>(count) + 2);

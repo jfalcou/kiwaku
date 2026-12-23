@@ -43,7 +43,7 @@
 //! | Stage | Option | Objects of the library | Result |
 //! |-------|--------|------------------------|--------|
 //! | continuous | `kwk::continuous` | `kwk::floor`, `kwk::ceil`, `kwk::round`, `kwk::nearest`, or a callable | integral coordinates |
-//! | base | `kwk::base_index` | `kwk::c_index`, `kwk::fortran_index`, or a `kumi::index` | coordinates counted from 0 |
+//! | base | `kwk::base_index` | `kwk::c_index`, `kwk::fortran_index`, or a `kwk::constant` | coordinates counted from 0 |
 //! | boundary | `kwk::boundary` | `kwk::clamp`, `kwk::wrap`, `kwk::mirror`, `kwk::extend`, or `kwk::halo` over a rule | coordinates of an element |
 //! | sink | `kwk::traversal` | `kwk::affine`, `kwk::morton`, or `kwk::hilbert` | the slot |
 //!
