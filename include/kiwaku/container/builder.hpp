@@ -43,8 +43,9 @@ namespace kwk
       @brief The class of `kwk::builder`, the function object that builds a collection from a bag
 
       The class is empty, and each of its members, the call operator included, is a static function
-      that performs one step of the [construction](@ref kwk_dev_builder_steps). `make_collection`
-      builds most components of the collection with free functions of `kwk::__`.
+      that performs one step of the [construction](@ref kwk_dev_builder_steps). Among these
+      members, `make_collection` calls free functions of `kwk::__` to build most of the
+      collection's components.
 
       `kwk::table`, `kwk::view`, and `kwk::generator` gather their arguments in a bag and call
       `kwk::builder` on it. The slices, the partial indices, and `kwk::get` of a collection do the
@@ -247,11 +248,12 @@ namespace kwk
         steps and on a [cosize](@ref kwk_dev_layout_measures) outside `kwk::config::size_type`,
         which run at compile time when their values are static. The cosize check takes the cosize
         of an empty shape as 0 when the bag has `kwk::offset`, since a slice of a collection can be
-        empty under any stride. Without `kwk::offset`, the check refuses the cosize of an empty
-        shape when that cosize is negative. When the explicit stride is not canonical, a
-        `KIWAKU_ASSUME` fails if two positions share one slot.
-        The function finds such positions by marking every slot in a buffer from `std::malloc`, and
-        `KIWAKU_ASSERT` reports a failed allocation even if `NDEBUG` is defined.
+        empty under any stride. Without `kwk::offset`, the check fails for an empty shape whose
+        cosize is negative.
+
+        When the explicit stride is not canonical, a `KIWAKU_ASSUME` fails if two positions share
+        one slot. The function finds such positions by marking every slot in a buffer from
+        `std::malloc`, and `KIWAKU_ASSERT` reports a failed allocation even if `NDEBUG` is defined.
 
         The size of a source is given by a member `size()` or a static member `size`. When the
         source has a size, a table may not exceed that many elements, nor may the cosize of a view.
@@ -401,8 +403,8 @@ namespace kwk
 
         The call operator returns this function's result.
 
-        Five free functions of `kwk::__` give the components of the collection, except the finder,
-        the kind, and the storage order:
+        Five free functions of `kwk::__` give the collection's components, except the finder, the
+        kind, and the storage order:
           - `layout_part`.
           - `storage_part`.
           - `region_part`.
@@ -417,8 +419,8 @@ namespace kwk
 
         For a bag that owns its region, the table is built by the constructor that takes a
         `populate_t`. The function passes to the constructor a callback that calls
-        `populate_region` on the new table. An element constructor that throws during this call
-        leaves no collection whose destructor would run on the elements not yet constructed.
+        `populate_region` on the new table. When an element constructor throws during this call,
+        no destructor runs on the elements not yet constructed.
 
         @param bag the bag.
         @param kind the kind.

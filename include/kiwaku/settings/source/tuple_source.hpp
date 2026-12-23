@@ -84,7 +84,7 @@ namespace kwk::__
   //====================================================================================================================
   /**
     @ingroup kiwaku_developer_builder
-    @brief Whether a type is a `kumi::tuple` of pointers
+    @brief Checks whether a type is a `kumi::tuple` of pointers
 
     The trait is `true` for a `kumi::tuple` whose every element models `kwk::concepts::pointer`,
     and `false` for any other type. `kwk::config::preprocess_source` tests it on the type without

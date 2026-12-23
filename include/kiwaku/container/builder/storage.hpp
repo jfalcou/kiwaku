@@ -30,7 +30,8 @@ namespace kwk::__
   //====================================================================================================================
   /**
     @ingroup kiwaku_developer_builder
-    @brief Whether a table built without `kwk::allocator` stores its region inside the collection
+    @brief Checks whether a table built without `kwk::allocator` stores its region inside the
+           collection
 
     The value is `true` when the shape and the stride are fully static and the region has at most
     `kwk::config::stack_limit()` bytes. `static_region_bytes_v` computes the region size in bytes
@@ -67,17 +68,19 @@ namespace kwk::__
     number of bytes that `kwk::region_bytes` computes for a table and 0 for a view.
 
     A bag that owns its region gives a new blob. With `kwk::allocator`, the blob allocator is a
-    default-constructed object of the type of the bag's `kwk::allocator` option, never a copy of
-    that option. A static shape with `kwk::allocator = kwk::heap` therefore gives a region on the
-    heap. Without `kwk::allocator`, the blob allocator is:
+    default-constructed object of the option's allocator type, never a copy of that option. A
+    static shape with `kwk::allocator = kwk::heap` therefore gives a region on the heap. Without
+    `kwk::allocator`, the blob allocator is:
       - a `kwk::stack_allocator` if the shape and the stride are static and the region has at
         most `kwk::config::stack_limit()` bytes.
       - `kwk::heap_allocator` otherwise.
 
     Any other bag gives a blob that borrows the pointer of its source, which is the pointer of the
     first field for a source with a pointer per field. The blob is writable if the pointee is not
-    `const`, so a view over a `const` collection is read-only. The selection depends on the types
-    alone: only the selected case is instantiated, and a view instantiates no allocator.
+    `const`, so a view over a `const` collection is read-only.
+
+    The selection depends on the types alone: only the selected case is instantiated, and a view
+    instantiates no allocator.
 
     @tparam E the collection kind.
     @tparam Shp the shape type.

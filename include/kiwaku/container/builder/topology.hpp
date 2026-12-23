@@ -55,12 +55,12 @@ namespace kwk::__
     Without an offset, the bundle is the source's bundle. With an offset, the bundle keeps the
     kind of the source's bundle and has run-time origins. Each origin moves by the byte distance
     between its leaf at the source's first slot and its leaf at the slot `off` after the first.
-    The result is empty for a table, and when the source is scalar or function-backed.
+    The result is empty for a table, and for a source that is scalar or function-backed.
 
     @tparam Rebase whether the options name an offset.
     @tparam OwnsRegion whether the built collection owns its region.
     @param col the source collection.
-    @param off the offset, in slots after the first slot of the source.
+    @param off the offset, in slots after the source's first slot.
     @return a tuple of the option, or an empty tuple.
 
     ## Example:

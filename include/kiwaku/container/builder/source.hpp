@@ -36,7 +36,7 @@ namespace kwk::__
     @brief Removes the leading field axis from the shape of an initializer list of records
 
     For a record kind, an initializer list given to `kwk::table` has an inner list per field, so
-    its shape starts with the number of fields. The remaining extents are the shape of the table.
+    its shape starts with the number of fields. The remaining extents are the table's shape.
     In `fold_shape`, this function object gives that shape when the call has no shape option, and
     the number of records to compare with the shape option otherwise.
 
@@ -50,13 +50,13 @@ namespace kwk::__
   //====================================================================================================================
   /**
     @ingroup kiwaku_developer_builder
-    @brief Whether a bag builds a table over a collection
+    @brief Checks whether a bag builds a table over a collection
 
     The trait is `true` for a bag that owns its region and has the option `kwk::__::accessor`,
     which `kwk::collection::options()` adds. The table built from such a bag fills a new region
     from the elements of its source collection, or from the callable of a function-backed source.
 
-    @tparam Bag the type of the bag.
+    @tparam Bag the bag type.
 
     ## Example:
     @snippet{trimleft} doc/developer/builder_internals.cpp collection_table_of
@@ -69,13 +69,13 @@ namespace kwk::__
   //====================================================================================================================
   /**
     @ingroup kiwaku_developer_builder
-    @brief Whether a bag builds a collection that calls a function for each element
+    @brief Checks whether a bag builds a collection that calls a function for each element
 
     The trait is `true` for a bag with `kwk::callable`, unless `collection_table_of` is `true` for
     the bag. `storage_part` gives such a collection no storage, and `generator_part` gives it the
     callable.
 
-    @tparam Bag the type of the bag.
+    @tparam Bag the bag type.
 
     ## Example:
     @snippet{trimleft} doc/developer/builder_internals.cpp function_backed_of
@@ -98,13 +98,13 @@ namespace kwk::__
 
     A function-backed source gives an `offset_callable` over its callable. A memory-backed source
     gives a `pointer_option` over the bytes of its storage. This pointer starts `off` times the
-    size of the kind after the first byte. The view keeps the kind of the source, which the
-    merged options name. The result is empty without an offset and for a source of records.
+    size of the kind after the first byte. The view keeps the source's kind, which the merged
+    options name. The result is empty without an offset and for a source of records.
 
     @tparam Rebase whether the options name an offset.
     @param col the source collection.
-    @param off the offset, in [slots](@ref kwk_dev_collection_members) after the first element of
-           the source.
+    @param off the offset, in [slots](@ref kwk_dev_collection_members) after the source's first
+           element.
     @return a tuple of the option, or an empty tuple.
 
     ## Example:
@@ -141,9 +141,9 @@ namespace kwk::__
     [block levels](@ref kwk_dev_base_space_views) of the table that owns its memory, whatever its
     own shape and stride.
 
-    `of_region` names the `region_t` of the source. `placed` names the placement of the source,
-    unless the options already name one. A table takes neither, and a view takes only the
-    components its source has.
+    `of_region` names the source's `region_t`. `placed` names the source's placement, unless
+    the options already name one. A table takes neither, and a view takes only the components
+    its source has.
 
     @tparam OwnsRegion whether the built collection owns its region.
     @tparam Merged the type of the source's options merged with the user's options.
@@ -186,8 +186,8 @@ namespace kwk::__
 
     The results of `rebased_value_source`, `rebased_product_bundle`, and `carried_space` replace
     the options with the same identifiers, and the other options are kept. The stride option is
-    removed when the user names no stride and a shape of a type other than the source's shape
-    type, and the view then has the [canonical stride](@ref kwk_dev_extents_order) of its shape.
+    removed when the user names a shape of a type other than the source's shape type, without a
+    stride, and the view then has the [canonical stride](@ref kwk_dev_extents_order) of its shape.
     The shapes are compared by their types, so a new shape of the same type as the source's shape
     keeps the source's stride, whatever its extents.
 
@@ -252,12 +252,11 @@ namespace kwk::__
     @ingroup kiwaku_developer_builder
     @brief Returns a `kumi::tuple` of references to the leaves of a value, in depth-first order
 
-    For a record, the tuple has one reference per leaf, as `leaf_refs_of` gives. For a scalar, it
-    has one reference to the value. The references bind the value itself and no copy, so a record
-    that `build_nested` makes from them stays valid as long as that value.
+    `field_leafs_of` calls the function on each value that its fetcher returns.
 
     @param v the value.
-    @return the tuple of references.
+    @return the result of `leaf_refs_of` for a record, and a tuple of one reference to the value
+            for a scalar.
 
     ## Example:
     @snippet{trimleft} doc/developer/builder_internals.cpp flat_leaf_refs_of
@@ -276,14 +275,14 @@ namespace kwk::__
     @brief Concatenates the leaf references of the values that a fetcher returns for the indices 0
            to `N - 1`
 
-    `populate_region` calls the function with a fetcher that returns the field `I` of a source
-    element, and makes a record from the result with `build_nested`. A `static_assert` requires
-    the fetcher to return a reference to a value of the source, since the leaf references of a
+    `populate_region` calls the function with a fetcher that returns the field `I` or the leaf
+    `I` of a source element, and makes a record from the result with `build_nested`. A
+    `static_assert` requires the fetcher to return a reference, since the leaf references of a
     returned value would bind a destroyed temporary.
 
     @tparam N the number of values.
     @param field_at the fetcher, called as `field_at.template operator()<I>()`.
-    @return the tuple of the leaf references, in the order of the indices.
+    @return the tuple of the leaf references, in index order.
 
     ## Example:
     @snippet{trimleft} doc/developer/builder_internals.cpp field_leafs_of
@@ -307,13 +306,15 @@ namespace kwk::__
     @brief Constructs the elements of a table from the elements of a source, one by one
 
     `populate_region` calls the function for a table that one `std::memcpy` does not
-    [fill](@ref kwk_dev_builder_fill). `canon` is the table's stride. For a table with a finder,
-    `canon` is the [canonical stride](@ref kwk_dev_extents_order) of the table's shape, because
-    the elements of such a table are at the slots 0 to `size() - 1`.
+    [fill](@ref kwk_dev_builder_fill).
+
+    `canon` is the table's stride. For a table with a finder, `canon` is the
+    [canonical stride](@ref kwk_dev_extents_order) of the table's shape, because the elements of
+    such a table are at the slots 0 to `size() - 1`.
 
     The element at a position is read from `face` at that position, and constructed at the slot
-    that `canon` gives to the position. The slot is written through the topology of the table,
-    and its accessor is not called.
+    that `canon` gives to the position. The slot is written through the table's topology, and
+    the table's accessor is not called.
 
     @param coll the table, whose elements are not constructed yet or have trivially destructible
            leaves.
@@ -350,8 +351,10 @@ namespace kwk::__
     The type is `void` for a source without a `source_pointer` overload, such as `il_option`, and
     for a source with a pointer per field. `il_option` is the source option of an initializer
     list.
-    `populate_region` reads it through the alias `raw_pointer_t<Src>`, the type inside the
-    `std::type_identity`. A single `std::memcpy` fills the table from that pointer when:
+
+    The alias `raw_pointer_t<Src>` is the type inside the `std::type_identity`.
+    `populate_region` compares this alias with `void`. A single `std::memcpy` fills the table
+    from that pointer when:
       - the type is not `void`.
       - the kind is a trivially copyable scalar.
       - the table has a finder, or a static canonical stride.

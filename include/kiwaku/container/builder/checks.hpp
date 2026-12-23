@@ -43,8 +43,8 @@ namespace kwk::__
     The function checks with a `KIWAKU_ASSUME` that each pointer is the first one plus the offset
     of its field in the bundle.
 
-    @param bundle the bundle of the view.
-    @param pointers the pointers of the source, one per field.
+    @param bundle the view's bundle.
+    @param pointers the source's pointers, one per field.
 
     ## Example:
     @snippet{trimleft} doc/developer/builder_internals.cpp check_pointer_source
@@ -70,18 +70,19 @@ namespace kwk::__
   //====================================================================================================================
   /**
     @ingroup kiwaku_developer_builder
-    @brief Whether an array-of-structures view steps over an array of records by the record size
+    @brief Checks whether an array-of-structures view steps over an array of records by the
+           record size
 
     The trait is `true` for every interleaving other than `kwk::aos`. An array-of-structures view
     steps by the size of the record's fields plus their padding. A class with a member that is
     not a field can be larger than this size, and the trait is then `false`, because the view
     does not step from one object of the array to the next.
 
-    For a view whose source is a pointer to the record of its kind, `storage_part` checks the
-    trait in a `static_assert`.
+    For a view of records whose source is a pointer to objects of the record type,
+    `storage_part` checks the trait in a `static_assert`.
 
-    @tparam Record the record of the view.
-    @tparam Order the storage order of the view.
+    @tparam Record the view's record type.
+    @tparam Order the view's storage order type.
 
     ## Example:
     @snippet{trimleft} doc/developer/builder_internals.cpp account
@@ -124,10 +125,10 @@ namespace kwk::__
     @ingroup kiwaku_developer_builder
     @brief Computes the cosize of a stride over a shape as a `std::int64_t`
 
-    The cosize is \f$1 + \sum_i (e_i - 1)\,s_i\f$ over the flat extents \f$e_i\f$ and the flat
-    steps \f$s_i\f$, where a wildcard step is 0. Each partial sum saturates at the bounds of
-    `std::int64_t`, and each term at its largest value, so a cosize past them does not wrap, and
-    `fold_stride` refuses it through `embedding_cosize_in_domain`.
+    A wildcard step counts as 0 in the [cosize](@ref kwk_dev_layout_measures). A term larger
+    than the largest `std::int64_t` is replaced by that value, and a partial sum outside the type
+    by its nearest bound. `embedding_cosize_in_domain` returns `false` for a result equal to the
+    largest `std::int64_t`, and the cosize check of `fold_stride` fails.
 
     @param shp the shape.
     @param stride the stride.
@@ -197,18 +198,18 @@ namespace kwk::__
     @brief Checks that a view keeps the block levels of its source's region
 
     `check_collection_init` calls the function with the shape, the stride, and the offset of the
-    collection it checks. The function checks the `keeps_levels` condition at the region slot
-    where the view starts.
+    collection it checks.
 
-    The view's axes that are shorter than a block stay in the block the view starts in, and the
-    others step by whole blocks. A `KIWAKU_ASSUME` checks this condition for a view of a
-    memory-backed source whose region is not [linear](@ref kwk_dev_base_space_region).
+    Under the `keeps_levels` condition, the view's axes that are shorter than a block stay in the
+    block the view starts in, and the others step by whole blocks. A `KIWAKU_ASSUME` checks this
+    condition at the region slot where the view starts, for a view of a memory-backed source
+    whose region is not [linear](@ref kwk_dev_base_space_region).
 
     @tparam OwnsRegion whether the built collection owns its region.
     @param col the source collection.
-    @param shp the shape of the view.
-    @param stride the stride of the view.
-    @param off the offset of the view, in slots after the first slot of the source.
+    @param shp the view's shape.
+    @param stride the view's stride.
+    @param off the view's offset, in slots after the source's first slot.
 
     ## Example:
     @snippet{trimleft} doc/developer/builder_internals.cpp check_window
@@ -231,11 +232,11 @@ namespace kwk::__
     @ingroup kiwaku_developer_builder
     @brief Accepts, without a check, a finder of a type other than `lookup`
 
-    `make_collection` calls `check_finder` on the finder of the bag. The other overload reads the
+    `make_collection` calls `check_finder` on the bag's finder. The other overload reads the
     number of keys and the fallback of a `lookup`. Other finder classes need not define these
     members, so this overload has an empty body.
 
-    @tparam Finder the type of the finder.
+    @tparam Finder the finder type.
     @tparam Shp the collection's shape type.
 
     ## Example:
@@ -252,16 +253,16 @@ namespace kwk::__
     @ingroup kiwaku_developer_builder
     @brief Checks that a `lookup` finder resolves every key, and its fallback, to an element
 
-    `make_collection` calls the function on the finder of the bag, with the shape of the
-    collection. A `lookup` resolves a key to its rank among the keys, or to the fallback, and the
-    collection reads the element at that slot.
+    `make_collection` calls the function on the bag's finder, with the collection's shape.
 
-    The finder has at most as many keys as the collection has elements, and its fallback is less
-    than that number of elements, unless the collection is empty. A finder with more keys than a
-    static shape has elements does not compile, and a `KIWAKU_ASSUME` checks the other cases.
+    A `lookup` resolves a key to its rank among the keys, or to the fallback, and the collection
+    reads the element at that slot. The finder therefore has at most as many keys as the
+    collection has elements, and its fallback is less than that number of elements, unless the
+    collection is empty. A finder with more keys than a static shape has elements does not
+    compile, and a `KIWAKU_ASSUME` checks the other cases.
 
     @param finder the finder.
-    @param shp the shape of the collection.
+    @param shp the collection's shape.
 
     ## Example:
     @snippet{trimleft} doc/developer/builder_internals.cpp check_finder_lookup
@@ -291,10 +292,10 @@ namespace kwk::__
 
     The user options are checked for their [compatibility](@ref kwk_dev_builder_view) with the
     source. The shape, the stride, and the offset of the built collection are checked for their
-    [fit](@ref kwk_dev_builder_view_fit) in the region of the source, whose length is the
-    [cosize](@ref kwk_dev_layout_measures) of its layout. A table over a collection is valid only
-    when the source has its canonical stride. The option types are checked by a `static_assert`,
-    and the option values by a `KIWAKU_ASSUME`.
+    [fit](@ref kwk_dev_builder_view_fit) in the source's region, whose length is the
+    [cosize](@ref kwk_dev_layout_measures) of the source's layout. A table over a collection is
+    valid only when the source has its canonical stride. The option types are checked by a
+    `static_assert`, and the option values by a `KIWAKU_ASSUME`.
 
     @param col the source collection.
     @param user the user options, without the source.
@@ -418,16 +419,16 @@ namespace kwk::__
     @ingroup kiwaku_developer_builder
     @brief Checks that a table read along a curve can be filled from its source
 
-    `layout_part` calls the function with the accessor of the collection.
+    `layout_part` calls the function with the collection's accessor.
 
-    A sink that follows a space-filling curve takes the index it computes as the slot of the
-    region, so it reads a table correctly only when the region is a flat copy of the source, in
-    the order of the canonical walk. For a table with such a sink, filled from a source or from a
-    collection's callable, a `static_assert` refuses a record kind, and a `KIWAKU_ASSUME` refuses
-    a stride other than the canonical stride.
+    A sink that follows a space-filling curve takes the index it computes as a region slot, so it
+    reads a table correctly only when the region is a flat copy of the source in canonical walk
+    order. For a table with such a sink, filled from a source or from a collection's callable, a
+    `static_assert` fails for a record kind, and a `KIWAKU_ASSUME` fails for a stride other than
+    the canonical stride.
 
     @tparam Element the collection kind.
-    @tparam Bag the type of the bag.
+    @tparam Bag the bag type.
     @param shp the shape.
     @param stride the stride.
     @param order the storage order.

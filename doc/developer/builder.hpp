@@ -187,8 +187,8 @@
 //!
 //! `kwk::builder` is an instance of `kwk::__::builder_t`. The static functions of this class
 //! perform the construction steps, and free functions of `kwk::__` build the components and check
-//! the options. `kiwaku/container/builder.hpp` defines `builder_t`, and the headers of
-//! `kiwaku/container/builder` define the free functions:
+//! the options. `kiwaku/container/builder.hpp` defines `builder_t`, and the
+//! `kiwaku/container/builder` headers define the free functions:
 //!
 //! - `topology.hpp` defines `first_slot` and `rebased_product_bundle`, which give the first slot
 //!   and the bundle of a view over a collection of records.
