@@ -252,8 +252,10 @@ namespace kwk
           : fibers_type()
       {
       }
-      constexpr bundle_t(bundle_t const&) noexcept = default;
-      constexpr bundle_t(bundle_t&&) noexcept      = default;
+      constexpr bundle_t(bundle_t const&) noexcept            = default;
+      constexpr bundle_t(bundle_t&&) noexcept                 = default;
+      constexpr bundle_t& operator=(bundle_t const&) noexcept = default;
+      constexpr bundle_t& operator=(bundle_t&&) noexcept      = default;
 
       //================================================================================================================
       /**

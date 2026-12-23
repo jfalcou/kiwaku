@@ -229,6 +229,53 @@ TTS_CASE("Table : a product table constructs and destroys its non-trivial leaves
   TTS_EQUAL(counted::alive, 0);
 };
 
+TTS_CASE("kwk::table assigns a table of records by copy and by move")
+{
+  using K = kumi::tuple<counted, float>;
+  {
+    std::vector<K> src = {
+        K {counted {1}, 1.f},
+         K {counted {2}, 2.f},
+         K {counted {3}, 3.f}
+    };
+    auto t               = kwk::table(kwk::source = src, kwk::shape {3});
+    auto u               = kwk::table(kwk::source = src, kwk::shape {3});
+    get<0>(u[ 1 ]).value = 7;
+
+    u                    = t;
+    TTS_EQUAL(counted::alive, 9);
+    TTS_EQUAL(get<0>(u[ 1 ]).value, 2);
+    get<0>(t[ 1 ]).value = 8;
+    TTS_EQUAL(get<0>(u[ 1 ]).value, 2);
+
+    u = std::move(t);
+    TTS_EQUAL(counted::alive, 6);
+    TTS_EQUAL(get<0>(u[ 1 ]).value, 8);
+  }
+  TTS_EQUAL(counted::alive, 0);
+};
+
+TTS_CASE("A view of records takes the assigned view's source")
+{
+  using K             = kumi::tuple<float, double>;
+  std::vector<K> left = {
+      K {1.f, 1.},
+       K {2.f, 2.}
+  };
+  std::vector<K> right = {
+      K {3.f, 3.},
+       K {4.f, 4.}
+  };
+  auto v = kwk::view(kwk::source = left, kwk::shape {2}, kwk::storage_order = kwk::order::aos);
+  auto w = kwk::view(kwk::source = right, kwk::shape {2}, kwk::storage_order = kwk::order::aos);
+
+  w      = v;
+  TTS_EQUAL(get<1>(w[ 1 ]), 2.);
+  get<1>(v[ 1 ]) = 5.;
+  TTS_EQUAL(get<1>(w[ 1 ]), 5.);
+  TTS_EQUAL(get<1>(right[ 1 ]), 4.);
+};
+
 TTS_CASE("Table : a table of strings owns its strings")
 {
   std::vector<std::string> src = {"a string longer than the inline buffer of a std::string", "b"};
