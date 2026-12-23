@@ -208,6 +208,20 @@ void callable_of_a_generator()
   //! [callable_option]
 }
 
+void storage_of_a_callable()
+{
+  //! [callable_storage]
+  constexpr auto twice = [](kwk::config::position_type k) { return 2 * k; };
+  using stateless_t    = kwk::__::callable_storage<std::remove_const_t<decltype(twice)>>;
+  using pointer_t =
+      kwk::__::callable_storage<kwk::config::position_type (*)(kwk::config::position_type)>;
+
+  static_assert(std::is_empty_v<stateless_t>);
+  static_assert(sizeof(pointer_t) == sizeof(void*));
+  static_assert(stateless_t {twice}.callable()(3) == 6);
+  //! [callable_storage]
+}
+
 void callable_of_a_view_at_an_offset()
 {
   //! [offset_callable]
@@ -557,6 +571,7 @@ int main()
   value_of_the_base_index_option();
   alignment_of_a_kind();
   callable_of_a_generator();
+  storage_of_a_callable();
   callable_of_a_view_at_an_offset();
   generator_among_the_collections();
   ownership_of_a_collection();
