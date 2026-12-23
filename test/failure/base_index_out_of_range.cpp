@@ -1,17 +1,14 @@
 //======================================================================================================================
-//! @file
 /*
   KIWAKU - Shape Up Your Data
   Copyright : KIWAKU Project Contributors
   SPDX-License-Identifier: BSL-1.0
 */
 //======================================================================================================================
-#pragma once
+// build error: [KIWAKU] - a base index is outside the range of kwk::config::index_type
 
-namespace kwk::__
-{
-  struct shape_id;
-  struct stride_id;
-  struct storage_order_id;
-  struct wildcard_t;
-}
+#include <kiwaku/kiwaku.hpp>
+
+using namespace kwk::literals;
+
+int main() { auto origin = (kwk::base_index = 18446744073709551615_c); }

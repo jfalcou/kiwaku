@@ -39,22 +39,6 @@ void value_as_its_own_option()
   //! [self_property]
 }
 
-void flag_of_a_bag()
-{
-  //! [enumerated]
-  struct verbose : kwk::__::enumerated<"verbose", verbose, 3>
-  {
-  };
-
-  static_assert(verbose::enumerated_value == 3);
-  static_assert(verbose::name() == kwk::str {"verbose"});
-  static_assert(kwk::options<1 << 3, kumi::record<>>::contains(verbose {}));
-  static_assert(!decltype(kwk::options {
-      kwk::shape {2_c, 3_c}
-  })::contains(verbose {}));
-  //! [enumerated]
-}
-
 void lookup_in_a_bag()
 {
   //! [maybe]
@@ -136,7 +120,7 @@ void mark_of_a_table()
   static_assert(std::same_as<default_allocator::identifier_type, default_allocator>);
   static_assert(default_allocator::label() == kwk::str {"Deduced Allocator"});
   static_assert(kwk::concepts::allocator<default_allocator>);
-  static_assert(std::same_as<kwk::storage_t<decltype(t)>, kwk::blob<kwk::heap_allocator>>);
+  static_assert(std::same_as<kwk::storage_of_t<decltype(t)>, kwk::blob<kwk::heap_allocator>>);
   //! [default_allocator]
 }
 
@@ -177,9 +161,25 @@ void kind_of_a_collection()
   static_assert(std::same_as<decltype(kwk::as<float>()), float_kind_t>);
   static_assert(std::same_as<std::remove_cvref_t<decltype(t->kind())>, float_kind_t>);
   static_assert(float_kind_t::itemsize == sizeof(float));
-  static_assert(std::same_as<float_kind_t::kind_t, float>);
+  static_assert(std::same_as<float_kind_t::element_type, float>);
   static_assert(kwk::as<float>() == kwk::real32 && kwk::as<float>() != kwk::real64);
   //! [kind_option]
+}
+
+void value_of_the_base_index_option()
+{
+  //! [base_index_option]
+  float data[ 4 ] = {10.f, 20.f, 30.f, 40.f};
+  auto  v         = kwk::view(kwk::source = data, kwk::shape {4_c}, kwk::base_index = -1_c);
+  using option_t  = kwk::__::base_index_option<-1>;
+
+  static_assert(std::is_empty_v<option_t> && option_t::value == -1);
+  static_assert(static_cast<kwk::config::index_type>(option_t {}) == -1);
+  static_assert(std::same_as<option_t::element_type, kwk::config::index_type>);
+  static_assert(std::same_as<decltype(kwk::base_index = -1_c),
+                             kumi::field<kwk::__::base_index_id, option_t>>);
+  expect(v[ -1 ] == 10.f && v[ 2 ] == 40.f);
+  //! [base_index_option]
 }
 
 void alignment_of_a_kind()
@@ -189,7 +189,7 @@ void alignment_of_a_kind()
 
   static_assert(kwk::__::kind_alignment_v<float> == alignof(float));
   static_assert(kwk::__::kind_alignment_v<kumi::tuple<char, double>> == alignof(double));
-  static_assert(std::same_as<kwk::storage_t<decltype(t)>,
+  static_assert(std::same_as<kwk::storage_of_t<decltype(t)>,
                              kwk::blob<kwk::stack_allocator<6 * sizeof(float), alignof(float)>>>);
   //! [kind_alignment_v]
 }
@@ -454,9 +454,9 @@ void components_of_a_collection_source()
   using parts_t = kwk::__::source_components<decltype(t)>;
   using order_t = std::remove_const_t<decltype(kwk::order::row_major)>;
 
-  static_assert(std::same_as<parts_t::kind_t, float>);
-  static_assert(std::same_as<parts_t::shape_t, decltype(kwk::shape {2_c, 3_c})>);
-  static_assert(std::same_as<parts_t::order_t, order_t>);
+  static_assert(std::same_as<parts_t::element_type, float>);
+  static_assert(std::same_as<parts_t::shape_type, decltype(kwk::shape {2_c, 3_c})>);
+  static_assert(std::same_as<parts_t::order_type, order_t>);
   //! [source_components]
 }
 
@@ -493,7 +493,6 @@ void initializer_list_as_a_source()
 int main()
 {
   value_as_its_own_option();
-  flag_of_a_bag();
   lookup_in_a_bag();
   options_without_the_source();
   merge_of_two_bags();
@@ -502,6 +501,7 @@ int main()
   bag_of_a_table();
   ownership_of_a_bag();
   kind_of_a_collection();
+  value_of_the_base_index_option();
   alignment_of_a_kind();
   callable_of_a_generator();
   callable_of_a_view_at_an_offset();

@@ -336,11 +336,8 @@ TTS_CASE("Blocks : the stages before the sink apply to each axis")
   auto const shp = kwk::shape {2_c, 4_c};
   auto const pad = kwk::stride {5_c, 1_c};
 
-  auto       b   = kwk::table(kwk::source     = src,
-                              kwk::of_shape   = shp,
-                              kwk::of_stride  = pad,
-                              kwk::base_index = kumi::index<1>,
-                              blocked);
+  auto       b   = kwk::table(
+      kwk::source = src, kwk::of_shape = shp, kwk::of_stride = pad, kwk::base_index = 1_c, blocked);
   for(int i = 0; i < 2; ++i)
     for(int j = 0; j < 4; ++j)
       TTS_EXPECT(same(b[ i + 1, j + 1 ], src[ static_cast<std::size_t>(4 * i + j) ]));

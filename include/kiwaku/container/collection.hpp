@@ -188,26 +188,27 @@ namespace kwk
     {
       if constexpr(kwk::__::collection_associative_v<collection>) return true;
       else
-        return accessor_t<collection>::template stages_nothrow<std::remove_cvref_t<
-            decltype(kwk::as_shape(kumi::flatten_all(std::declval<shape_t<collection>>())))>>;
+        return accessor_of_t<collection>::template stages_nothrow<std::remove_cvref_t<
+            decltype(kwk::as_shape(kumi::flatten_all(std::declval<shape_of_t<collection>>())))>>;
     }
 
     // Nothrow unless the carried sink is parametric, a carried stage or terminal (generator,
     // finder) throws, or the geometry is dynamic.
     static constexpr bool path_nothrow =
-        !accessor_t<collection>::parametric_sink && stages_nothrow() && generator_nothrow() &&
-        finder_nothrow() && concepts::fully_static<shape_t<collection>> &&
-        concepts::fully_static<stride_t<collection>>;
+        !accessor_of_t<collection>::parametric_sink && stages_nothrow() && generator_nothrow() &&
+        finder_nothrow() && concepts::fully_static<shape_of_t<collection>> &&
+        concepts::fully_static<stride_of_t<collection>>;
 
     // A slice and a partial index are nothrow when the window guard of a blocked region cannot
     // fire either.
     static constexpr bool rebase_nothrow = path_nothrow && (... && __::linear_v<Opts>);
 
   public:
-    using impl_type                     = properties_t;
+    using impl_type  = properties_t;
 
-    using size_type                     = typename impl_type::size_type;
-    using value_type                    = typename impl_type::kind_t;
+    using size_type  = typename impl_type::size_type;
+    using value_type = typename std::remove_cvref_t<
+        decltype(std::declval<impl_type const&>().kind())>::element_type;
     using source_type                   = void;
 
     //==================================================================================================================
@@ -375,7 +376,7 @@ namespace kwk
                        kwk::of_shape      = self->shape(),
                        kwk::of_stride     = self->stride(),
                        kwk::storage_order = self->order(),
-                       __::pipeline       = self->accessor()};
+                       __::accessor       = self->accessor()};
       auto const finder_part = [ & ]()
       {
         if constexpr(associative) return kumi::tuple {kwk::finder = self->finder()};
@@ -412,7 +413,7 @@ namespace kwk
     //==================================================================================================================
     template<typename Self, kwk::concepts::position T>
       requires(!kwk::concepts::slicer<std::remove_cvref_t<T>> &&
-               (__::integral_position<std::remove_cvref_t<T>> || accessor_t<Self>::continuous ||
+               (__::integral_position<std::remove_cvref_t<T>> || accessor_of_t<Self>::continuous ||
                 (__::collection_associative_v<collection> &&
                  kumi::size_v<std::remove_cvref_t<T>> >= ndim)))
     constexpr decltype(auto)
@@ -460,8 +461,8 @@ namespace kwk
     //==================================================================================================================
     template<typename Self, kwk::concepts::arithmetic_value... Is>
       requires(sizeof...(Is) >= 1 && (... && __::is_index_v<Is>) &&
-               !(accessor_t<Self>::parametric_sink && sizeof...(Is) < ndim) &&
-               ((... && __::integral_position<Is>) || accessor_t<Self>::continuous ||
+               !(accessor_of_t<Self>::parametric_sink && sizeof...(Is) < ndim) &&
+               ((... && __::integral_position<Is>) || accessor_of_t<Self>::continuous ||
                 (__::collection_associative_v<collection> && sizeof...(Is) >= ndim)))
     constexpr decltype(auto) operator[](this Self&& self, Is... is) noexcept(sizeof...(Is) >= ndim
                                                                                  ? path_nothrow
@@ -499,16 +500,16 @@ namespace kwk
     **/
     //==================================================================================================================
     template<typename Self, typename... S>
-      requires((!accessor_t<Self>::parametric_sink ||
+      requires((!accessor_of_t<Self>::parametric_sink ||
                 (!kumi::concepts::product_type<value_type> &&
                  !__::collection_associative_v<collection> && __::borrowable<Self>)) &&
-               sizeof...(S) == kumi::size_v<shape_t<Self>> && !(... && __::is_index_v<S>) &&
-               (... &&
-                (kwk::concepts::slicer<S> || (accessor_t<Self>::continuous && __::is_index_v<S>))))
+               sizeof...(S) == kumi::size_v<shape_of_t<Self>> && !(... && __::is_index_v<S>) &&
+               (... && (kwk::concepts::slicer<S> ||
+                        (accessor_of_t<Self>::continuous && __::is_index_v<S>))))
     constexpr auto operator[](this Self&& self, S&&... s) noexcept(
         rebase_nothrow && (... && (__::is_index_v<S> || __::is_nothrow_slicer_v<S>)))
     {
-      if constexpr(accessor_t<Self>::parametric_sink) return self.placed_view(s...);
+      if constexpr(accessor_of_t<Self>::parametric_sink) return self.placed_view(s...);
       else
       {
         auto const [ position, subl ] = kumi::apply(
@@ -595,8 +596,9 @@ namespace kwk
             {
               if constexpr(__::is_index_v<std::remove_cvref_t<decltype(arg)>>)
               {
-                constexpr std::size_t axis = __::leading_rank_v<shape_t<Self>, decltype(i)::value>;
-                auto const            k    = kumi::get<axis>(at);
+                constexpr std::size_t axis =
+                    __::leading_rank_v<shape_of_t<Self>, decltype(i)::value>;
+                auto const k = kumi::get<axis>(at);
                 KIWAKU_ASSUME(
                     __::to_int64(k) >= 0 && __::to_int64(k) < __::to_int64(get<axis>(space)),
                     "[KIWAKU] - an index beside a slicer selects an element of the collection");
@@ -630,7 +632,7 @@ namespace kwk
     // slot, and the space gives a position rather than a slot (no finder, no curve).
     static constexpr bool reads_by_axis = !kwk::__::collection_function_backed_v<collection> &&
                                           !kwk::__::collection_associative_v<collection> &&
-                                          !accessor_t<collection>::parametric_sink &&
+                                          !accessor_of_t<collection>::parametric_sink &&
                                           !(... && __::linear_v<Opts>);
 
     // The read wiring : the resolved offset selects the generator terminal on a function-backed
@@ -658,7 +660,7 @@ namespace kwk
     template<typename Self, typename... Is> constexpr auto inner_view(this Self&& self, Is... is)
     {
       constexpr auto K  = sizeof...(Is);
-      constexpr auto N  = kumi::size_v<kumi::result::flatten_all_t<shape_t<Self>>>;
+      constexpr auto N  = kumi::size_v<kumi::result::flatten_all_t<shape_of_t<Self>>>;
       // The consumed indices go through the stages of the parent as the leading ones of a full
       // index, whose last ones are the origin.
       auto const     at = [ & ]<std::size_t... I>(std::index_sequence<I...>)
@@ -734,7 +736,7 @@ namespace kwk
   {
     // A field view over a parametric (space-filling curve) parent is refused : the curve emits
     // slots in the parent's storage unit, which the view's own scalar layout cannot interpret.
-    static_assert(!accessor_t<std::remove_cvref_t<C>>::parametric_sink,
+    static_assert(!accessor_of_t<std::remove_cvref_t<C>>::parametric_sink,
                   "[KIWAKU] - a field view over a parametric traversal is not yet supported : the "
                   "curve emits slots in the parent's storage unit, which the view's own layout "
                   "cannot read");
@@ -750,7 +752,7 @@ namespace kwk
         kwk::kind          = kwk::as<field_t>(),
         kwk::storage_order = collec->order(),
         topology           = kwk::__::fiber_t<field_t, 0> {},
-        __::pipeline       = collec->accessor()};
+        __::accessor       = collec->accessor()};
     // A function-backed pack has no `storage()` : `get<I>` cannot form a field view over one.
     if constexpr(__::borrowable<C>) return kwk::builder(opts);
     else return __::expiring_view {kwk::builder(opts)};

@@ -11,4 +11,5 @@
 #include <kiwaku/traits/dimension.hpp>
 #include <kiwaku/traits/product_type.hpp>
 #include <kiwaku/traits/shape.hpp>
+#include <kiwaku/traits/stage_traits.hpp>
 #include <kiwaku/traits/wildcard.hpp>

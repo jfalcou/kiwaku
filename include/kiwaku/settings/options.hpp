@@ -17,23 +17,21 @@ namespace kwk
   /**
     @class options
     @ingroup settings
-    @brief A set of options : a kumi::record of values plus a bitfield of activated flags.
+    @brief A set of options stored as a kumi::record of values
 
     The bag derives from `Values` and contains no other data. Its constructor takes `kumi::field`
     arguments. When their identifiers are distinct, the deduction guide gives
-    `options<Flags, Values>`, with one member of `Values` per option. When two options share an
-    identifier, it gives `options<-1, kumi::tuple<Os...>>`, whose `static_assert` fails with the
-    message `Duplicate setting in options definition`. `Flags` is 0 in every bag that **KIWAKU**
-    builds.
+    `options<Values>`, with one member of `Values` per option. When two options share an
+    identifier, it gives `options<kumi::tuple<Os...>>`, whose `static_assert` fails with the
+    message `Duplicate setting in options definition`.
 
-    @tparam Flags an integer representing the activated flags as a bitfield.
     @tparam Values a kumi::record containing the option values.
 
     ## Example:
     @include doc/options.cpp
   **/
   //====================================================================================================================
-  template<int Flags, kumi::concepts::product_type Values> struct options : Values
+  template<kumi::concepts::product_type Values> struct options : Values
   {
   private:
     template<typename Self> constexpr auto&& as_values(this Self&& self)
@@ -42,29 +40,24 @@ namespace kwk
       return kwk::__::forward_like<Self>(static_cast<base_t&>(self));
     }
 
-    template<typename T> static constexpr bool validate()
-    {
-      return (Flags & (1 << T::enumerated_value)) != 0;
-    }
-
   public:
     //================================================================================================================
     /**
-      @brief Constructs an options object from a list of fields, each a flag or a value.
+      @brief Constructs an options object from a list of fields.
 
       @tparam Os the field types.
-      @param os the fields, each a flag or a value.
+      @param os the fields.
     **/
     //================================================================================================================
     template<kumi::concepts::field... Os>
     constexpr options(Os&&... os)
-        : Values(__::as_values(KIWAKU_FWD(os)...))
+        : Values(kumi::record {KIWAKU_FWD(os)...})
     {
     }
 
     //================================================================================================================
     /**
-      @brief Inserts the activated flags and the values of the options in an output stream.
+      @brief Inserts the option values in an output stream.
 
       @param os the output stream.
       @param o the options object to print.
@@ -74,26 +67,25 @@ namespace kwk
     friend std::basic_ostream<C, T>& operator<<(std::basic_ostream<C, T>& os,
                                                 options const&            o) noexcept
     {
-      return os << o.self();
+      return os << o.as_values();
     }
 
     //================================================================================================================
     /**
-      @brief Checks if a flag is activated or if a value is present in the options.
+      @brief Checks if the options contain a value for an identifier.
 
-      @tparam T the flag or value identifier to check.
-      @return `true` if the flag is activated or if the value is present, `false` otherwise.
+      @tparam T the identifier to check.
+      @return `true` if the value is present, `false` otherwise.
     **/
     //================================================================================================================
     template<kumi::concepts::identifier T> static constexpr bool contains(T const&) noexcept
     {
-      if constexpr(__::is_enumerated<T>::value) return validate<T>();
-      else return kumi::result::contains_t<Values, T> {};
+      return kumi::result::contains_t<Values, T> {};
     }
 
     //================================================================================================================
     /**
-      @brief Returns the content of a flag or value in the options.
+      @brief Returns the value of an identifier in the options.
 
       For an option written `kw = x`, the lookup finds the value of the option's `kumi::field`. For
       an option that is its own `kumi::field`, the lookup finds the option object itself.
@@ -102,72 +94,65 @@ namespace kwk
       @tparam T the identifier to look up.
       @param self the options object on which the lookup is performed.
       @param kw the identifier to look up.
-      @return a `maybe` around the value associated with the identifier if present, or around
-              `true` if it is an activated flag, or an empty `maybe<void>` otherwise.
+      @return a `maybe` around the value associated with the identifier if present, or an empty
+              `maybe<void>` otherwise.
     **/
     //================================================================================================================
     template<typename Self, kumi::concepts::identifier T>
     constexpr decltype(auto) operator[](this Self&& self, T const& kw) noexcept
     {
       if constexpr(std::remove_cvref_t<Self>::contains(T {}))
-      {
-        if constexpr(__::is_enumerated_v<T>)
-          return kwk::__::maybe {kwk::__::forward_like<Self>(validate<T>())};
-        else return kwk::__::maybe {kwk::__::forward_like<Self>(self.as_values())[ kw ]};
-      }
+        return kwk::__::maybe {kwk::__::forward_like<Self>(self.as_values())[ kw ]};
       else return kwk::__::maybe<void> {};
     }
   };
 
   template<kumi::concepts::field... Os>
     requires(kumi::concepts::uniquely_named<Os...>)
-  options(Os&&...)
-      -> options<(__::as_flags<Os> | ... | 0), decltype(__::as_values(std::declval<Os>()...))>;
+  options(Os&&...) -> options<decltype(kumi::record {std::declval<Os>()...})>;
 
   //================================================================================================================
   /**
-    @brief Returns the content of a flag or value in the options.
+    @brief Returns the value of an identifier in the options.
 
     @tparam T the identifier to look up.
     @param opts the option pack to retrieve data from.
-    @return `opts[T]`, a `maybe` around the value associated with the identifier if present, or
-            around `true` if it is an activated flag, or an empty `maybe<void>` otherwise.
+    @return `opts[T]`, a `maybe` around the value associated with the identifier if present, or an
+            empty `maybe<void>` otherwise.
   **/
   //================================================================================================================
-  template<kumi::concepts::identifier auto T, int Flags, kumi::concepts::product_type Values>
-  [[nodiscard]] constexpr decltype(auto) get(kwk::options<Flags, Values>& opts) noexcept
+  template<kumi::concepts::identifier auto T, kumi::concepts::product_type Values>
+  [[nodiscard]] constexpr decltype(auto) get(kwk::options<Values>& opts) noexcept
   {
     return opts[ T ];
   }
 
-  template<kumi::concepts::identifier auto T, int Flags, kumi::concepts::product_type Values>
-  [[nodiscard]] constexpr decltype(auto) get(kwk::options<Flags, Values> const& opts) noexcept
+  template<kumi::concepts::identifier auto T, kumi::concepts::product_type Values>
+  [[nodiscard]] constexpr decltype(auto) get(kwk::options<Values> const& opts) noexcept
   {
     return KIWAKU_FWD(opts)[ T ];
   }
 
-  template<kumi::concepts::identifier auto T, int Flags, kumi::concepts::product_type Values>
-  [[nodiscard]] constexpr decltype(auto) get(kwk::options<Flags, Values>&& opts) noexcept
+  template<kumi::concepts::identifier auto T, kumi::concepts::product_type Values>
+  [[nodiscard]] constexpr decltype(auto) get(kwk::options<Values>&& opts) noexcept
   {
-    return static_cast<kwk::options<Flags, Values>&&>(opts)[ T ];
+    return static_cast<kwk::options<Values>&&>(opts)[ T ];
   }
 
-  template<kumi::concepts::identifier auto T, int Flags, kumi::concepts::product_type Values>
-  [[nodiscard]] constexpr decltype(auto) get(kwk::options<Flags, Values> const&& opts) noexcept
+  template<kumi::concepts::identifier auto T, kumi::concepts::product_type Values>
+  [[nodiscard]] constexpr decltype(auto) get(kwk::options<Values> const&& opts) noexcept
   {
-    return static_cast<kwk::options<Flags, Values> const&&>(opts)[ T ];
+    return static_cast<kwk::options<Values> const&&>(opts)[ T ];
   }
 
   namespace __
   {
-    // A bag's (flags, values), read off its `kwk::options<...>` type.
     template<typename O> struct options_parts_of
     {
     };
-    template<int F, kumi::concepts::product_type V> struct options_parts_of<kwk::options<F, V>>
+    template<kumi::concepts::product_type V> struct options_parts_of<kwk::options<V>>
     {
-      using values               = V;
-      static constexpr int flags = F;
+      using values = V;
     };
 
     // The winner-lost values, kept head-first : pure identifier comparison via each element's
@@ -203,7 +188,7 @@ namespace kwk
 
       @tparam Ids the identifier classes of the options to remove.
       @param bag the bag.
-      @return a bag with the other options, in their order, and with the flags of `bag`.
+      @return a bag with the other options, in their order.
 
       ## Example:
       @snippet{trimleft} doc/developer/options_internals.cpp strip_fields
@@ -212,14 +197,12 @@ namespace kwk
     template<typename... Ids, typename Bag>
     [[nodiscard]] constexpr auto strip_fields(Bag const& bag)
     {
-      using parts_t       = options_parts_of<std::remove_cvref_t<Bag>>;
-      using values_t      = typename parts_t::values;
-      constexpr int flags = parts_t::flags;
-      auto const    kept  = __::keep_lost<kumi::tuple<Ids...>> {}(static_cast<values_t const&>(bag),
-                                                                  kumi::record<> {});
-      using kept_t        = std::remove_cvref_t<decltype(kept)>;
-      return kumi::apply_field([](auto const&... f) { return kwk::options<flags, kept_t> {f...}; },
-                               kept);
+      using parts_t   = options_parts_of<std::remove_cvref_t<Bag>>;
+      using values_t  = typename parts_t::values;
+      auto const kept = __::keep_lost<kumi::tuple<Ids...>> {}(static_cast<values_t const&>(bag),
+                                                              kumi::record<> {});
+      using kept_t    = std::remove_cvref_t<decltype(kept)>;
+      return kumi::apply_field([](auto const&... f) { return kwk::options<kept_t> {f...}; }, kept);
     }
   }
 
@@ -229,10 +212,9 @@ namespace kwk
            the same identifier
 
     The result contains the options of `left` whose identifiers are absent from `right`, then
-    every option of `right`, each list in its order. Its flags are the bitwise OR of the two bags'
-    flags. The builder calls the function to merge a call's options with its source's
-    [base bag](@ref kwk_dev_builder_sources). An option given to the call thus replaces any base
-    bag option with the same identifier.
+    every option of `right`, each list in its order. The builder calls the function to merge a
+    call's options with its source's [base bag](@ref kwk_dev_builder_sources). An option given to
+    the call thus replaces any base bag option with the same identifier.
 
     @param left the bag whose options `right` replaces.
     @param right the bag whose options are all kept.
@@ -242,18 +224,17 @@ namespace kwk
     @snippet{trimleft} doc/developer/options_internals.cpp right_merge
   **/
   //================================================================================================================
-  template<int AFlags, typename AValues, int BFlags, typename BValues>
-  [[nodiscard]] constexpr auto right_merge(kwk::options<AFlags, AValues> const& left,
-                                           kwk::options<BFlags, BValues> const& right)
+  template<typename AValues, typename BValues>
+  [[nodiscard]] constexpr auto right_merge(kwk::options<AValues> const& left,
+                                           kwk::options<BValues> const& right)
   {
     auto const a      = static_cast<AValues const&>(left);
     auto const b      = static_cast<BValues const&>(right);
     auto const ka     = __::keep_lost<BValues> {}(a, kumi::record<> {});
     auto const merged = kumi::cat(ka, b);
-    return kumi::apply_field(
-        []<typename... F>(F const&... f)
-        { return kwk::options<AFlags | BFlags, std::remove_cvref_t<decltype(merged)>> {f...}; },
-        merged);
+    return kumi::apply_field([]<typename... F>(F const&... f)
+                             { return kwk::options<std::remove_cvref_t<decltype(merged)>> {f...}; },
+                             merged);
   }
 
   //================================================================================================================
@@ -272,17 +253,16 @@ namespace kwk
     @snippet{trimleft} doc/developer/options_internals.cpp left_merge
   **/
   //================================================================================================================
-  template<int AFlags, typename AValues, int BFlags, typename BValues>
-  [[nodiscard]] constexpr auto left_merge(kwk::options<AFlags, AValues> const& left,
-                                          kwk::options<BFlags, BValues> const& right)
+  template<typename AValues, typename BValues>
+  [[nodiscard]] constexpr auto left_merge(kwk::options<AValues> const& left,
+                                          kwk::options<BValues> const& right)
   {
     return right_merge(right, left);
   }
 
-  // Catch invalid option construction
-  template<typename T>
+  template<kumi::concepts::product_type T>
     requires(!kumi::concepts::record_type<T>)
-  struct options<-1, T>
+  struct options<T>
   {
     static_assert(kumi::concepts::record_type<T>, "Duplicate setting in options definition");
     template<typename... Os> options(Os&&...) = delete;
@@ -290,5 +270,5 @@ namespace kwk
 
   template<kumi::concepts::field... Os>
     requires(!kumi::concepts::uniquely_named<Os...>)
-  options(Os&&...) -> options<-1, kumi::tuple<Os...>>;
+  options(Os&&...) -> options<kumi::tuple<Os...>>;
 }

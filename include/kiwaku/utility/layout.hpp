@@ -13,6 +13,7 @@
 #include <kiwaku/traits/product_type.hpp>
 #include <kiwaku/traits/shape.hpp>
 #include <kiwaku/utility/layout/axes.hpp>
+#include <kiwaku/utility/layout/axis.hpp>
 #include <kiwaku/utility/layout/storage_order.hpp>
 #include <kiwaku/utility/layout/shape.hpp>
 #include <kiwaku/utility/layout/stride.hpp>
@@ -398,8 +399,7 @@ namespace kwk
 
       `kwk::layout<Shape, Stride>` is an alias of the class.
 
-      The trait `kwk::layout_t<T>` is a separate template from this class. It gives the layout
-      type of a collection type `T`.
+      The trait `kwk::layout_of_t<T>` gives the layout type of a collection type `T`.
 
       @tparam Shape the layout's shape type.
       @tparam Stride the layout's stride type.

@@ -18,25 +18,18 @@ namespace kwk
     @brief A collection's shape type
 
     The alias is the type of `c->shape()` for an object `c` of type `T`, without reference or
-    qualifier, and does not compile for a type without the member `shape()`. The shape class is
-    `kwk::__::shape_t`, which has the same name as this alias in another namespace.
+    qualifier, and does not compile for a type without the member `shape()`.
 
-    The aliases for a collection's other members are defined the same way:
-      - `kwk::stride_t`: the type of `c->stride()`.
-      - `kwk::layout_t`: the type of `c->layout()`.
-      - `kwk::storage_t`: the type of `c->storage()`.
-      - `kwk::accessor_t`: the type of `c->accessor()`.
-      - `kwk::axes_t`: the type of `c->axes()`.
-      - `kwk::topology_t`: the type of `c->topology()`.
-      - `kwk::kind_t`: the type of `c->kind()`.
+    A collection's other components have aliases of the same form. Each alias is named after the
+    member function that returns the component, followed by `_of_t`. For example,
+    `kwk::stride_of_t<T>` is the type of `c->stride()`.
 
     @tparam T the collection type.
   **/
   //====================================================================================================================
-  // The bare `shape_t` is this readout ; the layout's shape class is `__::shape_t`.
   template<typename T>
     requires requires { std::declval<T>()->shape(); }
-  using shape_t = std::remove_cvref_t<decltype(std::declval<T>()->shape())>;
+  using shape_of_t = std::remove_cvref_t<decltype(std::declval<T>()->shape())>;
 
   //====================================================================================================================
   /**
@@ -46,10 +39,9 @@ namespace kwk
     @tparam T the collection type.
   **/
   //====================================================================================================================
-  // The bare `stride_t` is this readout ; the layout's stride class is `__::stride_t`.
   template<typename T>
     requires requires { std::declval<T>()->stride(); }
-  using stride_t = std::remove_cvref_t<decltype(std::declval<T>()->stride())>;
+  using stride_of_t = std::remove_cvref_t<decltype(std::declval<T>()->stride())>;
 
   //====================================================================================================================
   /**
@@ -59,10 +51,9 @@ namespace kwk
     @tparam T the collection type.
   **/
   //====================================================================================================================
-  // The bare `layout_t` is this readout ; the layout class is `__::layout_t`.
   template<typename T>
     requires requires { std::declval<T>()->layout(); }
-  using layout_t = std::remove_cvref_t<decltype(std::declval<T>()->layout())>;
+  using layout_of_t = std::remove_cvref_t<decltype(std::declval<T>()->layout())>;
 
   //====================================================================================================================
   /**
@@ -76,7 +67,7 @@ namespace kwk
   //====================================================================================================================
   template<typename T>
     requires requires { std::declval<T>()->storage(); }
-  using storage_t = std::remove_cvref_t<decltype(std::declval<T>()->storage())>;
+  using storage_of_t = std::remove_cvref_t<decltype(std::declval<T>()->storage())>;
 
   //====================================================================================================================
   /**
@@ -88,7 +79,7 @@ namespace kwk
   //====================================================================================================================
   template<typename T>
     requires requires { std::declval<T>()->accessor(); }
-  using accessor_t = std::remove_cvref_t<decltype(std::declval<T>()->accessor())>;
+  using accessor_of_t = std::remove_cvref_t<decltype(std::declval<T>()->accessor())>;
 
   //====================================================================================================================
   /**
@@ -98,10 +89,9 @@ namespace kwk
     @tparam T the collection type.
   **/
   //====================================================================================================================
-  // The bare `axes_t` is this readout ; the axes product class is `__::axes_t`.
   template<typename T>
     requires requires { std::declval<T>()->axes(); }
-  using axes_t = std::remove_cvref_t<decltype(std::declval<T>()->axes())>;
+  using axes_of_t = std::remove_cvref_t<decltype(std::declval<T>()->axes())>;
 
   //====================================================================================================================
   /**
@@ -115,7 +105,7 @@ namespace kwk
   //====================================================================================================================
   template<typename T>
     requires requires { std::declval<T>()->topology(); }
-  using topology_t = std::remove_cvref_t<decltype(std::declval<T>()->topology())>;
+  using topology_of_t = std::remove_cvref_t<decltype(std::declval<T>()->topology())>;
 
   //====================================================================================================================
   /**
@@ -127,12 +117,12 @@ namespace kwk
   //====================================================================================================================
   template<typename T>
     requires requires { std::declval<T>()->kind(); }
-  using kind_t = std::remove_cvref_t<decltype(std::declval<T>()->kind())>;
+  using kind_of_t = std::remove_cvref_t<decltype(std::declval<T>()->kind())>;
 
   //====================================================================================================================
   /**
     @ingroup container
-    @brief A collection's kind, the member `element_type` of `kind_t<T>`
+    @brief A collection's kind, the member `element_type` of `kind_of_t<T>`
 
     The kind is a scalar type, or the record for a collection of records.
 
@@ -141,7 +131,7 @@ namespace kwk
   //====================================================================================================================
   template<typename T>
     requires requires { std::declval<T>()->kind(); }
-  using value_type = typename kind_t<T>::element_type;
+  using value_type = typename kind_of_t<T>::element_type;
 
   //====================================================================================================================
   /**

@@ -40,3 +40,4 @@ namespace kwk
 #include <kiwaku/utility/topology.hpp>
 #include <kiwaku/memory/algorithms.hpp>
 #include <kiwaku/memory/blob.hpp>
+#include <kiwaku/memory/utils.hpp>

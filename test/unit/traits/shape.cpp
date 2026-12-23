@@ -57,6 +57,18 @@ TTS_CASE("traits : is_nested_product_type_v classifies nested (inner-grouped) vs
                       (true));
 };
 
+TTS_CASE("traits : is_nested_product_type_v detects a record field whose value is a product")
+{
+  using nested_t = kumi::record<kumi::field<kumi::name<"p">, kumi::tuple<float, float>>,
+                                kumi::field<kumi::name<"m">, float>>;
+  using flat_t =
+      kumi::record<kumi::field<kumi::name<"x">, float>, kumi::field<kumi::name<"m">, float>>;
+
+  TTS_CONSTEXPR_EQUAL(kwk::is_nested_product_type_v<nested_t>, true);
+  TTS_CONSTEXPR_EQUAL(kwk::is_nested_product_type_v<flat_t>, false);
+  TTS_CONSTEXPR_EQUAL(kwk::__::has_nested_element_v<nested_t>, true);
+};
+
 //==================================================================================================
 // A static nested shape has an all-static inner group — the only well-formed nested reading.
 //==================================================================================================

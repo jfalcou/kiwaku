@@ -34,11 +34,7 @@ namespace kwk
 
   namespace __
   {
-    // Any element a product ; the empty sequence is specialized explicitly (a no-operand `||` fold
-    // is ill-formed).
-    template<typename T, typename Seq> inline constexpr bool nested             = false;
-
-    template<typename T> inline constexpr bool nested<T, std::index_sequence<>> = false;
+    template<typename T, typename Seq> inline constexpr bool nested = false;
 
     template<typename T, std::size_t... I>
     inline constexpr bool nested<T, std::index_sequence<I...>> =
@@ -48,9 +44,10 @@ namespace kwk
   //====================================================================================================================
   /**
     @ingroup traits
-    @brief Whether a product type denotes a nested (inner-grouped) space
+    @brief Is true when an element of a product type is itself a product type
 
-    `true` when some element is itself a product (an inner group); other types never are.
+    The trait is `false` for a type that is not a product type. The elements of a `kumi::record`
+    are its field values.
 
     ## Example:
     @include doc/traits.cpp
@@ -61,4 +58,34 @@ namespace kwk
   template<kumi::concepts::product_type T>
   inline constexpr bool is_nested_product_type_v<T> =
       __::nested<T, std::make_index_sequence<kumi::size_v<T>>>;
+
+  template<kumi::concepts::record_type T>
+  inline constexpr bool is_nested_product_type_v<T> =
+      is_nested_product_type_v<kumi::result::values_of_t<T>>;
+
+  namespace __
+  {
+    //================================================================================================================
+    /**
+      @ingroup kiwaku_developer_layout
+      @brief Is true when a record has a field whose value is a product type
+
+      A record without such a field is flat, and its
+      [byte layout](@ref kwk_dev_record_trivialization) depends on its leaves alone: `unit` and
+      `group_origin` compute it with `aligned_prefix` at every block level. For a
+      [nested record](@ref kwk_dev_record_nested), the trait is one of the conditions of `pacing_v`,
+      which is `true` when the block levels of a region follow the nesting of its record.
+
+      The trait is defined as `kwk::is_nested_product_type_v<R>`, and is `false` for a type that is
+      not a product type.
+
+      @tparam R the kind to test.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/layout_internals.cpp has_nested_element_v
+    **/
+    //================================================================================================================
+    template<typename R>
+    inline constexpr bool has_nested_element_v = kwk::is_nested_product_type_v<R>;
+  }
 }

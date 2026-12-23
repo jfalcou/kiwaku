@@ -67,7 +67,7 @@
 //! | `kwk::boundary` | a boundary | `kwk::clamp`, `kwk::wrap`, `kwk::mirror`, `kwk::extend<N>` | the boundary of the accessor | no boundary |
 //! | `kwk::traversal` | a sink | | the sink of the accessor | `kwk::affine` |
 //! | `kwk::continuous` | a quantizer, or a callable | | the continuous stage of the accessor | no continuous stage |
-//! | `kwk::base_index` | a `kumi::index<N>` | `kwk::c_index`, `kwk::fortran_index` | the base index of the accessor | the base index 0 |
+//! | `kwk::base_index` | a `kwk::constant` | `kwk::c_index`, `kwk::fortran_index` | the base index of the accessor | the base index 0 |
 //! | `kwk::finder` | a finder | `kwk::associative(keys, fallback)` | the finder | no finder |
 //! | `kwk::callable` | a callable of one `kwk::config::position_type` | | the generator | no callable |
 //! | `kwk::offset` | an integer | | the first slot of a view or of a table over a collection | the slot 0 |
@@ -85,7 +85,7 @@
 //! | Option | Value | Written by |
 //! |--------|-------|------------|
 //! | `kwk::__::deduce_allocator` | itself | `kwk::table` |
-//! | `kwk::__::pipeline` | a whole `kwk::pipeline` | `collection::options()` and `kwk::get<I>` |
+//! | `kwk::__::accessor` | a whole `kwk::pipeline` | `collection::options()` and `kwk::get<I>` |
 //! | `kwk::topology` | a fiber or a bundle | `kwk::get<I>`, and the builder for a view over a collection of records |
 //! | `kwk::__::of_region` | a `kwk::__::region_t` | the builder for a view over a collection |
 //! | `kwk::__::placed` | a `kwk::__::placement_t` | the slice of a collection with a curve, and the builder for a view over such a slice |
@@ -210,7 +210,7 @@
 //!
 //! | Component | Function | Read from the bag |
 //! |-----------|----------|-------------------|
-//! | accessor | `layout_part` | `kwk::__::pipeline`, else `kwk::continuous`, `kwk::boundary`, `kwk::traversal`, and `kwk::base_index` |
+//! | accessor | `layout_part` | `kwk::__::accessor`, else `kwk::continuous`, `kwk::boundary`, `kwk::traversal`, and `kwk::base_index` |
 //! | topology | `layout_part` | `kwk::topology` |
 //! | axes | `layout_part` | `kwk::of_axes` |
 //! | layout | `layout_part` | |

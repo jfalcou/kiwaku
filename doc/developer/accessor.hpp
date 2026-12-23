@@ -43,14 +43,14 @@
 //! | Stage | Option | Objects of the library | Result |
 //! |-------|--------|------------------------|--------|
 //! | continuous | `kwk::continuous` | `kwk::floor`, `kwk::ceil`, `kwk::round`, `kwk::nearest`, or a callable | integral coordinates |
-//! | base | `kwk::base_index` | `kwk::c_index`, `kwk::fortran_index`, or a `kumi::index` | coordinates counted from 0 |
+//! | base | `kwk::base_index` | `kwk::c_index`, `kwk::fortran_index`, or a `kwk::constant` | coordinates counted from 0 |
 //! | boundary | `kwk::boundary` | `kwk::clamp`, `kwk::wrap`, `kwk::mirror`, `kwk::extend`, or `kwk::halo` over a rule | coordinates of an element |
 //! | sink | `kwk::traversal` | `kwk::affine`, `kwk::morton`, or `kwk::hilbert` | the slot |
 //!
 //! `kwk::__::make_view_accessor` assembles the chain of a collection from these options, and
 //! `kwk::__::operator|` composes a chain without the [builder](@ref kwk_dev_builder). A
 //! collection built over another collection takes the chain of its source through the option
-//! `kwk::__::pipeline`.
+//! `kwk::__::accessor`.
 //!
 //! Over a shape of 3 by 4 with the row-major stride \f$(4, 1)\f$, the chain
 //! `kwk::floor | kwk::clamp | kwk::affine` resolves the position \f$(1.7, 9.2)\f$ in three steps.
@@ -119,9 +119,11 @@
 //! @section kwk_dev_accessor_base Base index
 //!
 //! The base index \f$b\f$ is the coordinate that designates the first element along every axis:
-//! 0 for `kwk::c_index`, 1 for `kwk::fortran_index`. The pipeline subtracts it from each
-//! coordinate \f$p_k\f$, \f$p_k \mapsto p_k - b\f$, and `kwk::__::base_t` encodes it in the
-//! pipeline type.
+//! 0 for `kwk::c_index`, 1 for `kwk::fortran_index`. A base index is a `kwk::config::index_type`
+//! and can be negative: with `kwk::base_index = -1_c`, the coordinate \f$-1\f$ designates the
+//! first element. The value of the option `kwk::base_index` is a `kwk::__::base_index_option`.
+//! The pipeline subtracts the base index from each coordinate \f$p_k\f$,
+//! \f$p_k \mapsto p_k - b\f$, and `kwk::__::base_t` encodes it in the pipeline type.
 //!
 //! When the chain only contains a base and the affine sink, with the stride \f$(s_k)\f$, the slot
 //! is

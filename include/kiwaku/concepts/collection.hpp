@@ -145,7 +145,6 @@ namespace kwk
 
       A type models the concept when it declares `value_type`, `source_type`, and a member `ndim`,
       and when `t->kind()` and `t->shape()` are valid expressions for an object `t` of the type.
-      The condition does not depend on `Opts`.
 
       ## Example:
       @include doc/concepts.cpp
@@ -153,8 +152,8 @@ namespace kwk
       @see @ref container
     **/
     //====================================================================================================================
-    template<typename T, typename... Opts>
-    concept collection = kwk::__::collection_like<T> && (std::same_as<Opts, Opts> && ...);
+    template<typename T>
+    concept collection = kwk::__::collection_like<T>;
 
     // Indexable and associative addressing are mutually exclusive: one mode per collection.
     //====================================================================================================================

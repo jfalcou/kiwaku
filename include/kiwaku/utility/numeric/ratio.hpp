@@ -217,7 +217,6 @@ namespace kwk
     ratio(N&&, D&&) = delete;
   };
 
-  template<class I> ratio(I&&) -> ratio<std::unwrap_ref_decay_t<I>, constant<1>>;
   template<class N, class D>
   ratio(N&&, D&&) -> ratio<std::unwrap_ref_decay_t<N>, std::unwrap_ref_decay_t<D>>;
 }

@@ -239,10 +239,9 @@ namespace kwk
     template<typename P>
     inline constexpr bool expiring_source_v<kumi::field<source_id, P>> = expiring_source_v<P>;
 
-    template<int Flags, typename Values>
-    inline constexpr bool expiring_source_v<kwk::options<Flags, Values>> =
-        expiring_source_v<source_slot_t<decltype(get<kwk::source>(
-            std::declval<kwk::options<Flags, Values> const&>()))>>;
+    template<typename Values>
+    inline constexpr bool expiring_source_v<kwk::options<Values>> = expiring_source_v<
+        source_slot_t<decltype(get<kwk::source>(std::declval<kwk::options<Values> const&>()))>>;
 
     // ── the carried order
     // ────────────────────────────────────────────────────────────────────────
@@ -255,12 +254,12 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief The types of the components that a view or a table reads from a collection source
 
-      `kind_t` is the kind of the collection. For a collection `c`, the other aliases are the types
-      of its components, without reference or qualifier:
-        - `shape_t`, `stride_t`, and `order_t`: the types of `c->shape()`, `c->stride()`, and
-          `c->order()`.
-        - `axes_t`, `topo_t`, and `acc_t`: the types of `c->axes()`, `c->topology()`, and
-          `c->accessor()`.
+      `element_type` is the element type of the collection. For a collection `c`, the other aliases
+      are the types of its components, without reference or qualifier:
+        - `shape_type`, `stride_type`, and `order_type`: the types of `c->shape()`, `c->stride()`,
+          and `c->order()`.
+        - `axes_type`, `topology_type`, and `accessor_type`: the types of `c->axes()`,
+          `c->topology()`, and `c->accessor()`.
 
       The builder functions read the component types of a collection source from these aliases.
       `collection_transform` and `check_collection_init` compare them with the option types of the
@@ -274,13 +273,13 @@ namespace kwk
     //==================================================================================================================
     template<collection_like C> struct source_components
     {
-      using kind_t   = std::remove_cvref_t<C>::value_type;
-      using shape_t  = std::remove_cvref_t<decltype(std::declval<C const&>()->shape())>;
-      using stride_t = std::remove_cvref_t<decltype(std::declval<C const&>()->stride())>;
-      using order_t  = std::remove_cvref_t<decltype(std::declval<C const&>()->order())>;
-      using axes_t   = std::remove_cvref_t<decltype(std::declval<C const&>()->axes())>;
-      using topo_t   = std::remove_cvref_t<decltype(std::declval<C const&>()->topology())>;
-      using acc_t    = std::remove_cvref_t<decltype(std::declval<C const&>()->accessor())>;
+      using element_type  = std::remove_cvref_t<C>::value_type;
+      using shape_type    = std::remove_cvref_t<decltype(std::declval<C const&>()->shape())>;
+      using stride_type   = std::remove_cvref_t<decltype(std::declval<C const&>()->stride())>;
+      using order_type    = std::remove_cvref_t<decltype(std::declval<C const&>()->order())>;
+      using axes_type     = std::remove_cvref_t<decltype(std::declval<C const&>()->axes())>;
+      using topology_type = std::remove_cvref_t<decltype(std::declval<C const&>()->topology())>;
+      using accessor_type = std::remove_cvref_t<decltype(std::declval<C const&>()->accessor())>;
     };
 
     //==================================================================================================================

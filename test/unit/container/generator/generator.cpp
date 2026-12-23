@@ -124,7 +124,7 @@ TTS_CASE("Generator : the collection's value_type is the callable's own return t
 {
   auto t = kwk::generator(ramp_float, kwk::shape {4_c});
   TTS_TYPE_IS(typename decltype(t)::value_type, float);
-  TTS_TYPE_IS(decltype(t)::impl_type::kind_t, float);
+  TTS_TYPE_IS(typename kwk::kind_of_t<decltype(t)>::element_type, float);
 
   // An integral callable gives an integral element type (this is the case that previously fell
   // back to `double`).
@@ -227,7 +227,7 @@ TTS_CASE("Generator : a sub-view keeps the parent's kind, value type and callabl
   auto s = t[ 0, 1 ]; // shape {3}, re-based onto the parent's flat 3
 
   TTS_TYPE_IS(typename decltype(s)::value_type, float);
-  TTS_TYPE_IS(decltype(s)::impl_type::kind_t, float);
+  TTS_TYPE_IS(typename kwk::kind_of_t<decltype(s)>::element_type, float);
   TTS_EQUAL(s[ 2 ], 5.f);
 
   // The packed terminal is the offset-carrying re-wrap of the parent's callable, and it still

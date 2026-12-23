@@ -40,7 +40,8 @@
 //! - `cells.hpp` defines the functions that construct, assign, and destroy the elements of a table.
 //! - `builder.hpp` defines the builder.
 //! - `table.hpp`, `view.hpp`, and `generator.hpp` define the factories.
-//! - `traits.hpp` defines the aliases that name the type of each component, such as `kwk::shape_t`.
+//! - `traits.hpp` defines the aliases that name the type of each component, such as
+//!   `kwk::shape_of_t`.
 //!
 //! `kiwaku/concepts/collection.hpp` defines the concepts, and `kiwaku/memory/algorithms` contains
 //! `kwk::copy` and `kwk::fill`.
@@ -129,9 +130,6 @@
 //! callable, whether it is associative or not: a view built with `kwk::finder` and `kwk::callable`
 //! is both associative and function-backed. A read from such a view gives the key to the finder and
 //! then gives the callable the slot that the finder returns.
-//!
-//! `kwk::concepts::collection` also takes a pack of template parameters after `T`, which
-//! constrains nothing.
 //!
 //! @section kwk_dev_collection_factories Factories
 //!

@@ -75,7 +75,7 @@ TTS_CASE("Managed view : the boundary rides from the base, a user pipeline repla
   // The whole-pipeline override : mirror replaces the base's clamp. Mirror over extent 3 folds
   // on period 2*(E-1) = 4 : -1 and 3 both land on 1, -2 on 2, 4 on 0.
   auto w =
-      kwk::view(kwk::source = base, kwk::__::pipeline = kwk::pipeline(kwk::mirror, kwk::affine));
+      kwk::view(kwk::source = base, kwk::__::accessor = kwk::pipeline(kwk::mirror, kwk::affine));
   TTS_EQUAL(w[ -1 ], 2.f);
   TTS_EQUAL(w[ 3 ], 2.f);
   TTS_EQUAL(w[ -2 ], 3.f);
@@ -267,8 +267,7 @@ TTS_CASE("Managed table : a based origin populates its own domain (the walk shif
   // The position domain starts at the origin : the fill addresses the 0-based walk (element k
   // in slot stride·k), the read resolves p to slot (p - origin)·stride.
   std::vector<int> src = {10, 20, 30, 40};
-  auto             t   = kwk::table(
-      kwk::source = src, kwk::of_stride = kwk::stride {2_c}, kwk::base_index = kumi::index<2>);
+  auto t = kwk::table(kwk::source = src, kwk::of_stride = kwk::stride {2_c}, kwk::base_index = 2_c);
   TTS_EQUAL(t[ 2 ], 10);
   TTS_EQUAL(t[ 3 ], 20);
   TTS_EQUAL(t[ 4 ], 30);
@@ -277,7 +276,7 @@ TTS_CASE("Managed table : a based origin populates its own domain (the walk shif
   // A canonical based table over a non-trivially-copyable kind : the flat fill starts every
   // slot's lifetime, the read resolves p to slot p - origin.
   std::vector<std::string> sv = {"a", "b", "c", "d"};
-  auto                     s  = kwk::table(kwk::source = sv, kwk::base_index = kumi::index<2>);
+  auto                     s  = kwk::table(kwk::source = sv, kwk::base_index = 2_c);
   TTS_EQUAL((s[ 2 ]), (std::string {"a"}));
   TTS_EQUAL((s[ 3 ]), (std::string {"b"}));
   TTS_EQUAL((s[ 4 ]), (std::string {"c"}));

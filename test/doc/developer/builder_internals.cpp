@@ -116,16 +116,16 @@ void size_of_a_record()
 void region_inside_the_table()
 {
   //! [inline_region_v]
-  auto small    = kwk::table(kwk::shape {4_c}, kwk::as<float>());
-  auto large    = kwk::table(kwk::shape {2048_c}, kwk::as<float>());
-  using small_t = decltype(small);
-  using large_t = decltype(large);
-  using order_t = std::remove_cvref_t<decltype(small->order())>;
+  auto small           = kwk::table(kwk::shape {4_c}, kwk::as<float>());
+  auto large           = kwk::table(kwk::shape {2048_c}, kwk::as<float>());
+  using order_t        = std::remove_cvref_t<decltype(small->order())>;
+  using small_shape_t  = kwk::shape_of_t<decltype(small)>;
+  using small_stride_t = kwk::stride_of_t<decltype(small)>;
+  using large_shape_t  = kwk::shape_of_t<decltype(large)>;
+  using large_stride_t = kwk::stride_of_t<decltype(large)>;
 
-  static_assert(
-      kwk::__::inline_region_v<float, kwk::shape_t<small_t>, kwk::stride_t<small_t>, order_t>);
-  static_assert(
-      !kwk::__::inline_region_v<float, kwk::shape_t<large_t>, kwk::stride_t<large_t>, order_t>);
+  static_assert(kwk::__::inline_region_v<float, small_shape_t, small_stride_t, order_t>);
+  static_assert(!kwk::__::inline_region_v<float, large_shape_t, large_stride_t, order_t>);
   static_assert(2048 * sizeof(float) > kwk::config::stack_limit());
   //! [inline_region_v]
 }
@@ -133,20 +133,19 @@ void region_inside_the_table()
 void storage_of_a_bag()
 {
   //! [make_storage]
-  float data[ 4 ] = {};
-  auto  v         = kwk::view(kwk::source = data, kwk::shape {4_c});
-  using borrow_t  = decltype(v);
-  using order_t   = std::remove_cvref_t<decltype(v->order())>;
-  auto storage    = [](auto const& bag, std::size_t bytes)
-  {
-    return kwk::__::make_storage<float, kwk::shape_t<borrow_t>, kwk::stride_t<borrow_t>, order_t>(
-        bag, bytes);
-  };
+  float data[ 4 ]     = {};
+  auto  v             = kwk::view(kwk::source = data, kwk::shape {4_c});
+  using borrow_t      = decltype(v);
+  using view_shape_t  = kwk::shape_of_t<borrow_t>;
+  using view_stride_t = kwk::stride_of_t<borrow_t>;
+  using order_t       = std::remove_cvref_t<decltype(v->order())>;
+  auto storage        = [](auto const& bag, std::size_t bytes)
+  { return kwk::__::make_storage<float, view_shape_t, view_stride_t, order_t>(bag, bytes); };
 
   auto borrowed = storage(kwk::options {kwk::__::pointer_option {data}}, 0);
   auto owned    = storage(kwk::options {kwk::__::deduce_allocator}, 16);
 
-  static_assert(std::same_as<decltype(borrowed), kwk::storage_t<borrow_t>>);
+  static_assert(std::same_as<decltype(borrowed), kwk::storage_of_t<borrow_t>>);
   static_assert(std::same_as<decltype(owned), kwk::blob<kwk::stack_allocator<16, 4>>>);
   expect(borrowed.data() == v->storage().data());
   //! [make_storage]
@@ -161,7 +160,7 @@ void accessor_of_a_bag()
   auto  staged    = kwk::__::make_view_accessor(kwk::options {kwk::clamp, kwk::fortran_index});
 
   static_assert(std::same_as<decltype(plain), kwk::pipeline<kwk::__::affine_t>>);
-  static_assert(std::same_as<decltype(staged), kwk::accessor_t<decltype(v)>>);
+  static_assert(std::same_as<decltype(staged), kwk::accessor_of_t<decltype(v)>>);
   //! [make_view_accessor]
 }
 
@@ -368,7 +367,7 @@ void constructor_of_a_new_table()
 
   owner_t u {kwk::__::populate_t {},
              fill,
-             kwk::storage_t<owner_t> {},
+             kwk::storage_of_t<owner_t> {},
              t->layout(),
              t->topology(),
              t->axes(),
@@ -496,8 +495,8 @@ void special_members_of_a_collection()
   //! [cell_lifetime]
   auto inline_table = kwk::table(kwk::shape {4_c}, kwk::as<float>());
   auto heap_table   = kwk::table(kwk::shape {4}, kwk::as<float>());
-  using stack_life  = kwk::__::cell_lifetime<float, kwk::storage_t<decltype(inline_table)>>;
-  using heap_life   = kwk::__::cell_lifetime<float, kwk::storage_t<decltype(heap_table)>>;
+  using stack_life  = kwk::__::cell_lifetime<float, kwk::storage_of_t<decltype(inline_table)>>;
+  using heap_life   = kwk::__::cell_lifetime<float, kwk::storage_of_t<decltype(heap_table)>>;
 
   static_assert(stack_life::owning && stack_life::stack && stack_life::default_copy);
   static_assert(heap_life::owning && !heap_life::stack && !heap_life::default_copy);
@@ -611,14 +610,16 @@ void storage_component_of_a_bag()
 {
   //! [storage_part]
   using kwk::__::builder_t;
-  float data[ 4 ] = {};
-  auto  twice     = [](kwk::config::position_type k) { return 2 * k; };
-  auto  v         = kwk::view(kwk::source = data, kwk::shape {4_c});
-  using borrow_t  = decltype(v);
-  using order_t   = std::remove_cvref_t<decltype(v->order())>;
-  auto part       = [ & ](auto const& bag)
+  float data[ 4 ]     = {};
+  auto  twice         = [](kwk::config::position_type k) { return 2 * k; };
+  auto  v             = kwk::view(kwk::source = data, kwk::shape {4_c});
+  using borrow_t      = decltype(v);
+  using view_shape_t  = kwk::shape_of_t<borrow_t>;
+  using view_stride_t = kwk::stride_of_t<borrow_t>;
+  using order_t       = std::remove_cvref_t<decltype(v->order())>;
+  auto part           = [ & ](auto const& bag)
   {
-    return builder_t::storage_part<float, kwk::shape_t<borrow_t>, kwk::stride_t<borrow_t>, order_t>(
+    return builder_t::storage_part<float, view_shape_t, view_stride_t, order_t>(
         bag, v->shape(), v->stride(), v->topology());
   };
 
@@ -638,15 +639,15 @@ void layout_components_of_a_bag()
   using owner_t = decltype(t);
   using order_t = std::remove_cvref_t<decltype(t->order())>;
 
-  auto parts    = builder_t::layout_part<float, kwk::shape_t<owner_t>, order_t>(
+  auto parts    = builder_t::layout_part<float, kwk::shape_of_t<owner_t>, order_t>(
       kwk::options {kwk::clamp}, t->shape(), t->stride(), t->order());
 
   static_assert(std::same_as<std::remove_cvref_t<decltype(kumi::get<0>(parts))>,
                              std::remove_cvref_t<decltype(t->layout())>>);
   static_assert(std::same_as<std::remove_cvref_t<decltype(kumi::get<1>(parts))>,
                              std::remove_cvref_t<decltype(t->topology())>>);
-  static_assert(
-      std::same_as<std::remove_cvref_t<decltype(kumi::get<3>(parts))>, kwk::accessor_t<owner_t>>);
+  static_assert(std::same_as<std::remove_cvref_t<decltype(kumi::get<3>(parts))>,
+                             kwk::accessor_of_t<owner_t>>);
   //! [layout_part]
 }
 
@@ -696,7 +697,7 @@ void elements_of_a_new_table()
   using owner_t  = decltype(out);
   using order_t  = std::remove_cvref_t<decltype(out->order())>;
 
-  builder_t::populate_region<int, kwk::shape_t<owner_t>, kwk::stride_t<owner_t>, order_t>(
+  builder_t::populate_region<int, kwk::shape_of_t<owner_t>, kwk::stride_of_t<owner_t>, order_t>(
       bag, out->shape(), out->stride(), out->order(), out);
   expect(out[ 1, 0 ] == 4);
   expect(&out[ 1, 0 ] == &kumi::get<0>(kwk::__::cell_refs(out, 4)));

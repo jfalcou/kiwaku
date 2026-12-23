@@ -58,8 +58,6 @@ namespace kwk
       friend constexpr auto to_str(continuous_id) { return kwk::str {"Continuous"}; }
     };
 
-    // Named `pipeline` (in `__`), not `kwk::pipeline` : the bare `pipeline` name is the
-    // accessor's pipeline class type, and a namespace-scope constant would collide with it.
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_accessor
@@ -69,8 +67,7 @@ namespace kwk
       [option](@ref kwk_dev_builder_options) as the collection's accessor. Without the option,
       `make_view_accessor` assembles the accessor from the addressing options. The object has the
       type `accessor_id`, which identifies the option. Its `operator=` returns its argument
-      unchanged, since a `kwk::pipeline` is its own option. The object is in `kwk::__` because the
-      accessor class already has the name `kwk::pipeline`.
+      unchanged, since a `kwk::pipeline` is its own option.
 
       A collection's member `options()` returns the options that a collection built over it starts
       from. They contain the collection's pipeline under this option. `kwk::get<I>` puts the
@@ -86,10 +83,10 @@ namespace kwk
         - `kwk::finder`.
 
       ## Example:
-      @snippet{trimleft} doc/developer/accessor_internals.cpp pipeline
+      @snippet{trimleft} doc/developer/accessor_internals.cpp accessor
     **/
     //==================================================================================================================
-    inline constexpr accessor_id pipeline {};
+    inline constexpr accessor_id accessor {};
   }
 
   //================================================================================================

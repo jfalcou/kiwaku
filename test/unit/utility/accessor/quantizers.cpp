@@ -421,7 +421,7 @@ TTS_CASE("quantizer : a partial index selects the row that the full index reads"
 
   auto tb = kwk::table(kwk::source = ref,
                        kwk::shape {4_c, 3_c},
-                       kwk::base_index = kumi::index<1>,
+                       kwk::base_index = 1_c,
                        kwk::boundary   = kwk::clamp,
                        kwk::continuous = kwk::round);
   TTS_EQUAL(tb[ 4.6 ][ 2 ], (tb[ 4.6, 2 ]));

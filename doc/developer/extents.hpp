@@ -73,10 +73,8 @@
 //! with `KIWAKU_STRUCT_ABI`, which expands to `__declspec(empty_bases)` under MSVC and clang-cl,
 //! where two empty base classes otherwise take storage.
 //!
-//! Fully static shapes contain only static extents at every nesting depth, and fully dynamic
-//! shapes contain only run-time extents. `kwk::concepts::fully_static<T>` and
-//! `kwk::concepts::fully_dynamic<T>` are true for such shape types, and both are true when the
-//! shape has no entries.
+//! Fully static shapes contain only static extents at every nesting depth.
+//! `kwk::concepts::fully_static<T>` is true for such shape types, and for a shape without entries.
 //!
 //! @section kwk_dev_extents_nested Nested and flat shapes
 //!

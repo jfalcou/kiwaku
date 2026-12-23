@@ -43,10 +43,11 @@
 //! the [base space](@ref kwk_dev_base_space) by calling functions defined in
 //! `kiwaku/utility/topology/trivialization.hpp`.
 //!
-//! `kiwaku/settings/kind.hpp` defines the kind option, and `kiwaku/detail/product_type.hpp` defines
-//! the traits that describe leaves. The classes are defined in `fiber.hpp`, `bundle.hpp`, and
-//! `trivialization.hpp`, under `kiwaku/utility/topology`. `kiwaku/utility/topology.hpp` includes
-//! these headers and defines `kwk::make_topology` and `kwk::region_bytes`.
+//! `kiwaku/settings/kind.hpp` defines the kind option. `kiwaku/detail/product_type.hpp` and
+//! `kiwaku/traits/product_type.hpp` define the traits that describe leaves. The classes are
+//! defined in `fiber.hpp`, `bundle.hpp`, and `trivialization.hpp`, under
+//! `kiwaku/utility/topology`. `kiwaku/utility/topology.hpp` includes these headers and defines
+//! `kwk::make_topology` and `kwk::region_bytes`.
 //!
 //! On x86-64 Linux, `float` and `int` occupy 4 bytes aligned on 4, while `double`, `long`, and
 //! `long long` occupy 8 bytes aligned on 8.

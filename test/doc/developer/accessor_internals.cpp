@@ -22,17 +22,18 @@ void expect(bool condition)
 
 void option_of_the_pipeline()
 {
-  //! [pipeline]
+  //! [accessor]
   float data[ 3 ] = {1.f, 2.f, 3.f};
   auto  origin    = kwk::view(kwk::source = data, kwk::shape {3_c}, kwk::clamp);
   auto  chain     = kwk::pipeline {kwk::mirror, kwk::affine};
   auto  same      = kwk::view(kwk::source = origin);
-  auto  other     = kwk::view(kwk::source = origin, kwk::__::pipeline = chain);
+  auto  other     = kwk::view(kwk::source = origin, kwk::__::accessor = chain);
 
-  static_assert(std::same_as<kwk::accessor_t<decltype(same)>, kwk::accessor_t<decltype(origin)>>);
-  static_assert(std::same_as<kwk::accessor_t<decltype(other)>, decltype(chain)>);
+  static_assert(
+      std::same_as<kwk::accessor_of_t<decltype(same)>, kwk::accessor_of_t<decltype(origin)>>);
+  static_assert(std::same_as<kwk::accessor_of_t<decltype(other)>, decltype(chain)>);
   expect(same[ 3 ] == 3.f && other[ 3 ] == 2.f);
-  //! [pipeline]
+  //! [accessor]
 }
 
 void base_of_a_pipeline()
@@ -40,8 +41,8 @@ void base_of_a_pipeline()
   //! [base_t]
   float data[ 4 ] = {10.f, 20.f, 30.f, 40.f};
   auto  t         = kwk::table(kwk::source = data, kwk::shape {4_c}, kwk::fortran_index);
-  using chain_t   = kwk::accessor_t<decltype(t)>;
-  using origin_t  = kwk::__::base_t<std::size_t {1}>;
+  using chain_t   = kwk::accessor_of_t<decltype(t)>;
+  using origin_t  = kwk::__::base_t<kwk::config::index_type {1}>;
 
   static_assert(std::same_as<chain_t, kwk::pipeline<kwk::__::affine_t, origin_t>>);
   static_assert(sizeof(chain_t) == 1 && chain_t {}.base_origin() == 1);
@@ -100,7 +101,7 @@ void option_of_a_boundary()
   using chain_t   = kwk::pipeline<option_t, kwk::__::affine_t>;
 
   static_assert(std::same_as<decltype(kwk::bounds<kwk::__::clamp_t>()), option_t>);
-  static_assert(std::same_as<kwk::accessor_t<decltype(v)>, chain_t>);
+  static_assert(std::same_as<kwk::accessor_of_t<decltype(v)>, chain_t>);
   static_assert(kwk::is_restriction_v<option_t> && !kwk::is_extension_v<option_t>);
   expect(v[ -1 ] == 1.f && v[ 9 ] == 4.f);
   //! [boundary_option]
@@ -176,7 +177,7 @@ void stage_of_a_callable()
   using stage_t = kwk::__::continuous_t<decltype(truncate)>;
   using chain_t = kwk::pipeline<stage_t, kwk::__::affine_t>;
 
-  static_assert(std::same_as<kwk::accessor_t<decltype(t)>, chain_t>);
+  static_assert(std::same_as<kwk::accessor_of_t<decltype(t)>, chain_t>);
   static_assert(kwk::is_continuous_v<stage_t> && !kwk::is_continuous_v<decltype(truncate)>);
   expect(t[ 2.9 ] == 3.f);
   //! [continuous_t]
@@ -187,7 +188,7 @@ void sink_of_a_pipeline()
   //! [affine_t]
   auto t = kwk::table(kwk::shape {3_c, 4_c}, kwk::as<float>());
 
-  static_assert(std::same_as<kwk::accessor_t<decltype(t)>, kwk::pipeline<kwk::__::affine_t>>);
+  static_assert(std::same_as<kwk::accessor_of_t<decltype(t)>, kwk::pipeline<kwk::__::affine_t>>);
   static_assert(std::same_as<decltype(kwk::affine), kwk::__::affine_t const>);
   static_assert(kwk::__::affine_t {}(kumi::tuple {1, 3}, kwk::stride {4_c, 1_c}) == 7);
   static_assert(kwk::is_traversal_v<kwk::__::affine_t> && !kwk::is_parametric_v<kwk::__::affine_t>);
@@ -197,7 +198,7 @@ void sink_of_a_pipeline()
 void members_of_a_pipeline()
 {
   //! [kwk_pipeline]
-  using base_1          = kwk::__::base_t<std::size_t {1}>;
+  using base_1          = kwk::__::base_t<kwk::config::index_type {1}>;
   constexpr auto shape  = kwk::shape {5_c};
   constexpr auto stride = kwk::stride {1_c};
   constexpr auto chain  = kwk::pipeline {kwk::extend<2>, kwk::affine, base_1 {}};
@@ -218,7 +219,7 @@ void composition_of_stages()
 {
   //! [operator_pipe]
   using clamp_option   = std::remove_const_t<decltype(kwk::clamp)>;
-  using base_1         = kwk::__::base_t<std::size_t {1}>;
+  using base_1         = kwk::__::base_t<kwk::config::index_type {1}>;
   constexpr auto front = kwk::pipeline {kwk::clamp, base_1 {}};
   constexpr auto back  = kwk::pipeline {kwk::affine, base_1 {}};
 

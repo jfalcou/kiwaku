@@ -102,9 +102,9 @@ namespace kwk::__
     `self_property` is the base class of a value that is
     [its own option](@ref kwk_dev_builder_options). A `kwk::pipeline` derives from
     `self_property` with `accessor_id` as its identifier class. `to_str` returns the label of the
-    option, `"Accessor"`. The object `kwk::__::pipeline` is of this class. Its `operator=` returns
+    option, `"Accessor"`. The object `kwk::__::accessor` is of this class. Its `operator=` returns
     its argument unchanged, so the [builder](@ref kwk_dev_builder) receives the same pipeline from
-    `kwk::__::pipeline = p` as from `p`.
+    `kwk::__::accessor = p` as from `p`.
 
     ## Example:
     @snippet{trimleft} doc/developer/layout_internals.cpp accessor_id

@@ -42,10 +42,10 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief The option that `kwk::as` returns, which gives a kind to a collection
 
-      The class is empty. Its member `kind()` returns the object itself, `kind_t` is the kind, and
-      `itemsize` is the size of the kind in bytes. Two options compare equal when their kinds are
-      the same type. The option is its own `kumi::field`, identified by `kwk::kind`. The builder
-      stores it in the pack as the kind of the collection, which `t->kind()` returns for a
+      The class is empty. Its member `kind()` returns the object itself, `element_type` is the
+      kind, and `itemsize` is the size of the kind in bytes. Two options compare equal when their
+      kinds are the same type. The option is its own `kumi::field`, identified by `kwk::kind`. The
+      builder stores it in the pack as the kind of the collection, which `t->kind()` returns for a
       collection `t`.
 
       @tparam T the kind.
@@ -77,7 +77,6 @@ namespace kwk
 
       static constexpr auto label() { return label_type::value; }
 
-      using kind_t                   = T;
       static constexpr auto itemsize = sizeof(T);
 
       template<typename CharT, typename Traits>

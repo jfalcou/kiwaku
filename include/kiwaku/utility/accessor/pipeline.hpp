@@ -43,7 +43,7 @@ namespace kwk
 
       A base known at compile time is a template argument and takes no storage, and a base written
       `kwk::_` is stored at run time in a `kwk::config::size_type`. `kwk::base_index` takes a
-      `kumi::index`, and no option produces a base stored at run time or a base per axis.
+      `kwk::constant`, and no option produces a base stored at run time or a base per axis.
 
       @warning The pipeline reads the first base alone and applies it to every axis: the other
       bases of a `base_t` with one base per axis have no effect.
@@ -354,8 +354,8 @@ namespace kwk
     /**
       @brief Returns the pipeline itself, with the object's value category
 
-      `c->accessor()` calls this member on the pipeline of a collection `c`, and `kwk::accessor_t`
-      names the type of its result.
+      `c->accessor()` calls this member on the pipeline of a collection `c`, and
+      `kwk::accessor_of_t` names the type of its result.
     **/
     //================================================================================================================
     template<typename Self> constexpr decltype(auto) accessor(this Self&& self) noexcept

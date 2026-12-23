@@ -154,10 +154,10 @@ void backend_of_a_blob()
   auto  t         = kwk::table(kwk::shape {4}, kwk::as<float>());
   auto  v         = kwk::view(kwk::source = data, kwk::shape {4_c});
 
-  static_assert(std::same_as<kwk::storage_t<decltype(t)>, kwk::blob<kwk::heap_allocator>>);
+  static_assert(std::same_as<kwk::storage_of_t<decltype(t)>, kwk::blob<kwk::heap_allocator>>);
   static_assert(std::same_as<kwk::__::as_storage_t<kwk::heap_allocator>, kwk::heap_blob>);
 
-  static_assert(std::same_as<kwk::storage_t<decltype(v)>, kwk::blob<kwk::shallow_blob<true>>>);
+  static_assert(std::same_as<kwk::storage_of_t<decltype(v)>, kwk::blob<kwk::shallow_blob<true>>>);
   static_assert(
       std::same_as<kwk::__::as_storage_t<kwk::shallow_blob<true>>, kwk::shallow_blob<true>>);
   //! [as_storage_t]
@@ -170,8 +170,8 @@ void ownership_of_a_blob()
   auto  t         = kwk::table(kwk::shape {4}, kwk::as<float>());
   auto  v         = kwk::view(kwk::source = data, kwk::shape {4_c});
 
-  static_assert(kwk::__::owning_blob_v<kwk::storage_t<decltype(t)>>);
-  static_assert(!kwk::__::owning_blob_v<kwk::storage_t<decltype(v)>>);
+  static_assert(kwk::__::owning_blob_v<kwk::storage_of_t<decltype(t)>>);
+  static_assert(!kwk::__::owning_blob_v<kwk::storage_of_t<decltype(v)>>);
   static_assert(!kwk::__::owning_blob_v<float*>);
   //! [owning_blob_v]
 }
@@ -188,8 +188,8 @@ void region_inside_the_object()
   auto static_four  = kwk::table(kwk::shape {4_c}, kwk::as<float>());
   auto dynamic_four = kwk::table(kwk::shape {4}, kwk::as<float>());
 
-  static_assert(kwk::__::stack_blob_v<kwk::storage_t<decltype(static_four)>>);
-  static_assert(!kwk::__::stack_blob_v<kwk::storage_t<decltype(dynamic_four)>>);
+  static_assert(kwk::__::stack_blob_v<kwk::storage_of_t<decltype(static_four)>>);
+  static_assert(!kwk::__::stack_blob_v<kwk::storage_of_t<decltype(dynamic_four)>>);
   static_assert(sizeof(static_four) >= 4 * sizeof(float));
   //! [stack_blob_v]
 }

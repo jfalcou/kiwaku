@@ -33,6 +33,7 @@ namespace kwk
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/container/traits.hpp>
 #include <kiwaku/container/builder.hpp>
+#include <kiwaku/container/cells.hpp>
 #include <kiwaku/container/collection.hpp>
 #include <kiwaku/container/generator.hpp>
 #include <kiwaku/container/view.hpp>

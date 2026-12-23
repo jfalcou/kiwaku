@@ -244,7 +244,7 @@ namespace kwk
       @ingroup kiwaku_developer_builder
       @brief Builds a collection's pipeline from the bag's addressing options
 
-      `layout_part` calls the function for a bag without the pipeline option.
+      `layout_part` calls the function for a bag without the option `kwk::__::accessor`.
       `kwk::collection::options()` adds that option, whose value is the whole
       [accessor](@ref kwk_dev_accessor) of the collection. A collection built over another
       collection therefore takes the accessor of its source.
@@ -271,8 +271,8 @@ namespace kwk
                              .transform(
                                  [ & ](auto const& b)
                                  {
-                                  using opt_t             = std::remove_cvref_t<decltype(b)>;
-                                  constexpr std::size_t n = opt_t::value;
+                                  using opt_t      = std::remove_cvref_t<decltype(b)>;
+                                  constexpr auto n = opt_t::value;
                                   if constexpr(n != 0) return kumi::tuple {kwk::__::base_t<n> {}};
                                   else return kumi::tuple<> {};
                                  })
@@ -294,7 +294,7 @@ namespace kwk
     // route that fills a new region from a collection callable.
     template<typename Bag>
     inline constexpr bool collection_table_of =
-        owns_region_of<Bag> && decltype(get<pipeline>(std::declval<Bag const&>()))::has_value;
+        owns_region_of<Bag> && decltype(get<accessor>(std::declval<Bag const&>()))::has_value;
 
     // Function-backed: the callable is the value sink, except for a `collection_table_of`, whose
     // new region is the flat fill of the source's callable.
@@ -416,10 +416,10 @@ namespace kwk
       requires kwk::__::collection_like<std::remove_cvref_t<ColRef>>
     [[nodiscard]] constexpr auto rebased_value_source(ColRef&& col, kwk::config::position_type off)
     {
-      using Col    = std::remove_cvref_t<ColRef>;
-      using kind_t = source_components<Col>::kind_t;
+      using Col          = std::remove_cvref_t<ColRef>;
+      using element_type = source_components<Col>::element_type;
 
-      if constexpr(!Rebase || kumi::concepts::product_type<kind_t>) return kumi::tuple<> {};
+      if constexpr(!Rebase || kumi::concepts::product_type<element_type>) return kumi::tuple<> {};
       else if constexpr(kwk::__::collection_function_backed_v<Col>)
         return kumi::tuple {
             kwk::callable = __::offset_callable<std::remove_cvref_t<decltype(col->generator())>> {
@@ -429,7 +429,7 @@ namespace kwk
       {
         // The re-point, in the collection's own byte geometry : the element-size walk (a leaf-only
         // kind — a uniform space or a field view — paces its own element).
-        auto const shift = static_cast<std::size_t>(off) * sizeof(kind_t);
+        auto const shift = static_cast<std::size_t>(off) * sizeof(element_type);
         return kumi::tuple {kwk::__::pointer_option {col->storage().data() + shift}};
       }
     }
@@ -453,7 +453,7 @@ namespace kwk
     //==================================================================================================================
     template<collection_like Col> constexpr std::size_t first_slot(Col const& col)
     {
-      return kwk::__::slot_at<typename source_components<Col>::kind_t>(
+      return kwk::__::slot_at<typename source_components<Col>::element_type>(
           col->region().levels(), col->topology().template offset<0>());
     }
 
@@ -486,11 +486,11 @@ namespace kwk
     [[nodiscard]] constexpr auto rebased_product_bundle(ColRef&&                   col,
                                                         kwk::config::position_type off)
     {
-      using Col    = std::remove_cvref_t<ColRef>;
-      using kind_t = source_components<Col>::kind_t;
-      using topo_t = source_components<Col>::topo_t;
+      using Col           = std::remove_cvref_t<ColRef>;
+      using element_type  = source_components<Col>::element_type;
+      using topology_type = source_components<Col>::topology_type;
 
-      if constexpr(!kumi::concepts::product_type<kind_t> || OwnsRegion ||
+      if constexpr(!kumi::concepts::product_type<element_type> || OwnsRegion ||
                    kwk::__::collection_function_backed_v<Col>)
         return kumi::tuple<> {};
       else if constexpr(!Rebase) return kumi::tuple {topology = col->topology()};
@@ -500,18 +500,19 @@ namespace kwk
         auto const  shift = [ & ]<std::size_t I>(kumi::index_t<I>)
         {
           auto const to = [ & ](std::size_t slot)
-          { return col->region().template step<kind_t, I>(slot); };
+          { return col->region().template step<element_type, I>(slot); };
           if constexpr(kwk::__::linear_region_v<Col>) return to(off);
           else return to(first_slot(col) + off) - to(first_slot(col));
         };
         return [ & ]<std::size_t... I>(std::index_sequence<I...>)
         {
-          using view_t = kwk::bundle<kind_t,
-                                     kwk::interleaving_t<topo_t>,
-                                     __::fiber_t<kumi::element_t<I, kwk::leaves_t<kind_t>>>...>;
+          using view_t =
+              kwk::bundle<element_type,
+                          kwk::interleaving_t<topology_type>,
+                          __::fiber_t<kumi::element_t<I, kwk::leaves_t<element_type>>>...>;
           return kumi::tuple {topology =
                                   view_t {(topo.template offset<I>() + shift(kumi::index<I>))...}};
-        }(std::make_index_sequence<kwk::__::leaf_count_v<kind_t>> {});
+        }(std::make_index_sequence<kwk::__::leaf_count_v<element_type>> {});
       }
     }
 
@@ -590,7 +591,7 @@ namespace kwk
     collection_transform(ColRef&& col, User const&, Merged const& merged)
     {
       using Col                  = std::remove_cvref_t<ColRef>;
-      using shape_t              = source_components<Col>::shape_t;
+      using shape_type           = source_components<Col>::shape_type;
       constexpr bool owns_region = owns_region_of<Merged>;
       constexpr bool rebase = decltype(get<kwk::offset>(std::declval<Merged const&>()))::has_value;
       auto const     off    = rebase_offset_of(merged);
@@ -609,7 +610,7 @@ namespace kwk
       constexpr bool stride_drop =
           decltype(get<kwk::of_shape>(std::declval<User const&>()))::has_value &&
           !decltype(get<kwk::of_stride>(std::declval<User const&>()))::has_value &&
-          !std::is_same_v<merged_shp_t, shape_t>;
+          !std::is_same_v<merged_shp_t, shape_type>;
       if constexpr(stride_drop) return strip_fields<stride_id>(out);
       else return out;
     }
@@ -732,11 +733,11 @@ namespace kwk
     template<collection_like Col, typename User, typename Bag>
     constexpr void check_collection_init(Col const& col, User const& user, Bag const& bag)
     {
-      using kind_t              = source_components<Col>::kind_t;
-      using shape_t             = source_components<Col>::shape_t;
-      using order_t             = source_components<Col>::order_t;
-      using acc_t               = source_components<Col>::acc_t;
-      constexpr bool is_product = kumi::concepts::product_type<kind_t>;
+      using element_type        = source_components<Col>::element_type;
+      using shape_type          = source_components<Col>::shape_type;
+      using order_type          = source_components<Col>::order_type;
+      using accessor_type       = source_components<Col>::accessor_type;
+      constexpr bool is_product = kumi::concepts::product_type<element_type>;
       constexpr bool rebase     = decltype(get<kwk::offset>(std::declval<Bag const&>()))::has_value;
       constexpr bool owns_region = owns_region_of<Bag>;
       auto const     off         = rebase_offset_of(bag);
@@ -759,7 +760,7 @@ namespace kwk
       // not the source's curve restricted to the slice, and the finder maps keys into the
       // source's full flat space — a re-based window would resolve keys past its own region.
       static_assert(
-          !(rebase && acc_t::parametric_sink),
+          !(rebase && accessor_type::parametric_sink),
           "[KIWAKU] - a parametric source cannot be re-based : the curve over a sub-region "
           "is not the source's curve restricted to the slice");
       static_assert(
@@ -781,7 +782,7 @@ namespace kwk
       if constexpr(decltype(get<kwk::kind>(std::declval<User const&>()))::has_value)
       {
         using user_kind_t = std::remove_cvref_t<decltype(get<kwk::kind>(user).value)>::element_type;
-        static_assert(std::is_same_v<user_kind_t, kind_t>,
+        static_assert(std::is_same_v<user_kind_t, element_type>,
                       "[KIWAKU] - the collection source's kind is fixed : kwk::as<...> over a "
                       "collection must name the source's element type");
       }
@@ -793,7 +794,7 @@ namespace kwk
       {
         using user_order_t = std::remove_cvref_t<decltype(get<kwk::storage_order>(user).value)>;
         static_assert(
-            std::is_same_v<user_order_t, order_t>,
+            std::is_same_v<user_order_t, order_type>,
             "[KIWAKU] - the collection source's storage order is fixed : a view / table over "
             "a collection borrows the source's order");
       }
@@ -807,10 +808,11 @@ namespace kwk
                    !decltype(get<kwk::of_stride>(std::declval<User const&>()))::has_value)
       {
         using user_shp_t         = std::remove_cvref_t<decltype(get<kwk::of_shape>(user).value)>;
-        using flat_shape_t       = decltype(kumi::flatten_all(std::declval<shape_t const&>()));
-        constexpr bool flat_base = kumi::size_v<shape_t> == kumi::size_v<flat_shape_t>;
+        using flat_shape_t       = decltype(kumi::flatten_all(std::declval<shape_type const&>()));
+        constexpr bool flat_base = kumi::size_v<shape_type> == kumi::size_v<flat_shape_t>;
         static_assert(
-            std::is_same_v<user_shp_t, shape_t> || (flat_base && !acc_t::parametric_sink),
+            std::is_same_v<user_shp_t, shape_type> ||
+                (flat_base && !accessor_type::parametric_sink),
             "[KIWAKU] - a reshape over a collection source needs a flat base (no tiles, no "
             "per-field fibers)");
       }
@@ -844,7 +846,7 @@ namespace kwk
         // always carries the resolved of_shape, so this reads the effective, not the user's, type).
         using merged_shp_t =
             std::remove_cvref_t<decltype(get<kwk::of_shape>(std::declval<Bag const&>()).value)>;
-        constexpr bool reshaped = !std::is_same_v<merged_shp_t, shape_t>;
+        constexpr bool reshaped = !std::is_same_v<merged_shp_t, shape_type>;
         KIWAKU_ASSUME(
             !((reshaped || (!is_product && off != 0)) && non_canonical),
             "[KIWAKU] - a re-shape or an offset over a strided (non-canonical) source is refused : "
@@ -1405,9 +1407,10 @@ namespace kwk
                collection
 
         `make_collection` calls the function and puts its result first in the component pack.
+
         A bag is function-backed when it contains `kwk::callable`, unless it owns its region and
-        contains the pipeline option. The bag of a table built over a generator is such a bag, and
-        that table fills a region of its own from the callable.
+        contains the option `kwk::__::accessor`. The bag of a table built over a generator is such
+        a bag, and that table fills a region of its own from the callable.
 
         Any other bag gives the blob that `make_storage` builds from a byte size. That size is the
         result of `kwk::region_bytes` for an owned region, and 0 for a borrowed one.
@@ -1552,8 +1555,8 @@ namespace kwk
         option of the bag when present, and is derived from other options otherwise. A layout is
         always `kwk::layout {shp, stride}`. A topology is taken from `kwk::topology`, or computed by
         `kwk::make_topology` from the shape and the stride. Axes are taken from `kwk::of_axes`, or
-        derived from the shape type. An accessor is taken from the pipeline option, or built by
-        `make_view_accessor` from the bag.
+        derived from the shape type. An accessor is taken from the option `kwk::__::accessor`, or
+        built by `make_view_accessor` from the bag.
 
         A table whose sink follows a space-filling curve, when filled from a source or from a
         collection's callable, must have a scalar kind and a canonical stride, which a
@@ -1583,9 +1586,9 @@ namespace kwk
       layout_part(Bag const& bag, Shp const& shp, Stride const& stride, Order const& order)
       {
         // The view : a carried `pipeline` ?: the bag's addressing stages.
-        auto const accessor =
-            get<pipeline>(bag).or_else([ & ] { return make_view_accessor(bag); }).value;
-        parametric_check<Element, Bag>(accessor, shp, stride, order);
+        auto const acc =
+            get<accessor>(bag).or_else([ & ] { return make_view_accessor(bag); }).value;
+        parametric_check<Element, Bag>(acc, shp, stride, order);
 
         // Topology : a carried `topology` (a view over a product collection / field view) ?:
         // `make_topology` over the embedding : the blocks and the per-leaf origins span its
@@ -1598,9 +1601,7 @@ namespace kwk
         auto space_axes = get<of_axes>(bag).value_or(kwk::__::as_axes_t<Shapetype> {});
         return kumi::tuple {
             kwk::layout {shp, stride},
-            KIWAKU_FWD(bundle),
-            KIWAKU_FWD(space_axes),
-            KIWAKU_FWD(accessor)
+             KIWAKU_FWD(bundle), KIWAKU_FWD(space_axes), KIWAKU_FWD(acc)
         };
       }
 

@@ -232,8 +232,8 @@
 //! are rvalues, such as temporary tables, do not model `kwk::__::borrowable`, and a `kwk::view`
 //! over such a source does not compile.
 //!
-//! `kwk::storage_t<C>` names the type of the blob that collections of type `C` contain, and does
-//! not exist for collections without storage.
+//! `kwk::storage_of_t<C>` names the type of the blob that collections of type `C` contain, and
+//! does not exist for collections without storage.
 //!
 //! The function `report` below prints the size of a collection, then the member `owning` of its
 //! storage type, then 1 if `data()` points inside the collection object. Assigning through the view

@@ -22,8 +22,8 @@ int main()
   auto vf = kwk::view(kwk::source = ref, kwk::shape {5_c}, kwk::fortran_index);
   std::cout << "fortran vf[1] -> " << vf[ 1 ] << ", vf[5] -> " << vf[ 5 ] << "\n";
 
-  // An arbitrary origin via base_index = kumi::index<N> : logical k maps to physical k-N.
-  auto vb = kwk::view(kwk::source = ref, kwk::shape {5_c}, kwk::base_index = kumi::index<2>);
+  // An arbitrary origin via base_index = N_c : logical k maps to physical k-N.
+  auto vb = kwk::view(kwk::source = ref, kwk::shape {5_c}, kwk::base_index = 2_c);
   std::cout << "base=2 vb[2] -> " << vb[ 2 ] << ", vb[4] -> " << vb[ 4 ] << "\n";
 
   // A boundary wraps the physical index after the base shift.

@@ -18,7 +18,7 @@ template<typename C> void report(char const* name, C& c)
   auto const* bytes  = static_cast<std::byte const*>(c->storage().data());
   bool const  inside = !std::less<> {}(bytes, object) && std::less<> {}(bytes, object + sizeof(C));
 
-  std::cout << name << " sizeof " << sizeof(C) << " owning " << kwk::storage_t<C>::owning
+  std::cout << name << " sizeof " << sizeof(C) << " owning " << kwk::storage_of_t<C>::owning
             << " inside " << inside << "\n";
 }
 

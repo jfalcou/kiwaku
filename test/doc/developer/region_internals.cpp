@@ -92,7 +92,7 @@ void linearity_of_a_region()
   static_assert(kwk::__::linear_v<std::remove_cvref_t<decltype(soa->region())>>);
   static_assert(kwk::__::linear_v<std::remove_cvref_t<decltype(aos->region())>>);
   static_assert(!kwk::__::linear_v<std::remove_cvref_t<decltype(aosoa->region())>>);
-  static_assert(kwk::__::linear_v<kwk::storage_t<decltype(aosoa)>>);
+  static_assert(kwk::__::linear_v<kwk::storage_of_t<decltype(aosoa)>>);
   //! [linear_v]
 }
 

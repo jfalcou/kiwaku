@@ -43,7 +43,7 @@ namespace kwk
       Every collection has [axes](@ref kwk_dev_layout_axes) in addition to its layout. The
       [builder](@ref kwk_dev_builder) takes them from the option `kwk::of_axes`, or uses the type
       `as_axes_t` of the shape. For a collection `c` of type `C`, `c->axes()` returns its axes, of
-      type `kwk::axes_t<C>`.
+      type `kwk::axes_of_t<C>`.
 
       The class lists one axis type per flat axis. It is empty and is a product type for `kumi`.
       `get<I>` returns a default-constructed axis of the type at `I`, and `axes()` returns the
