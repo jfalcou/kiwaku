@@ -38,7 +38,8 @@
 //!
 //! - `collection.hpp` defines the class, `kwk::get`, and the tuple protocol.
 //! - `cells.hpp` defines the functions that construct, assign, and destroy the elements of a table.
-//! - `builder.hpp` defines the builder.
+//! - `builder.hpp` defines the builder, and the folder `builder` contains the functions of its
+//!   steps.
 //! - `table.hpp`, `view.hpp`, and `generator.hpp` define the factories.
 //! - `traits.hpp` defines the aliases that name the type of each component, such as
 //!   `kwk::shape_of_t`.

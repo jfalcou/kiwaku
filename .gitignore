@@ -38,6 +38,7 @@
 
 # Potential local build repository
 *build*/
+!include/kiwaku/container/builder/
 Testing/
 .vscode/
 .cache

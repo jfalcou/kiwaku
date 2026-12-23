@@ -39,9 +39,9 @@
 //!
 //! `kiwaku/settings/options.hpp` defines the bag, and `kiwaku/detail/settings.hpp` the type that a
 //! lookup returns. Each option is declared in a header of `kiwaku/settings`, and each source type
-//! in a header of `kiwaku/settings/source`. The builder is implemented in
-//! `kiwaku/container/builder.hpp`, and the factories in `table.hpp`, `view.hpp`, and
-//! `generator.hpp` of the same folder.
+//! in a header of `kiwaku/settings/source`. The factories are implemented in `table.hpp`,
+//! `view.hpp`, and `generator.hpp` of `kiwaku/container`, and the builder in
+//! `kiwaku/container/builder.hpp` and the [headers of its steps](@ref kwk_dev_builder_steps).
 //!
 //! @section kwk_dev_builder_options Options
 //!
@@ -186,7 +186,20 @@
 //! @section kwk_dev_builder_steps Builder steps
 //!
 //! `kwk::builder` is an instance of `kwk::__::builder_t`. The static functions of this class
-//! perform the construction steps.
+//! perform the construction steps, and free functions of `kwk::__` build the components and check
+//! the options. `kiwaku/container/builder.hpp` defines `builder_t`, and the headers of
+//! `kiwaku/container/builder` define the free functions:
+//!
+//! - `topology.hpp` defines `first_slot` and `rebased_product_bundle`, which give the first slot
+//!   and the bundle of a view over a collection of records.
+//! - `source.hpp` defines `collection_transform`, which derives the options of a view over a
+//!   collection, and `populate_region`, which constructs the elements of a new table.
+//! - `checks.hpp` defines the functions that check the options, such as `check_collection_init`,
+//!   `check_finder`, and `parametric_check`.
+//! - `storage.hpp` defines `storage_part` and `region_part`, which build the storage and the
+//!   region.
+//! - `accessor.hpp` defines `layout_part` and `placement_part`, which build the layout, the
+//!   topology, the axes, the accessor, and the placement.
 //!
 //! @htmlinclude[block] developer/builder-functions.svg
 //!
