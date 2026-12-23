@@ -126,9 +126,9 @@ TTS_CASE("Curve : the place of a slice by constants takes no storage")
 {
   auto ref = numbers();
   auto t   = kwk::table(kwk::source = ref, kwk::shape {4_c, 4_c}, kwk::traversal = kwk::morton);
-  using position_t = kwk::config::position_type;
+  using index_t = kwk::config::index_type;
 
-  auto fixed       = t[ kwk::slicer {2_c, 4_c, 1_c}, kwk::slicer {1_c, 3_c, 1_c} ];
+  auto fixed    = t[ kwk::slicer {2_c, 4_c, 1_c}, kwk::slicer {1_c, 3_c, 1_c} ];
   TTS_CONSTEXPR_EQUAL(std::is_empty_v<std::remove_cvref_t<decltype(fixed->placement())>>, true);
   TTS_EQUAL(misplaced(fixed, t, 2, 1, 1, 1), std::size_t {0});
 
@@ -137,11 +137,25 @@ TTS_CASE("Curve : the place of a slice by constants takes no storage")
   TTS_EQUAL(misplaced(inner, t, 2, 1, 1, 1), std::size_t {0});
 
   auto mixed = t[ kwk::slicer {2_c, 4_c, 1_c}, kwk::slicer {1, 3, 1} ];
-  TTS_EQUAL(sizeof(mixed->placement()), 2 * sizeof(position_t));
+  TTS_EQUAL(sizeof(mixed->placement()), 2 * sizeof(index_t));
   TTS_EQUAL(misplaced(mixed, t, 2, 1, 1, 1), std::size_t {0});
 
   auto dynamic = t[ kwk::slicer {2, 4, 1}, kwk::slicer {1, 3, 1} ];
-  TTS_EQUAL(sizeof(dynamic->placement()), 4 * sizeof(position_t));
+  TTS_EQUAL(sizeof(dynamic->placement()), 4 * sizeof(index_t));
+};
+
+TTS_CASE("A curve slice's placement stores a negative step as a negative number")
+{
+  auto ref     = numbers();
+  auto t       = kwk::table(kwk::source = ref, kwk::shape {4_c, 4_c}, kwk::traversal = kwk::morton);
+
+  auto fixed   = t[ kwk::slicer {3_c, 0_c, kwk::fixed<-1>}, kwk::slicer {0_c, 4_c, 1_c} ];
+  auto dynamic = t[ kwk::slicer {3, 0, -1}, kwk::slicer {0, 4, 1} ];
+
+  TTS_EXPECT(fixed->placement().template step<0>() < 0);
+  TTS_EXPECT(dynamic->placement().template step<0>() < 0);
+  TTS_TYPE_IS(decltype(dynamic->placement().template step<0>()), kwk::config::index_type);
+  TTS_EXPECT((&dynamic[ 2, 3 ] == &t[ 1, 3 ]));
 };
 
 TTS_CASE("Curve : a slice of a nested shape has one step per flat axis")

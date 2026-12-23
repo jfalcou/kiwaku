@@ -118,7 +118,7 @@ void coordinate_of_a_slice()
   auto s = m[ kwk::slicer {2_c, 4_c, 1_c}, kwk::slicer {1, 3, 1} ];
 
   static_assert(std::is_empty_v<decltype(kwk::__::as_coordinate(2_c))>);
-  static_assert(std::same_as<decltype(kwk::__::as_coordinate(1)), kwk::config::position_type>);
+  static_assert(std::same_as<decltype(kwk::__::as_coordinate(1)), kwk::config::index_type>);
   static_assert(kwk::__::as_coordinate(2_c) == 2_c && s->placement().start<0>() == 2_c);
   expect(kwk::__::as_coordinate(1) == s->placement().start<1>());
   //! [as_coordinate]
@@ -176,7 +176,7 @@ void positions_of_a_slice()
   auto s = m[ kwk::slicer {2, 4, 1}, kwk::slicer {1, 3, 1} ];
   auto c = m[ kwk::slicer {2_c, 4_c, 1_c}, kwk::slicer {1_c, 3_c, 1_c} ];
 
-  static_assert(sizeof(s->placement()) == 4 * sizeof(kwk::config::position_type));
+  static_assert(sizeof(s->placement()) == 4 * sizeof(kwk::config::index_type));
   static_assert(std::is_empty_v<std::remove_cvref_t<decltype(c->placement())>>);
   static_assert(c->placement().global(kumi::tuple {1, 0}) == kumi::tuple {3u, 1u});
   expect(&s[ 1, 0 ] == &m[ 3, 1 ] && &c[ 1, 0 ] == &m[ 3, 1 ]);

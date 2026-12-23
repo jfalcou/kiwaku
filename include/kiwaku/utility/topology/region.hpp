@@ -258,9 +258,9 @@ namespace kwk::__
 
     A [placement](@ref kwk_dev_base_space_placement) coordinate is the start or the step of a view
     along one axis. A compile-time constant gives a `kwk::constant` of its value converted to
-    `std::ptrdiff_t`. That `kwk::constant` takes no storage in the placement. Any other value is
-    converted to `kwk::config::position_type`. `make_placement` calls the function on each start
-    and each step.
+    `kwk::config::index_type`. That `kwk::constant` takes no storage in the placement. Any other
+    value is converted to `kwk::config::index_type`, and a negative step keeps its sign in both
+    cases. `make_placement` calls the function on each start and each step.
 
     @param v the value, an integer or a compile-time constant.
     @return the coordinate.
@@ -272,8 +272,8 @@ namespace kwk::__
   template<typename T> constexpr auto as_coordinate(T const& v) noexcept
   {
     if constexpr(concepts::static_constant<T>)
-      return kwk::constant<static_cast<std::ptrdiff_t>(T::value)> {};
-    else return static_cast<kwk::config::position_type>(v);
+      return kwk::constant<static_cast<kwk::config::index_type>(T::value)> {};
+    else return static_cast<kwk::config::index_type>(v);
   }
 
   //====================================================================================================================
@@ -284,7 +284,7 @@ namespace kwk::__
 
     `placement_t::then` calls the function to add the start of a view to the scaled start of a
     slice. The sum of two `kwk::constant` objects is a `kwk::constant`, which takes no storage in
-    the composed placement. Any other pair is added as two values of `kwk::config::position_type`.
+    the composed placement. Any other pair is added as two values of `kwk::config::index_type`.
 
     @param a the first coordinate.
     @param b the second coordinate.
@@ -297,9 +297,7 @@ namespace kwk::__
   template<typename A, typename B> constexpr auto coordinate_sum(A const& a, B const& b) noexcept
   {
     if constexpr(concepts::static_constant<A> && concepts::static_constant<B>) return a + b;
-    else
-      return static_cast<kwk::config::position_type>(a) +
-             static_cast<kwk::config::position_type>(b);
+    else return static_cast<kwk::config::index_type>(a) + static_cast<kwk::config::index_type>(b);
   }
 
   //====================================================================================================================
@@ -311,7 +309,7 @@ namespace kwk::__
     `placement_t::then` calls the function to scale the start of a slice by the step of a view,
     and to multiply the step of the view by the step of the slice. The product of two
     `kwk::constant` objects is a `kwk::constant`, which takes no storage in the composed
-    placement. Any other pair is multiplied as two values of `kwk::config::position_type`.
+    placement. Any other pair is multiplied as two values of `kwk::config::index_type`.
 
     @param a the first coordinate.
     @param b the second coordinate.
@@ -325,9 +323,7 @@ namespace kwk::__
   constexpr auto coordinate_product(A const& a, B const& b) noexcept
   {
     if constexpr(concepts::static_constant<A> && concepts::static_constant<B>) return a * b;
-    else
-      return static_cast<kwk::config::position_type>(a) *
-             static_cast<kwk::config::position_type>(b);
+    else return static_cast<kwk::config::index_type>(a) * static_cast<kwk::config::index_type>(b);
   }
 
   //====================================================================================================================
@@ -413,10 +409,9 @@ namespace kwk::__
       Each global coordinate is the start of its axis plus the coordinate in `at` times the step
       of its axis.
 
-      The function computes in `kwk::config::position_type`, which is `std::size_t` by default,
-      and an unsigned sum wraps around past the largest value of its type. With a negative step,
-      the result equals the signed result, since a global coordinate lies in the table and is
-      never negative.
+      The function computes in `kwk::config::index_type`, so a negative step gives a smaller
+      coordinate. Each global coordinate lies in the table, and the function converts it to
+      `kwk::config::position_type`.
 
       @param at the 0-based coordinates of an element in the view.
       @return the global coordinates, a `kwk::config::position_type` per flat axis.
@@ -425,13 +420,14 @@ namespace kwk::__
     template<kumi::concepts::product_type Position>
     [[nodiscard]] constexpr auto global(Position const& at) const noexcept
     {
-      using coordinate_t = kwk::config::position_type;
+      using coordinate_t = kwk::config::index_type;
+      using position_t   = kwk::config::position_type;
       auto const flat    = kumi::flatten_all(at);
       return [ & ]<std::size_t... I>(std::index_sequence<I...>)
       {
-        return kumi::tuple {
-            (static_cast<coordinate_t>(start<I>()) + static_cast<coordinate_t>(kumi::get<I>(flat)) *
-                                                         static_cast<coordinate_t>(step<I>()))...};
+        return kumi::tuple {static_cast<position_t>(static_cast<coordinate_t>(start<I>()) +
+                                                    static_cast<coordinate_t>(kumi::get<I>(flat)) *
+                                                        static_cast<coordinate_t>(step<I>()))...};
       }(std::make_index_sequence<coordinate_count> {});
     }
 
