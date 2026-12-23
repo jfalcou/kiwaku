@@ -11,7 +11,7 @@
 using namespace kwk::literals;
 
 // Any type with free allocate(alloc, size, alignment) / deallocate(alloc, ptr) functions is a kwk
-// allocator. The static counter: the builder may work through a copy of the stored allocator.
+// allocator. An allocator is an empty class, so the counter is a static member.
 struct counting_allocator
 {
   static inline std::size_t live = 0;

@@ -68,8 +68,10 @@ namespace kwk::__
     number of bytes that `kwk::region_bytes` computes for a table and 0 for a view.
 
     A bag that owns its region gives a new blob. With `kwk::allocator`, the blob allocator is a
-    default-constructed object of the option's allocator type, never a copy of that option. A
-    static shape with `kwk::allocator = kwk::heap` therefore gives a region on the heap. Without
+    default-constructed object of the option's allocator type, and a static shape with
+    `kwk::allocator = kwk::heap` gives a region on the heap. Two `static_assert` fail for an
+    allocator type that is not an empty class or not default-constructible, since an allocator is
+    stateless. Without
     `kwk::allocator`, the blob allocator is:
       - a `kwk::stack_allocator` if the shape and the stride are static and the region has at
         most `kwk::config::stack_limit()` bytes.
@@ -110,6 +112,9 @@ namespace kwk::__
       if constexpr(has_allocator)
       {
         using A = std::remove_cvref_t<decltype(get<kwk::allocator>(bag).value)>::element_type;
+        static_assert(std::is_empty_v<A>, "[KIWAKU] - an allocator is an empty class");
+        static_assert(std::is_default_constructible_v<A>,
+                      "[KIWAKU] - an allocator is default-constructible");
         return kwk::blob<A> {A {}, byte_size, __::kind_alignment_v<E>};
       }
       else

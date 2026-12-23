@@ -95,9 +95,9 @@
 //!
 //! The option `kwk::allocator = a` only accepts models of the concept, because its `operator=` is
 //! deleted for any other type, so `kwk::allocator = kwk::stack<16, 4>` does not compile. Allocators
-//! are stateless: the builder only reads the option's type `A`, then builds the region's allocator
-//! as `A {}`. `A` is therefore a type whose default-constructed object allocates, which
-//! excludes `kwk::any_allocator`.
+//! are stateless: the builder reads the option's type `A` alone, and builds the region's allocator
+//! as `A {}`. Two `static_assert` of the builder fail for a type `A` that is not an empty class or
+//! not default constructible, such as `kwk::any_allocator`.
 //!
 //! @section kwk_dev_storage_selection Backend selection
 //!
@@ -288,8 +288,8 @@
 //! - both functions take the allocator as `A&` or as `A const&`, since the library calls them on
 //!   the copy that `model_t<A>` stores. The functions of `kwk::heap_allocator` take `A const&`,
 //!   which also accepts the `constexpr` object `kwk::heap`.
-//! - the types are default constructible, because the builder builds the allocator as `A {}`, and
-//!   copy constructible, because `kwk::any_allocator` copies it.
+//! - the types are empty classes and default constructible, because the builder builds the
+//!   allocator as `A {}`, and copy constructible, because `kwk::any_allocator` copies it.
 //!
 //! Each **KIWAKU** allocator has its header in `kiwaku/memory/allocators`, with an include line in
 //! `kiwaku/memory/allocators.hpp`.

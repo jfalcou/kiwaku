@@ -67,6 +67,10 @@ namespace kwk
     @ingroup settings-allocator
     @brief Identifier for the allocator setting for containers
 
+    `kwk::allocator = a` accepts a model of `kwk::concepts::allocator`. A table built with the
+    option allocates through a default-constructed object of the type of `a`. A `static_assert`
+    fails when that type is not an empty class with a default constructor.
+
     ## Example:
     @include doc/allocator.cpp
   **/
