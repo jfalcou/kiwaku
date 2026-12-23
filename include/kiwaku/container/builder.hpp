@@ -249,10 +249,8 @@ namespace kwk
 
         An explicit stride must also pass the [checks](@ref kwk_dev_builder_checks) on negative
         steps and on a [cosize](@ref kwk_dev_layout_measures) outside `kwk::config::size_type`,
-        which run at compile time when their values are static. The cosize check takes the cosize
-        of an empty shape as 0 when the bag has `kwk::offset`, since a slice of a collection can be
-        empty under any stride. Without `kwk::offset`, the check fails for an empty shape whose
-        cosize is negative.
+        which run at compile time when their values are static. An empty shape has a cosize of
+        0, so it passes the cosize check under any stride.
 
         When the explicit stride is not canonical, a `KIWAKU_ASSUME` fails if two positions share
         one slot. The function finds such positions by marking every slot in a buffer from
@@ -299,14 +297,11 @@ namespace kwk
                           "[KIWAKU] - an explicit of_stride step is a count of flat elements, not "
                           "a negative offset");
 
-          constexpr bool window = decltype(get<kwk::offset>(std::declval<Bag const&>()))::has_value;
-          constexpr auto span_of = [](auto const& e, auto const& s)
-          { return window && kwk::empty_domain(e) ? std::int64_t {0} : embedding_cosize(e, s); };
-          auto const wide = span_of(shp, stride);
+          auto const wide = embedding_cosize(shp, stride);
           if constexpr(kwk::concepts::fully_static<stridetype> &&
                        kwk::concepts::fully_static<shp_t>)
           {
-            constexpr auto span = span_of(shp_t {}, stridetype {});
+            constexpr auto span = embedding_cosize(shp_t {}, stridetype {});
             static_assert(embedding_cosize_in_domain(span),
                           "[KIWAKU] - an explicit of_stride's cosize over the shape leaves the "
                           "layout's size domain");

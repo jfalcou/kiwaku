@@ -324,6 +324,8 @@
 //!   C(e, s) = 1 + \sum_i (e_i - 1)\,s_i.
 //! \f]
 //!
+//! A shape with an extent equal to 0 has no element, and its cosize is 0 whatever the stride.
+//!
 //! The stride \f$(5, 1)\f$ has the cosize \f$1 + 5 + 2 = 8\f$ for the shape \f$(2, 3)\f$.
 //!
 //! | Condition | Check | Message | Call that fails |

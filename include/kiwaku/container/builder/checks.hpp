@@ -125,14 +125,14 @@ namespace kwk::__
     @ingroup kiwaku_developer_builder
     @brief Computes the cosize of a stride over a shape as a `std::int64_t`
 
-    A wildcard step counts as 0 in the [cosize](@ref kwk_dev_layout_measures). A term larger
-    than the largest `std::int64_t` is replaced by that value, and a partial sum outside the type
-    by its nearest bound. `embedding_cosize_in_domain` returns `false` for a result equal to the
-    largest `std::int64_t`, and the cosize check of `fold_stride` fails.
+    A wildcard step counts as 0 in the [cosize](@ref kwk_dev_layout_measures), and a shape with
+    an extent equal to 0 has the cosize 0. A term larger than the largest `std::int64_t` is
+    replaced by that value, and so is a sum past it. `embedding_cosize_in_domain` returns `false`
+    for a result equal to the largest `std::int64_t`, and the cosize check of `fold_stride` fails.
 
     @param shp the shape.
     @param stride the stride.
-    @return the cosize, or a bound of `std::int64_t` when the cosize is past it.
+    @return the cosize, or the largest `std::int64_t` when the cosize exceeds it.
 
     ## Example:
     @snippet{trimleft} doc/developer/builder_internals.cpp embedding_cosize
@@ -158,15 +158,12 @@ namespace kwk::__
     {
       if(term > 0 && acc > std::numeric_limits<std::int64_t>::max() - term)
         return std::numeric_limits<std::int64_t>::max();
-      if(term < 0 && acc < std::numeric_limits<std::int64_t>::min() - term)
-        return std::numeric_limits<std::int64_t>::min();
       return acc + term;
     };
-    return kumi::inner_product(kumi::map(widen, kumi::flatten_all(shp)),
-                               kumi::map(widen, kumi::flatten_all(stride)),
-                               std::int64_t {1},
-                               sum,
-                               prod);
+    auto const extents = kumi::map(widen, kumi::flatten_all(shp));
+    if(kumi::any_of(extents, [](std::int64_t e) { return e == 0; })) return std::int64_t {0};
+    return kumi::inner_product(
+        extents, kumi::map(widen, kumi::flatten_all(stride)), std::int64_t {1}, sum, prod);
   }
 
   //====================================================================================================================

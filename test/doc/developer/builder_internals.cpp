@@ -333,6 +333,7 @@ void cosize_of_a_stride()
 
   static_assert(kwk::__::embedding_cosize(kwk::shape {2_c, 3_c}, kwk::stride {5_c, 1_c}) == 8);
   static_assert(wide == std::numeric_limits<std::int64_t>::max());
+  static_assert(kwk::__::embedding_cosize(kwk::shape {3, 0}, kwk::stride {huge, 1}) == 0);
   //! [embedding_cosize]
 
   //! [embedding_cosize_in_domain]
