@@ -502,8 +502,8 @@ namespace kwk::__
         constexpr bool gen_fill = collection_table_of<Bag> && decltype(gen_opt)::has_value;
         if constexpr(gen_fill)
         {
-          auto const gen    = gen_opt.value.generator();
-          auto const reader = [ gen, stride ](auto const& pos)
+          auto&      gen    = gen_opt.value.generator();
+          auto const reader = [ &gen, stride ](auto const& pos)
           {
             auto const slot = __::positioned_dot(pos, stride);
             return gen(static_cast<kwk::config::position_type>(slot));

@@ -217,7 +217,7 @@ void callable_of_a_view_at_an_offset()
   auto v               = kwk::view(kwk::source = g, kwk::offset = 3, kwk::shape {4_c});
 
   static_assert(shifted_t {twice, 3}(1) == twice(4));
-  static_assert(std::same_as<decltype(v->generator()), shifted_t>);
+  static_assert(std::same_as<decltype(v->generator()), shifted_t&>);
   expect(v[ 1 ] == g[ 4 ]);
   //! [offset_callable]
 }

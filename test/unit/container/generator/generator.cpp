@@ -106,7 +106,7 @@ TTS_CASE("Generator : a generator table never allocates storage")
   // No `->storage()` exists for a function-backed space; instead the backing callable terminal is
   // exposed through `->generator()` (returning the exact callable the table was built from).
   TTS_EXPECT_NOT_COMPILES(t, { t->storage(); });
-  TTS_TYPE_IS(decltype(t->generator()), std::remove_cvref_t<decltype(one)>);
+  TTS_TYPE_IS(decltype(t->generator()), std::remove_cvref_t<decltype(one)>&);
   TTS_EQUAL(t[ 0 ], 1.0);
   TTS_EQUAL(t[ 3 ], 1.0);
 };
@@ -115,7 +115,7 @@ TTS_CASE("Generator : the callable is the collection's value sink (reads resolve
 {
   auto t = kwk::generator(flat_index, kwk::shape {4_c});
 
-  TTS_TYPE_IS(decltype(t->generator()), std::remove_cvref_t<decltype(flat_index)>);
+  TTS_TYPE_IS(decltype(t->generator()), std::remove_cvref_t<decltype(flat_index)>&);
   TTS_EQUAL(t[ 0 ], 0);
   TTS_EQUAL(t[ 3 ], 3);
 };
@@ -232,6 +232,57 @@ TTS_CASE("Generator : a sub-view keeps the parent's kind, value type and callabl
 
   // The packed terminal is the offset-carrying re-wrap of the parent's callable, and it still
   // opts into the generator role.
-  TTS_TYPE_IS(decltype(s->generator()), offset_callable<std::remove_cvref_t<decltype(ramp_float)>>);
-  TTS_CONSTEXPR_EQUAL(kwk::is_generator_v<decltype(s->generator())>, true);
+  TTS_TYPE_IS(decltype(s->generator()),
+              offset_callable<std::remove_cvref_t<decltype(ramp_float)>>&);
+  TTS_CONSTEXPR_EQUAL(kwk::is_generator_v<std::remove_cvref_t<decltype(s->generator())>>, true);
+};
+
+int twice_of(kwk::config::position_type i) { return 2 * static_cast<int>(i); }
+
+struct final_ramp final
+{
+  constexpr int operator()(kwk::config::position_type i) const { return static_cast<int>(i) + 10; }
+};
+
+TTS_CASE("kwk::generator accepts a function, a function pointer, and a final class")
+{
+  auto f = kwk::generator(twice_of, kwk::shape {4_c});
+  auto p = kwk::generator(&twice_of, kwk::shape {4_c});
+  auto c = kwk::generator(final_ramp {}, kwk::shape {4_c});
+
+  TTS_EQUAL(f[ 3 ], 6);
+  TTS_EQUAL(p[ 2 ], 4);
+  TTS_EQUAL(c[ 1 ], 11);
+};
+
+TTS_CASE("A generator calls one mutable callable, whose state persists across reads")
+{
+  int  n = 0;
+  auto g = kwk::generator([ n ](kwk::config::position_type) mutable { return n++; },
+                          kwk::shape {2_c, 3_c});
+
+  TTS_EQUAL((g[ 0, 0 ]), 0);
+  TTS_EQUAL((g[ 0, 0 ]), 1);
+  TTS_EQUAL((g[ 1, 2 ]), 2);
+};
+
+TTS_CASE("A slice of a generator copies its mutable callable when it is built")
+{
+  int  n = 0;
+  auto g = kwk::generator([ n ](kwk::config::position_type) mutable { return n++; },
+                          kwk::shape {2_c, 3_c});
+
+  TTS_EQUAL((g[ 0, 0 ]), 0);
+  auto row = g[ 1 ];
+  TTS_EQUAL(row[ 0 ], 1);
+  TTS_EQUAL(row[ 2 ], 2);
+  TTS_EQUAL((g[ 0, 0 ]), 1);
+};
+
+TTS_CASE("sizeof of a generator over a stateless callable equals sizeof of its dynamic shape")
+{
+  auto n = kwk::config::size_type {4};
+  auto g = kwk::generator([](kwk::config::position_type i) { return 2 * i; }, kwk::shape {n});
+
+  TTS_EQUAL(sizeof(g), sizeof(kwk::shape {n}));
 };

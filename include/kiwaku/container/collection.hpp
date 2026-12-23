@@ -156,18 +156,10 @@ namespace kwk
       }
     } properties;
 
-    // Copies the packed generator out of the option and calls it ; the copy is probed through the
-    // standard trait (a by-value return gives a conservatively false nothrow specification).
     static constexpr bool generator_nothrow() noexcept
     {
       if constexpr(kwk::__::collection_function_backed_v<collection>)
-      {
-        using C = std::remove_cvref_t<decltype(std::declval<collection&>()->generator())>;
-        // Probe the exact index the read hands the terminal, so a type-sensitive callable
-        // reports the throwability of the call the path actually makes.
-        return std::is_nothrow_copy_constructible_v<C> &&
-               noexcept(std::declval<C&&>()(kwk::config::position_type {0}));
-      }
+        return noexcept(std::declval<collection&>()->generator()(kwk::config::position_type {0}));
       else return true;
     }
 
