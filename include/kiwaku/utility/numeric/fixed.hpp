@@ -178,8 +178,11 @@ namespace kwk
       @ingroup numeric-utility
       @brief User-defined literal suffix for a compile-time constant
 
-      `123_c` is `kwk::fixed<123>`, where 123 is the `std::uint64_t` that the decimal digits give.
-      `kwk::fixed<123>` is an object of `kwk::constant<123>`.
+      `123_c` is `kwk::fixed<123>`, where 123 is the `std::uint64_t` value of the literal.
+      `kwk::fixed<123>` is an object of `kwk::constant<123>`. The literal takes digit separators
+      and the prefixes of a hexadecimal, binary, or octal literal, so `2'000_c` is
+      `kwk::fixed<2000>` and `0x10_c` is `kwk::fixed<16>`. A literal that does not fit in
+      `std::uint64_t` does not compile.
 
       @return the compile-time constant.
       @related kwk::constant
@@ -187,7 +190,7 @@ namespace kwk
     //====================================================================================================================
     template<char... c> KIWAKU_ABI constexpr auto operator""_c() noexcept
     {
-      return fixed<__::b10<c...>()>;
+      return fixed<__::literal_value<c...>()>;
     }
   }
 }

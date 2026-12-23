@@ -497,13 +497,13 @@ namespace kwk
 
       `4_D` is a shape of 4 run-time extents, each 0, so its `size()` is 0.
 
-      @return a `kwk::shape` whose rank is the number of `c` digits and whose every dimension is
+      @return a `kwk::shape` whose rank is the value of the literal and whose every dimension is
       `kwk::_` (fully dynamic).
     **/
     //====================================================================================================================
     template<char... c> inline constexpr auto operator""_D() noexcept
     {
-      return kwk::__::make_shape(std::make_index_sequence<kwk::__::b10<c...>()> {});
+      return kwk::__::make_shape(std::make_index_sequence<kwk::__::literal_value<c...>()> {});
     }
   }
 }
