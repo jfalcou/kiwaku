@@ -11,6 +11,11 @@
 #include <kiwaku/traits.hpp>
 #include <kiwaku/concepts.hpp>
 
+#include <compare>
+#include <concepts>
+#include <cstdint>
+#include <type_traits>
+
 namespace kwk
 {
   //====================================================================================================================
@@ -98,7 +103,12 @@ namespace kwk
       return static_cast<T>(num()) / static_cast<T>(denom());
     }
 
-    KIWAKU_ABI constexpr auto operator-() const noexcept { return kwk::ratio {-num(), denom()}; }
+    KIWAKU_ABI constexpr auto operator-() const noexcept
+    {
+      if constexpr(std::unsigned_integral<N>)
+        return kwk::ratio {-static_cast<std::intmax_t>(num()), denom()};
+      else return kwk::ratio {-num(), denom()};
+    }
 
     KIWAKU_ABI constexpr auto operator+() const noexcept { return *this; }
 

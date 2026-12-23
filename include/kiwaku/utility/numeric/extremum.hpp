@@ -190,9 +190,17 @@ namespace kwk
       return (n * factor() + offset()) / divisor();
     }
 
+    //================================================================================================================
+    /**
+      @brief Negates the affine mapping
+
+      @return the extremum `(n * -factor - offset) / divisor`, so `(-(kwk::end - 2))(10)`
+              returns -8.
+    **/
+    //================================================================================================================
     KIWAKU_ABI constexpr auto operator-() const noexcept
     {
-      return kwk::extremum {offset(), -ratio()};
+      return kwk::extremum {-__::signed_operand(offset()), -ratio()};
     }
 
     KIWAKU_ABI constexpr auto operator+() const noexcept { return *this; }
@@ -233,14 +241,40 @@ namespace kwk
       };
     }
 
+    //================================================================================================================
+    /**
+      @brief Writes the affine mapping as a formula of `end`
+
+      The formula has the signs and the parentheses of the computed function:
+        - `kwk::end - 2` prints as `end - 2`.
+        - `(kwk::end - 2) / 2` prints as `(end - 2) / 2`.
+        - `kwk::begin` prints as `0`.
+
+      @param os the output stream.
+      @param t the extremum to write.
+      @return `os`.
+    **/
+    //================================================================================================================
     template<typename CharT, typename Traits>
     friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                          extremum                           t)
     {
-      if(t.factor() != 1) os << t.factor() << " * end";
-      else os << "end";
-      if(t.divisor() != 1) os << '/' << t.divisor();
-      if(t.offset() != 0) os << t.offset();
+      auto const factor  = static_cast<std::intmax_t>(t.factor());
+      auto const offset  = static_cast<std::intmax_t>(t.offset());
+      auto const divisor = static_cast<std::intmax_t>(t.divisor());
+      bool const grouped = divisor != 1 && factor != 0 && offset != 0;
+
+      if(grouped) os << '(';
+      if(factor == 0) os << offset;
+      else
+      {
+        if(factor != 1) os << factor << " * ";
+        os << "end";
+        if(offset > 0) os << " + " << offset;
+        else if(offset < 0) os << " - " << -offset;
+      }
+      if(grouped) os << ')';
+      if(divisor != 1) os << " / " << divisor;
       return os;
     }
   };
