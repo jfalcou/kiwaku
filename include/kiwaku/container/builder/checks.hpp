@@ -335,12 +335,12 @@ namespace kwk::__
 
     constexpr bool placed_source = requires { col->placement(); };
     static_assert(!(owns_region && placed_source),
-                  "[KIWAKU] - a slice of a collection read along a curve cannot be a table "
+                  "[KIWAKU] - a part of a collection read along a curve cannot be a table "
                   "source");
     static_assert(!(placed_source &&
                     decltype(get<kwk::of_shape>(std::declval<User const&>()))::has_value &&
                     !decltype(get<kwk::__::placed>(std::declval<User const&>()))::has_value),
-                  "[KIWAKU] - a shape cannot be given with a source that is a slice of a "
+                  "[KIWAKU] - a shape cannot be given with a source that is a part of a "
                   "collection read along a curve");
 
     if constexpr(decltype(get<kwk::kind>(std::declval<User const&>()))::has_value)
