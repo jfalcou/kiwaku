@@ -164,8 +164,6 @@ namespace kwk::__
     and a `static_assert` requires `whole_record_v` for a source that is a pointer to records.
 
     @tparam Element the collection kind.
-    @tparam Shapetype the shape type.
-    @tparam Stridetype the stride type.
     @tparam Ordert the storage order type.
     @param bag the bag.
     @param shp the shape.
@@ -178,8 +176,6 @@ namespace kwk::__
   **/
   //====================================================================================================================
   template<typename Element,
-           typename Shapetype,
-           typename Stridetype,
            typename Ordert,
            typename Bag,
            typename Shp,
@@ -211,7 +207,7 @@ namespace kwk::__
 
       auto const byte_size =
           owns_region ? kwk::region_bytes<Element, Ordert>(shp, stride) : std::size_t {0};
-      return kumi::tuple {make_storage<Element, Shapetype, Stridetype, Ordert>(bag, byte_size)};
+      return kumi::tuple {make_storage<Element, Shp, Stride, Ordert>(bag, byte_size)};
     }
   }
 

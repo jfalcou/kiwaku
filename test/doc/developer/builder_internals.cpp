@@ -701,18 +701,12 @@ void layout_values_of_a_bag()
 void storage_component_of_a_bag()
 {
   //! [storage_part]
-  float data[ 4 ]     = {};
-  auto  twice         = [](kwk::config::position_type k) { return 2 * k; };
-  auto  v             = kwk::view(kwk::source = data, kwk::shape {4_c});
-  using borrow_t      = decltype(v);
-  using view_shape_t  = kwk::shape_of_t<borrow_t>;
-  using view_stride_t = kwk::stride_of_t<borrow_t>;
-  using order_t       = std::remove_cvref_t<decltype(v->order())>;
-  auto part           = [ & ](auto const& bag)
-  {
-    return kwk::__::storage_part<float, view_shape_t, view_stride_t, order_t>(
-        bag, v->shape(), v->stride(), v->topology());
-  };
+  float data[ 4 ] = {};
+  auto  twice     = [](kwk::config::position_type k) { return 2 * k; };
+  auto  v         = kwk::view(kwk::source = data, kwk::shape {4_c});
+  using order_t   = std::remove_cvref_t<decltype(v->order())>;
+  auto part       = [ & ](auto const& bag)
+  { return kwk::__::storage_part<float, order_t>(bag, v->shape(), v->stride(), v->topology()); };
 
   auto storage = part(kwk::options {kwk::__::pointer_option {data}});
   auto none    = part(kwk::options {kwk::callable = twice});
@@ -727,10 +721,9 @@ void layout_components_of_a_bag()
   //! [layout_part]
   auto t        = kwk::table(kwk::shape {2_c, 3_c}, kwk::as<float>(), kwk::clamp);
   using owner_t = decltype(t);
-  using order_t = std::remove_cvref_t<decltype(t->order())>;
 
-  auto parts    = kwk::__::layout_part<float, kwk::shape_of_t<owner_t>, order_t>(
-      kwk::options {kwk::clamp}, t->shape(), t->stride(), t->order());
+  auto parts =
+      kwk::__::layout_part<float>(kwk::options {kwk::clamp}, t->shape(), t->stride(), t->order());
 
   static_assert(std::same_as<std::remove_cvref_t<decltype(kumi::get<0>(parts))>,
                              std::remove_cvref_t<decltype(t->layout())>>);
@@ -782,11 +775,8 @@ void elements_of_a_new_table()
   int  data[ 6 ] = {1, 2, 3, 4, 5, 6};
   auto bag       = kwk::options {kwk::__::pointer_option {data}, kwk::__::deduce_allocator};
   auto out       = kwk::table(kwk::shape {2_c, 3_c}, kwk::as<int>(), kwk::stride {4_c, 1_c});
-  using owner_t  = decltype(out);
-  using order_t  = std::remove_cvref_t<decltype(out->order())>;
 
-  kwk::__::populate_region<int, kwk::shape_of_t<owner_t>, kwk::stride_of_t<owner_t>, order_t>(
-      bag, out->shape(), out->stride(), out->order(), out);
+  kwk::__::populate_region<int>(bag, out->shape(), out->stride(), out->order(), out);
   expect(out[ 1, 0 ] == 4);
   expect(&out[ 1, 0 ] == &kumi::get<0>(kwk::__::cell_refs(out, 4)));
   //! [populate_region]

@@ -445,9 +445,6 @@ namespace kwk::__
     instantiated.
 
     @tparam Element the collection kind.
-    @tparam Shapetype the shape type.
-    @tparam Stridetype the stride type.
-    @tparam Ordert the storage order type.
     @param bag the bag.
     @param shp the shape.
     @param stride the stride.
@@ -460,9 +457,6 @@ namespace kwk::__
   **/
   //====================================================================================================================
   template<typename Element,
-           typename Shapetype,
-           typename Stridetype,
-           typename Ordert,
            typename Bag,
            typename Shp,
            typename Stride,
@@ -475,8 +469,8 @@ namespace kwk::__
                                  Coll&         coll)
   {
     using element_e                = Element;
-    using shapetype                = Shapetype;
-    using stridetype               = Stridetype;
+    using shapetype                = Shp;
+    using stridetype               = Stride;
     auto const     canon           = kwk::to_stride(shp, order);
     auto const     src             = get<kwk::source>(bag);
     auto const     gen_opt         = get<kwk::callable>(bag);

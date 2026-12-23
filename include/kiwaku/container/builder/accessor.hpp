@@ -88,8 +88,6 @@ namespace kwk::__
     `static_assert` and the `KIWAKU_ASSUME` of `parametric_check` enforce.
 
     @tparam Element the collection kind.
-    @tparam Shapetype the shape type.
-    @tparam Ordert the storage order type.
     @param bag the bag.
     @param shp the shape.
     @param stride the stride.
@@ -100,13 +98,7 @@ namespace kwk::__
     @snippet{trimleft} doc/developer/builder_internals.cpp layout_part
   **/
   //====================================================================================================================
-  template<typename Element,
-           typename Shapetype,
-           typename Ordert,
-           typename Bag,
-           typename Shp,
-           typename Stride,
-           typename Order>
+  template<typename Element, typename Bag, typename Shp, typename Stride, typename Order>
   constexpr auto
   layout_part(Bag const& bag, Shp const& shp, Stride const& stride, Order const& order)
   {
@@ -114,9 +106,9 @@ namespace kwk::__
     __::parametric_check<Element, Bag>(acc, shp, stride, order);
 
     auto bundle = get<topology>(bag)
-                      .or_else([ & ] { return kwk::make_topology<Element, Ordert>(shp, stride); })
+                      .or_else([ & ] { return kwk::make_topology<Element, Order>(shp, stride); })
                       .value;
-    auto space_axes = get<of_axes>(bag).value_or(kwk::__::as_axes_t<Shapetype> {});
+    auto space_axes = get<of_axes>(bag).value_or(kwk::__::as_axes_t<Shp> {});
     return kumi::tuple {
         kwk::layout {shp, stride},
          KIWAKU_FWD(bundle), KIWAKU_FWD(space_axes), KIWAKU_FWD(acc)

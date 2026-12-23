@@ -438,17 +438,14 @@ namespace kwk
                                             Stride const& stride,
                                             Order const&  order)
       {
-        using element_e  = typename std::remove_cvref_t<Kind>::element_type;
-        using shapetype  = std::remove_cvref_t<Shp>;
-        using stridetype = std::remove_cvref_t<Stride>;
-        using order_t    = std::remove_cvref_t<Order>;
+        using element_e = typename std::remove_cvref_t<Kind>::element_type;
+        using order_t   = std::remove_cvref_t<Order>;
 
-        auto layout      = __::layout_part<element_e, shapetype, order_t>(bag, shp, stride, order);
-        auto storage     = __::storage_part<element_e, shapetype, stridetype, order_t>(
-            bag, shp, stride, kumi::get<1>(layout));
-        auto       base_space = __::region_part<element_e, order_t>(bag, shp, stride);
-        auto       placement  = __::placement_part(bag);
-        auto const finder     = get<kwk::finder>(bag).as_tuple();
+        auto layout     = __::layout_part<element_e>(bag, shp, stride, order);
+        auto storage = __::storage_part<element_e, order_t>(bag, shp, stride, kumi::get<1>(layout));
+        auto base_space   = __::region_part<element_e, order_t>(bag, shp, stride);
+        auto placement    = __::placement_part(bag);
+        auto const finder = get<kwk::finder>(bag).as_tuple();
         kumi::for_each([ & ](auto const& f) { check_finder(f, shp); }, finder);
         auto const gen      = __::generator_part(bag);
         auto       pack     = kumi::cat(KIWAKU_FWD(storage),
@@ -465,10 +462,7 @@ namespace kwk
         {
           using coll_t        = decltype(kumi::apply(assemble, KIWAKU_FWD(pack)));
           auto const populate = [ & ](coll_t& coll)
-          {
-            __::populate_region<element_e, shapetype, stridetype, order_t>(
-                bag, shp, stride, order, coll);
-          };
+          { __::populate_region<element_e>(bag, shp, stride, order, coll); };
           return kumi::apply([ & ](auto&&... c)
                              { return coll_t {__::populate_t {}, populate, KIWAKU_FWD(c)...}; },
                              KIWAKU_FWD(pack));
