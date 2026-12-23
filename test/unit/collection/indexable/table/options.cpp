@@ -291,17 +291,23 @@ TTS_CASE("of_stride : a cosize past the layout's size domain is rejected")
       char const*);
 };
 
-TTS_CASE("of_stride : an explicit stride over a wildcard extent is rejected")
+TTS_CASE("An explicit stride over a wildcard extent gives an empty table")
 {
   using namespace kwk::literals;
 
-  // A wildcard extent has no positions to embed: it resolves to 0, and a non-canonical step over it
-  // runs the span below its origin.
   std::array<int, 3> ref = {1, 2, 3};
-  TTS_THROW((kwk::table(kwk::source    = ref,
-                        kwk::of_shape  = kwk::shape {kwk::_},
-                        kwk::of_stride = kwk::stride {3_c})),
-            char const*);
+  auto               t   = kwk::table(
+      kwk::source = ref, kwk::of_shape = kwk::shape {kwk::_}, kwk::of_stride = kwk::stride {3_c});
+  TTS_EQUAL(t->size(), 0);
+};
+
+TTS_CASE("kwk::view builds a view whose shape has an empty axis, whatever its strides are")
+{
+  std::array<int, 4> ref = {1, 2, 3, 4};
+  auto               v   = kwk::view(kwk::source    = ref,
+                                     kwk::of_shape  = kwk::shape {3, 0},
+                                     kwk::of_stride = kwk::stride {std::int64_t {1} << 62, 1});
+  TTS_EQUAL(v->size(), 0);
 };
 
 TTS_CASE("of_stride : a parametric table is rejected over a free embedding")

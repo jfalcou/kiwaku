@@ -96,7 +96,8 @@ TTS_CASE("Source : special sources behave as expected")
     auto const& held = kwk::get<kwk::source>(base).value;
     TTS_TYPE_IS(typename std::remove_cvref_t<decltype(held)>::element_type, long);
     TTS_EQUAL(source_pointer(held), md_c_array[ 0 ][ 0 ]);
-    TTS_EQUAL(kwk::get<kwk::of_shape>(base).value, (kwk::shape {30_c, 20_c, 10_c}));
+    TTS_TYPE_IS(std::remove_cvref_t<decltype(kwk::get<kwk::of_shape>(base).value)>,
+                decltype(kwk::shape {10_c, 20_c, 30_c}));
   }
   {
     auto        opt  = kwk::options(kwk::source = md_array);
@@ -104,7 +105,8 @@ TTS_CASE("Source : special sources behave as expected")
     auto const& held = kwk::get<kwk::source>(base).value;
     TTS_TYPE_IS(typename std::remove_cvref_t<decltype(held)>::element_type, long);
     TTS_EQUAL(source_pointer(held), md_array[ 0 ][ 0 ].data());
-    TTS_EQUAL(kwk::get<kwk::of_shape>(base).value, (kwk::shape {30_c, 20_c, 10_c}));
+    TTS_TYPE_IS(std::remove_cvref_t<decltype(kwk::get<kwk::of_shape>(base).value)>,
+                decltype(kwk::shape {10_c, 20_c, 30_c}));
   }
   {
     auto        opt  = kwk::options(kwk::source = ptr);

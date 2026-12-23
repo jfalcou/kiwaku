@@ -75,6 +75,19 @@
 #endif
 
 //======================================================================================================================
+/**
+  @ingroup kiwaku_developer_builder
+  @brief Expands to `[[no_unique_address]]`, or to `[[msvc::no_unique_address]]` under the MSVC ABI,
+         whose compilers ignore the standard attribute
+**/
+//======================================================================================================================
+#if defined(SPY_COMPILER_IS_MSVC) || defined(SPY_COMPILER_IS_CLANGCL)
+#define KIWAKU_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
+#else
+#define KIWAKU_NO_UNIQUE_ADDRESS [[no_unique_address]]
+#endif
+
+//======================================================================================================================
 // KIWAKU_HIDDEN_ABI : functions in namespace detail. Not force-inlined, so they keep a distinct
 // ABI.
 //======================================================================================================================

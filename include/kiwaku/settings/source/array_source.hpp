@@ -47,7 +47,7 @@ namespace kwk::__
     {
     }
 
-    static constexpr auto size = kumi::container_size_v<R>;
+    static constexpr auto size = static_cast<std::size_t>(container_shape_v<R>.size());
 
     template<typename Self>
     constexpr auto&& operator()(this Self&& self, base::identifier_type const&)
@@ -69,6 +69,22 @@ namespace kwk::__
 
   template<kwk::concepts::contiguous_static_range R>
   inline constexpr bool expiring_source_v<array_option<R>> = !std::ranges::borrowed_range<R>;
+
+  //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief True for the source option of an array of arrays, and false for any other type
+
+    @tparam S the source option type.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp nested_array_source_v
+  **/
+  //====================================================================================================================
+  template<typename S> inline constexpr bool nested_array_source_v = false;
+  template<kwk::concepts::contiguous_static_range R>
+  inline constexpr bool nested_array_source_v<array_option<R>> =
+      std::remove_cvref_t<decltype(container_shape_v<R>)>::ndim > 1;
 
   //====================================================================================================================
   /**

@@ -24,8 +24,8 @@
 //! region for it and then fills that region. Any other bag produces a collection that either reads
 //! the source memory or computes each element with the callable.
 //!
-//! Two more overloads of `kwk::table` take an initializer list of one or two levels as their first
-//! argument.
+//! Four more overloads of `kwk::table` take an initializer list of one to four levels as their
+//! first argument.
 //!
 //! With `float data[6]`, the call `kwk::table(kwk::source = data, kwk::shape {2_c, 3_c})` is
 //! processed as follows:
@@ -63,7 +63,7 @@
 //! | `kwk::of_stride` | a product type of steps | `kwk::stride {...}` | the stride | `kwk::to_stride(shape, order)` |
 //! | `kwk::storage_order` | an order of `kwk::order`, or an empty callable | `kwk::order::row_major`, `column_major`, `soa`, `aos`, `aosoa` | the storage order | `kwk::order::row_major` |
 //! | `kwk::kind` | a `kwk::as<T>()` | `kwk::as<T>()`, `kwk::real32`, `kwk::real64`, `kwk::int8` to `kwk::int64`, `kwk::uint8` to `kwk::uint64` | the kind | the kind of the source, else the result type of the callable, else `kwk::real64` |
-//! | `kwk::allocator` | an object whose type models `kwk::concepts::allocator` | | an owning bag, and the type of the allocator of its storage | no allocator |
+//! | `kwk::allocator` | an object whose type models `kwk::concepts::allocator` | | an owning bag, and the allocator of its storage | no allocator |
 //! | `kwk::boundary` | a boundary | `kwk::clamp`, `kwk::wrap`, `kwk::mirror`, `kwk::extend<N>` | the boundary of the accessor | no boundary |
 //! | `kwk::traversal` | a sink | | the sink of the accessor | `kwk::affine` |
 //! | `kwk::continuous` | a quantizer, or a callable | | the continuous stage of the accessor | no continuous stage |
@@ -120,7 +120,7 @@
 //! | Source | Kind | Shape | Pointer |
 //! |--------|------|-------|---------|
 //! | a pointer `T*` | `T` | one extent `kwk::_` | the pointer |
-//! | a C array, a `std::array`, a `std::span<T, N>` | its element type | one extent, the size of its type, stored at run time | the address of its first element |
+//! | a C array, a `std::array`, a `std::span<T, N>` | its element type | one static extent per level, the outer one first | the address of its first element |
 //! | a `std::vector`, a `std::span<T>` | its element type | one extent, its size at run time | its `data()` |
 //! | a `kumi::tuple` of pointers `T0*`, `T1*` | the record `kumi::tuple<T0, T1>` | one extent `kwk::_` | the tuple of pointers |
 //! | an initializer list given to `kwk::table` | the type of its innermost elements | its nesting, computed by the builder | none |
@@ -128,14 +128,13 @@
 //!
 //! An `int[10]` produces the shape \f$(10)\f$, and a `std::vector<int>` of four elements produces
 //! the shape \f$(4)\f$. The list `{1, 2, 3, 4, 5}` produces the shape \f$(5)\f$, and the list
-//! `{{1, 2, 3}, {4, 5, 6}}` produces the shape \f$(2, 3)\f$. Although the extent of an array is a
-//! constant of its type, the base bag still stores it at run time. A table built over a
-//! `float[6]` without a shape therefore has a heap region, and adding `kwk::shape {6_c}` to the
-//! call gives it a static shape.
+//! `{{1, 2, 3}, {4, 5, 6}}` produces the shape \f$(2, 3)\f$. The extents of an array are constants
+//! of its type, so a table built over a `float[6]` without a shape has the static shape
+//! `kwk::shape {6_c}`.
 //!
 //! If the pointee is `const`, the kind is `const` as well and the collection is read-only.
 //!
-//! `preprocess_source` has no specialization for initializer lists. The two overloads of
+//! `preprocess_source` has no specialization for initializer lists. The four overloads of
 //! `kwk::table` build the base bag of a list with `kwk::__::make_il_source`, so a view cannot be
 //! built over a list.
 //!
@@ -278,7 +277,10 @@
 //! If the bag is an owning bag, `make_collection` calls the collection constructor that takes a
 //! `kwk::__::populate_t`. This constructor builds the components and then calls `populate_region`
 //! on the collection. `populate_region` copies the elements of a source in the order of the
-//! table's canonical stride.
+//! table's canonical stride. Instead, a nested initializer list gives the element written at
+//! `[i][j]` to the position \f$(i, j)\f$, whatever the storage order. An array of arrays is read
+//! the same way. A list of records is read the same way when each field's list nests one level per
+//! shape extent.
 //!
 //! Given the canonical stride \f$(c_i)\f$ of the shape and the stride \f$(s_i)\f$ of the table,
 //! `populate_region` stores the element of rank \f$r\f$ in the source at the slot \f$k\f$ of the
@@ -322,12 +324,15 @@
 //!   C(e, s) = 1 + \sum_i (e_i - 1)\,s_i.
 //! \f]
 //!
+//! A shape with an extent equal to 0 has no element, and its cosize is 0 whatever the stride.
+//!
 //! The stride \f$(5, 1)\f$ has the cosize \f$1 + 5 + 2 = 8\f$ for the shape \f$(2, 3)\f$.
 //!
 //! | Condition | Check | Message | Call that fails |
 //! |-----------|-------|---------|-----------------|
 //! | every option has its own identifier | `static_assert` | `Duplicate setting in options definition` | `kwk::table(kwk::shape {2_c}, kwk::shape {3_c})` |
 //! | the source of a bag that contains `kwk::offset` is a collection | `static_assert` | `[KIWAKU] - kwk::offset needs a collection source to anchor against` | `kwk::view(kwk::source = data, kwk::offset = 1)` |
+//! | a bag whose source is not a collection has no `kwk::callable` | `static_assert` | `[KIWAKU] - a collection has one value source: kwk::source and kwk::callable cannot be given together` | `kwk::table(kwk::source = data, kwk::callable = f, kwk::shape {4_c})` |
 //! | the stride has one step per extent | `static_assert` | `[KIWAKU] - an explicit of_stride must carry one step per shape dimension` | `kwk::view(kwk::source = data, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {1_c})` |
 //! | no step is negative | both | `[KIWAKU] - an explicit of_stride step is a count of flat elements, not a negative offset` | `kwk::table(kwk::source = data, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {int(-1), 3_c})` |
 //! | \f$0 \le C(e, s) < 2^{63} - 1\f$, and \f$C(e, s)\f$ is a value of `kwk::config::size_type` | both | `[KIWAKU] - an explicit of_stride's cosize over the shape leaves the layout's size domain` | `kwk::table(kwk::source = data, kwk::shape {2_c, 2_c}, kwk::of_stride = kwk::stride {5000000000000000000LL, 5000000000000000000LL})` |
@@ -335,8 +340,10 @@
 //! | a view over a source of \f$n\f$ elements has \f$C(e, s) \le n\f$ | `KIWAKU_ASSUME` | `[KIWAKU] - the stride's cosize over the shape runs past the source's region` | `kwk::view(kwk::source = data, kwk::shape {2_c, 3_c}, kwk::of_stride = kwk::stride {4_c, 1_c})` over 6 elements |
 //! | a table over a source of \f$n\f$ elements has \f$\prod_i e_i \le n\f$ | `KIWAKU_ASSUME` | `[KIWAKU] - the source's region does not carry the shape's element count` | `kwk::table(kwk::source = data, kwk::shape {2_c, 4_c})` over 6 elements |
 //! | the lists of an initializer list have the same length | `KIWAKU_ASSUME` | `[KIWAKU] - initializer-list source must be rectangular` | `kwk::table({{1, 2, 3}, {4, 5}})` |
-//! | an initializer list has at most two levels | `static_assert` | `[KIWAKU] - initializer-list source is capped at 2 nesting levels (jagged / arbitrary-depth ND is deferred)` | `kwk::table` over a `std::initializer_list` of three levels |
+//! | an initializer list has at most four levels | `static_assert` | `[KIWAKU] - an initializer list given to kwk::table has at most 4 levels` | `kwk::table` over a `std::initializer_list` of five levels |
 //! | an initializer list for a record has one list per field | `KIWAKU_ASSUME` | `[KIWAKU] - initializer-list source field count must match the product kind` | `kwk::table({{1, 2}, {3, 4}, {5, 6}}, kwk::as<kumi::tuple<int, int>>())` |
+//! | an initializer list has at most one level per extent | `static_assert` | `[KIWAKU] - an initializer list has at most one level per extent of the shape` | `kwk::table({{1, 2, 3}, {4, 5, 6}}, kwk::shape {6_c})` |
+//! | each field of a list of records is flat or has one level per extent | `static_assert` | `[KIWAKU] - each field of a list of records is a flat list or has one level per extent of the shape` | a list of records with two levels per field and `kwk::shape {2_c, 2_c, 2_c}` |
 //! | an initializer list has the shape the call gives | `KIWAKU_ASSUME` | `[KIWAKU] - initializer-list source must match the requested shape` | `kwk::table({1, 2, 3, 4, 5, 6}, kwk::shape {2_c, 3_c})` |
 //! | a table of records filled from a source has no curve | `static_assert` | `[KIWAKU] - a table of records read along a curve cannot be filled from a source: the fill follows the canonical walk and the read follows the curve` | `kwk::table({{1, 2, 3, 4}, {5, 6, 7, 8}}, kwk::shape {4_c}, kwk::as<kumi::tuple<int, int>>(), kwk::traversal = kwk::morton)` |
 //! | a table with a curve filled from a source has the canonical stride | `KIWAKU_ASSUME` | `[KIWAKU] - a parametric table cannot be populated over a free embedding : the fill scatters the source to the strided slots, the read is curve-ordered` | `kwk::table(kwk::source = data, kwk::shape {2_c, 2_c}, kwk::traversal = kwk::morton, kwk::of_stride = kwk::stride {4_c, 1_c})` |
@@ -368,7 +375,7 @@
 //! | a shape of another type without a stride, over a nested shape or a curve | `[KIWAKU] - a reshape over a collection source needs a flat base (no tiles, no per-field fibers)` | `kwk::view(kwk::source = c, kwk::shape {12_c})` over the shape `kwk::shape {3_c, kwk::shape {2_c, 2_c}}` |
 //! | `kwk::offset` over a source with a curve | `[KIWAKU] - kwk::offset cannot be given with a source read along a curve: the curve over a part of the region differs from the source's curve` | `kwk::view(kwk::source = c, kwk::offset = 1)` over `kwk::traversal = kwk::morton` |
 //! | `kwk::offset` over a source with a finder | `[KIWAKU] - kwk::offset cannot be given with a source that has a finder: the finder maps its keys to the source's whole region` | `kwk::view(kwk::source = c, kwk::offset = 1, kwk::shape {2_c})` over a `kwk::associative` finder |
-//! | a table over a source with a placement | `[KIWAKU] - a slice of a collection read along a curve cannot be a table source` | `kwk::table(kwk::source = s)` over a slice `s` of a Morton table |
+//! | a table over a source with a placement | `[KIWAKU] - a slice of a collection read along a curve cannot be a table source` | `kwk::table(kwk::source = s)` over a slice `s` of a Morton table, or over a view of `s` |
 //! | `kwk::of_shape` over a source with a placement | `[KIWAKU] - a shape cannot be given with a source that is a slice of a collection read along a curve` | `kwk::view(kwk::source = s, kwk::of_shape = kwk::shape {4_c, 2_c})` over such a slice |
 //!
 //! If `c` has the shape \f$(2, 3)\f$, `kwk::view(kwk::source = c, kwk::shape {3_c, 2_c})` has a

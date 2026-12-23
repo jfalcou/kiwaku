@@ -10,3 +10,4 @@
 
 #include <kiwaku/utility/modifiers/slicer.hpp>
 #include <kiwaku/utility/modifiers/tiler.hpp>
+#include <kiwaku/utility/modifiers/to_slicer.hpp>

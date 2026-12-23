@@ -89,6 +89,29 @@ namespace kwk::__
   }
 
   //====================================================================================================================
+  /**
+    @ingroup kiwaku_developer_builder
+    @brief Returns the element of a nested initializer list at a position, one index per level,
+           whatever the table's storage order
+
+    @tparam I the level at which the walk starts, 0 by default.
+    @param il the list.
+    @param pos the position, a `kumi::tuple` with one index per level.
+    @return a reference to the element.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/options_internals.cpp il_at
+  **/
+  //====================================================================================================================
+  template<std::size_t I = 0, typename E, typename Pos>
+  constexpr auto const& il_at(std::initializer_list<E> const& il, Pos const& pos)
+  {
+    auto const& element = il.begin()[ static_cast<std::size_t>(kumi::get<I>(pos)) ];
+    if constexpr(is_initializer_list_v<E>) return il_at<I + 1>(element, pos);
+    else return element;
+  }
+
+  //====================================================================================================================
   // il_option : the source option behind the braced initializer-list construction.
   //====================================================================================================================
   // Borrows the (rvalue-only) braced list : no materialized buffer, no `preprocess_source` —
@@ -154,9 +177,9 @@ namespace kwk::__
     `shape_of`. That function checks that the list is rectangular, and returns a shape whose
     extents are the list sizes at each nesting level. The builder then removes the axis that
     counts a record's fields. A `static_assert` makes the compilation fail for a list with more
-    than two levels of nesting.
+    than four levels of nesting.
 
-    The two overloads of `kwk::table` that take an initializer list call it, and give the bag to
+    The four overloads of `kwk::table` that take an initializer list call it, and give the bag to
     the builder as the value of `kwk::source`.
 
     @tparam E the element type of the list, a list itself for a nested list.
@@ -169,11 +192,8 @@ namespace kwk::__
   //====================================================================================================================
   template<typename E> auto make_il_source(std::initializer_list<E>&& il)
   {
-    // Rank ceiling : at most 2 nesting levels (2-D table / product-SoA per-field lists) ; deeper ND
-    // deferred.
-    static_assert(il_rank_v<std::initializer_list<E>> <= 2,
-                  "[KIWAKU] - initializer-list source is capped at 2 nesting levels (jagged / "
-                  "arbitrary-depth ND is deferred)");
+    static_assert(il_rank_v<std::initializer_list<E>> <= 4,
+                  "[KIWAKU] - an initializer list given to kwk::table has at most 4 levels");
     return kwk::options {il_option<E> {il}, kwk::kind = kwk::as<il_element_t<E>>()};
   }
 }

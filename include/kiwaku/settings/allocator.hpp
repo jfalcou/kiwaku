@@ -12,6 +12,8 @@
 #include <kiwaku/memory/allocators/allocator.hpp>
 #include <kiwaku/settings/options.hpp>
 
+#include <type_traits>
+
 namespace kwk
 {
   //====================================================================================================================
@@ -28,7 +30,9 @@ namespace kwk
 
     struct allocator_id : kumi::identifier<allocator_id>
     {
-      template<concepts::allocator T> constexpr auto operator=(T const& cnst) const noexcept
+      template<concepts::allocator T>
+      constexpr auto operator=(T const& cnst) const
+          noexcept(std::is_nothrow_copy_constructible_v<T>)
       {
         return allocator_option<T> {cnst};
       }
@@ -66,6 +70,10 @@ namespace kwk
   /**
     @ingroup settings-allocator
     @brief Identifier for the allocator setting for containers
+
+    `kwk::allocator = a` accepts a model of `kwk::concepts::allocator`. A table built with the
+    option allocates through a copy of `a` with its state. A copy of the table copies that
+    allocator. The type of `a` is copy constructible and copy assignable.
 
     ## Example:
     @include doc/allocator.cpp

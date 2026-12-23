@@ -216,7 +216,7 @@ TTS_CASE("Managed table : a table over a function-backed base fills its fresh re
   TTS_EQUAL(v[ 0 ], 0);
   TTS_EQUAL(v[ 3 ], 3);
   TTS_EXPECT_NOT_COMPILES(v, { v->storage(); });
-  TTS_TYPE_IS(decltype(v->generator()), std::remove_const_t<decltype(flat)>);
+  TTS_TYPE_IS(decltype(v->generator()), std::remove_const_t<decltype(flat)>&);
 };
 
 TTS_CASE("Managed table : a based pipeline fills flat (the base rides at the read)")

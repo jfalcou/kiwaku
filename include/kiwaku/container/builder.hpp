@@ -76,8 +76,8 @@ namespace kwk
 
         Only a bag that contains a source or a callable, or that owns its region, satisfies the
         constraint of the operator. A source that is a temporary owning its elements satisfies it
-        only in a bag that owns its region. A `static_assert` fails for `kwk::offset` with a source
-        that is not a collection.
+        only in a bag that owns its region. With a source that is not a collection, a
+        `static_assert` fails for `kwk::offset`, and another for `kwk::callable`.
 
         The operator takes the source's collection through the reference that the source returns,
         without an added `const`, so a view over a mutable collection is writable.
@@ -115,6 +115,9 @@ namespace kwk
           {
             static_assert(!rebase,
                           "[KIWAKU] - kwk::offset needs a collection source to anchor against");
+            static_assert(!decltype(get<kwk::callable>(std::declval<Bag const&>()))::has_value,
+                          "[KIWAKU] - a collection has one value source: kwk::source and "
+                          "kwk::callable cannot be given together");
             auto const merged = right_merge(payload, user);
             return kumi::apply([ & ](auto&&... slots)
                                { return make_collection(merged, KIWAKU_FWD(slots)...); },
@@ -246,10 +249,8 @@ namespace kwk
 
         An explicit stride must also pass the [checks](@ref kwk_dev_builder_checks) on negative
         steps and on a [cosize](@ref kwk_dev_layout_measures) outside `kwk::config::size_type`,
-        which run at compile time when their values are static. The cosize check takes the cosize
-        of an empty shape as 0 when the bag has `kwk::offset`, since a slice of a collection can be
-        empty under any stride. Without `kwk::offset`, the check fails for an empty shape whose
-        cosize is negative.
+        which run at compile time when their values are static. An empty shape has a cosize of
+        0, so it passes the cosize check under any stride.
 
         When the explicit stride is not canonical, a `KIWAKU_ASSUME` fails if two positions share
         one slot. The function finds such positions by marking every slot in a buffer from
@@ -296,14 +297,11 @@ namespace kwk
                           "[KIWAKU] - an explicit of_stride step is a count of flat elements, not "
                           "a negative offset");
 
-          constexpr bool window = decltype(get<kwk::offset>(std::declval<Bag const&>()))::has_value;
-          constexpr auto span_of = [](auto const& e, auto const& s)
-          { return window && kwk::empty_domain(e) ? std::int64_t {0} : embedding_cosize(e, s); };
-          auto const wide = span_of(shp, stride);
+          auto const wide = embedding_cosize(shp, stride);
           if constexpr(kwk::concepts::fully_static<stridetype> &&
                        kwk::concepts::fully_static<shp_t>)
           {
-            constexpr auto span = span_of(shp_t {}, stridetype {});
+            constexpr auto span = embedding_cosize(shp_t {}, stridetype {});
             static_assert(embedding_cosize_in_domain(span),
                           "[KIWAKU] - an explicit of_stride's cosize over the shape leaves the "
                           "layout's size domain");
@@ -440,17 +438,14 @@ namespace kwk
                                             Stride const& stride,
                                             Order const&  order)
       {
-        using element_e  = typename std::remove_cvref_t<Kind>::element_type;
-        using shapetype  = std::remove_cvref_t<Shp>;
-        using stridetype = std::remove_cvref_t<Stride>;
-        using order_t    = std::remove_cvref_t<Order>;
+        using element_e = typename std::remove_cvref_t<Kind>::element_type;
+        using order_t   = std::remove_cvref_t<Order>;
 
-        auto layout      = __::layout_part<element_e, shapetype, order_t>(bag, shp, stride, order);
-        auto storage     = __::storage_part<element_e, shapetype, stridetype, order_t>(
-            bag, shp, stride, kumi::get<1>(layout));
-        auto       base_space = __::region_part<element_e, order_t>(bag, shp, stride);
-        auto       placement  = __::placement_part(bag);
-        auto const finder     = get<kwk::finder>(bag).as_tuple();
+        auto layout     = __::layout_part<element_e>(bag, shp, stride, order);
+        auto storage = __::storage_part<element_e, order_t>(bag, shp, stride, kumi::get<1>(layout));
+        auto base_space   = __::region_part<element_e, order_t>(bag, shp, stride);
+        auto placement    = __::placement_part(bag);
+        auto const finder = get<kwk::finder>(bag).as_tuple();
         kumi::for_each([ & ](auto const& f) { check_finder(f, shp); }, finder);
         auto const gen      = __::generator_part(bag);
         auto       pack     = kumi::cat(KIWAKU_FWD(storage),
@@ -467,10 +462,7 @@ namespace kwk
         {
           using coll_t        = decltype(kumi::apply(assemble, KIWAKU_FWD(pack)));
           auto const populate = [ & ](coll_t& coll)
-          {
-            __::populate_region<element_e, shapetype, stridetype, order_t>(
-                bag, shp, stride, order, coll);
-          };
+          { __::populate_region<element_e>(bag, shp, stride, order, coll); };
           return kumi::apply([ & ](auto&&... c)
                              { return coll_t {__::populate_t {}, populate, KIWAKU_FWD(c)...}; },
                              KIWAKU_FWD(pack));

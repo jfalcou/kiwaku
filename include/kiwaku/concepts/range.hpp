@@ -30,13 +30,12 @@ namespace kwk::concepts
     @ingroup concepts
     @brief Concept specifying a range backed by a contiguous block of data.
 
-    A `range` whose `kwk::data(T)` yields a pointer to its first element : addressable in place
-  without iteration.
+    A `range` whose `kwk::data(r)` returns a pointer, the address of its first element.
   **/
   //====================================================================================================================
   template<typename Range>
   concept contiguous_range = range<Range> && requires(Range&& r) {
-    { kwk::data(r) };
+    { kwk::data(r) } -> concepts::pointer;
   };
 
   //====================================================================================================================

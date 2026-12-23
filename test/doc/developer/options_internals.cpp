@@ -208,6 +208,20 @@ void callable_of_a_generator()
   //! [callable_option]
 }
 
+void storage_of_a_callable()
+{
+  //! [callable_storage]
+  constexpr auto twice = [](kwk::config::position_type k) { return 2 * k; };
+  using stateless_t    = kwk::__::callable_storage<std::remove_const_t<decltype(twice)>>;
+  using pointer_t =
+      kwk::__::callable_storage<kwk::config::position_type (*)(kwk::config::position_type)>;
+
+  static_assert(std::is_empty_v<stateless_t>);
+  static_assert(sizeof(pointer_t) == sizeof(void*));
+  static_assert(stateless_t {twice}.callable()(3) == 6);
+  //! [callable_storage]
+}
+
 void callable_of_a_view_at_an_offset()
 {
   //! [offset_callable]
@@ -217,7 +231,7 @@ void callable_of_a_view_at_an_offset()
   auto v               = kwk::view(kwk::source = g, kwk::offset = 3, kwk::shape {4_c});
 
   static_assert(shifted_t {twice, 3}(1) == twice(4));
-  static_assert(std::same_as<decltype(v->generator()), shifted_t>);
+  static_assert(std::same_as<decltype(v->generator()), shifted_t&>);
   expect(v[ 1 ] == g[ 4 ]);
   //! [offset_callable]
 }
@@ -509,6 +523,40 @@ void initializer_list_as_a_source()
   //! [make_il_source]
 }
 
+void nested_array_as_a_source()
+{
+  //! [nested_array_source_v]
+  int data[ 2 ][ 3 ] = {
+      {1, 2, 3},
+      {4, 5, 6}
+  };
+  auto t = kwk::table(kwk::source = data, kwk::storage_order = kwk::order::column_major);
+
+  static_assert(kwk::__::nested_array_source_v<kwk::__::array_option<int (&)[ 2 ][ 3 ]>>);
+  static_assert(!kwk::__::nested_array_source_v<kwk::__::array_option<int (&)[ 6 ]>>);
+  expect(t[ 1, 0 ] == 4 && t[ 0, 2 ] == 3);
+  //! [nested_array_source_v]
+}
+
+void element_of_a_nested_list()
+{
+  //! [il_at]
+  std::initializer_list<std::initializer_list<int>> list = {
+      {1, 2, 3},
+      {4, 5, 6}
+  };
+  auto t = kwk::table(
+      {
+          {1, 2, 3},
+          {4, 5, 6}
+  },
+      kwk::storage_order = kwk::order::column_major);
+
+  expect(kwk::__::il_at(list, kumi::tuple {1, 0}) == 4);
+  expect(t[ 1, 0 ] == 4 && t[ 0, 2 ] == 3);
+  //! [il_at]
+}
+
 int main()
 {
   value_as_its_own_option();
@@ -523,6 +571,7 @@ int main()
   value_of_the_base_index_option();
   alignment_of_a_kind();
   callable_of_a_generator();
+  storage_of_a_callable();
   callable_of_a_view_at_an_offset();
   generator_among_the_collections();
   ownership_of_a_collection();
@@ -544,5 +593,7 @@ int main()
   components_of_a_collection_source();
   offset_of_a_bag();
   initializer_list_as_a_source();
+  element_of_a_nested_list();
+  nested_array_as_a_source();
   std::cout << "options internals checked\n";
 }

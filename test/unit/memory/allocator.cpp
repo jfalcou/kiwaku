@@ -147,6 +147,36 @@ TTS_CASE("Any allocator : a self-move keeps the allocator")
   deallocate(a, p);
 };
 
+struct tally_allocator
+{
+  std::size_t* live;
+
+  friend void* allocate(tally_allocator& a, std::size_t size, std::size_t alignment)
+  {
+    ++*a.live;
+    return allocate(kwk::heap, size, alignment);
+  }
+
+  friend void deallocate(tally_allocator& a, void* ptr)
+  {
+    --*a.live;
+    deallocate(kwk::heap, ptr);
+  }
+};
+
+TTS_CASE("kwk::table and its copy allocate through copies of an allocator with state")
+{
+  std::size_t live = 0;
+  {
+    auto t = kwk::table(kwk::shape {4}, kwk::as<float>(), kwk::allocator = tally_allocator {&live});
+    TTS_EQUAL(live, std::size_t {1});
+
+    auto u = t;
+    TTS_EQUAL(live, std::size_t {2});
+  }
+  TTS_EQUAL(live, std::size_t {0});
+};
+
 struct alignas(4096) page
 {
   float v[ 4 ];

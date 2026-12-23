@@ -67,10 +67,9 @@ namespace kwk::__
     `storage_part` calls the function for every collection that is not function-backed, with the
     number of bytes that `kwk::region_bytes` computes for a table and 0 for a view.
 
-    A bag that owns its region gives a new blob. With `kwk::allocator`, the blob allocator is a
-    default-constructed object of the option's allocator type, never a copy of that option. A
-    static shape with `kwk::allocator = kwk::heap` therefore gives a region on the heap. Without
-    `kwk::allocator`, the blob allocator is:
+    A bag that owns its region gives a new blob. With `kwk::allocator = a`, the blob allocator is a
+    copy of `a` with its state. A static shape with `kwk::allocator = kwk::heap` gives a region on
+    the heap. Without `kwk::allocator`, the blob allocator is:
       - a `kwk::stack_allocator` if the shape and the stride are static and the region has at
         most `kwk::config::stack_limit()` bytes.
       - `kwk::heap_allocator` otherwise.
@@ -110,7 +109,8 @@ namespace kwk::__
       if constexpr(has_allocator)
       {
         using A = std::remove_cvref_t<decltype(get<kwk::allocator>(bag).value)>::element_type;
-        return kwk::blob<A> {A {}, byte_size, __::kind_alignment_v<E>};
+        return kwk::blob<A> {
+            get<kwk::allocator>(bag).value.value, byte_size, __::kind_alignment_v<E>};
       }
       else
       {
@@ -159,8 +159,6 @@ namespace kwk::__
     and a `static_assert` requires `whole_record_v` for a source that is a pointer to records.
 
     @tparam Element the collection kind.
-    @tparam Shapetype the shape type.
-    @tparam Stridetype the stride type.
     @tparam Ordert the storage order type.
     @param bag the bag.
     @param shp the shape.
@@ -173,8 +171,6 @@ namespace kwk::__
   **/
   //====================================================================================================================
   template<typename Element,
-           typename Shapetype,
-           typename Stridetype,
            typename Ordert,
            typename Bag,
            typename Shp,
@@ -206,7 +202,7 @@ namespace kwk::__
 
       auto const byte_size =
           owns_region ? kwk::region_bytes<Element, Ordert>(shp, stride) : std::size_t {0};
-      return kumi::tuple {make_storage<Element, Shapetype, Stridetype, Ordert>(bag, byte_size)};
+      return kumi::tuple {make_storage<Element, Shp, Stride, Ordert>(bag, byte_size)};
     }
   }
 

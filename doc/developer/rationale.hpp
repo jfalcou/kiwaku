@@ -130,7 +130,8 @@
 //! |----------|------|--------|
 //! | an extent, a size | `kwk::config::size_type`, `std::ptrdiff_t` by default | a size past \f$2^{31}\f$ and a signed difference of two positions have one domain |
 //! | an index, a base index | `kwk::config::index_type`, `std::ptrdiff_t` by default | base indices can be negative, as with a halo |
-//! | a slot, an offset, a coordinate of a placement | `kwk::config::position_type`, `std::size_t` by default | a sum of products of coordinates and steps wraps modulo \f$2^{64}\f$, where a signed type overflows |
+//! | a slot, an offset | `kwk::config::position_type`, `std::size_t` by default | a sum of products of coordinates and steps wraps modulo \f$2^{64}\f$, where a signed type overflows |
+//! | a start or a step of a placement | `kwk::config::index_type`, `std::ptrdiff_t` by default | a negative step keeps its sign, as a constant step does |
 //! | a number of bytes | `std::size_t` | it is the type of `sizeof` and of an allocation |
 //! | the result of an operation on two constants | the smallest integer type that contains it, an unsigned one unless the result is negative | two equal constants have one type |
 //!

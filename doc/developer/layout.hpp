@@ -26,8 +26,8 @@
 //! `kiwaku/utility/layout.hpp` defines the class and the layout algebra. In the folder
 //! `kiwaku/utility/layout`, `storage_order.hpp` defines the storage order, and `axes.hpp` and
 //! `axis.hpp` define the axes. In the folder `kiwaku/utility/modifiers`, `slicer.hpp` defines the
-//! slicer and `tiler.hpp` defines the tiler. `kiwaku/concepts/slicer.hpp` defines `kwk::to_slicer`,
-//! and `kiwaku/utility/numeric/extremum.hpp` defines `kwk::end`.
+//! slicer, `tiler.hpp` defines the tiler, and `to_slicer.hpp` defines `kwk::to_slicer`.
+//! `kiwaku/utility/numeric/extremum.hpp` defines `kwk::end`.
 //!
 //! @section kwk_dev_layout_class Layout class
 //!
@@ -316,7 +316,8 @@
 //! `kwk::to_slicer`.
 //!
 //! A new slicer class gets a specialization of `kwk::__::is_slicer_v`, in
-//! `kiwaku/concepts/slicer.hpp`, and overloads in `kiwaku/utility/modifiers/slicer.hpp`:
+//! `kiwaku/utility/modifiers/to_slicer.hpp`, and overloads in
+//! `kiwaku/utility/modifiers/slicer.hpp`:
 //!
 //! - for a class resolved to a run, as `kwk::__::sub_slicer` is, an overload of
 //!   `kwk::__::run_over` and one of `kwk::slice_stride`. The `run_over` overload must be declared
