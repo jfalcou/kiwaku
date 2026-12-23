@@ -388,14 +388,14 @@ namespace kwk
       @brief Returns the element, the view, or the slice at a position given as a product type
 
       The overload calls `operator[]` with the top-level members of the position, one level of
-      nesting per call. A wildcard declares an integral `value_type`, so `kumi::tuple {_, 1, _}` is
-      a position, and its members then select the slicer overload.
+      nesting per call, so the members of `kumi::tuple {_, 1, _}` select the slicer overload.
 
-      The position models `kwk::concepts::position` and not `kwk::concepts::slicer`. One of the
+      The position is a product type that does not model `kwk::concepts::slicer`. One of the
       following conditions also holds:
-        - its leaves are integral.
-        - the accessor has a continuous stage.
-        - the collection is associative, and the position has at least `ndim` members.
+        - its leaves are integral or wildcards.
+        - it models `kwk::concepts::position`, and the accessor has a continuous stage.
+        - it models `kwk::concepts::position`, the collection is associative, and the position
+          has at least `ndim` members.
 
       @tparam T the position type.
 
@@ -403,11 +403,14 @@ namespace kwk
       @include doc/matrix.cpp
     **/
     //==================================================================================================================
-    template<typename Self, kwk::concepts::position T>
-      requires(!kwk::concepts::slicer<std::remove_cvref_t<T>> &&
-               (__::integral_position<std::remove_cvref_t<T>> || accessor_of_t<Self>::continuous ||
-                (__::collection_associative_v<collection> &&
-                 kumi::size_v<std::remove_cvref_t<T>> >= ndim)))
+    template<typename Self, typename T>
+      requires(kumi::concepts::product_type<std::remove_cvref_t<T>> &&
+               !kwk::concepts::slicer<std::remove_cvref_t<T>> &&
+               (__::subscript_position_v<std::remove_cvref_t<T>> ||
+                (kwk::concepts::position<std::remove_cvref_t<T>> &&
+                 (accessor_of_t<Self>::continuous ||
+                  (__::collection_associative_v<collection> &&
+                   kumi::size_v<std::remove_cvref_t<T>> >= ndim)))))
     constexpr decltype(auto)
     operator[](this Self&& self,
                T&&         t) noexcept(kumi::size_v<std::remove_cvref_t<T>> >= ndim &&

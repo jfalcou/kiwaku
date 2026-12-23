@@ -400,9 +400,19 @@ void sign_of_a_denominator()
   //! [signed_order]
 }
 
+void leaves_of_a_subscript()
+{
+  //! [subscript_position_v]
+  static_assert(kwk::__::subscript_position_v<kumi::tuple<kwk::wildcard_t, int, kwk::wildcard_t>>);
+  static_assert(!kwk::__::integral_position<kumi::tuple<kwk::wildcard_t, int>>);
+  static_assert(!kwk::__::subscript_position_v<kumi::tuple<kwk::wildcard_t, double>>);
+  //! [subscript_position_v]
+}
+
 int main()
 {
   sign_of_a_denominator();
+  leaves_of_a_subscript();
   classes_of_slicer();
   conversion_to_a_slicer();
   indices_of_a_subscript();

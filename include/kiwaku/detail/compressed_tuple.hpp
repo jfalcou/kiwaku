@@ -129,7 +129,9 @@ namespace kwk::__
             return (u_type::value == kumi::element_t<I, base_tuple>::value);
           else return std::is_empty_v<u_type>;
         }
-        else return std::convertible_to<u_type, kumi::element_t<mapping[ I ], parent>>;
+        else
+          return std::same_as<u_type, kwk::wildcard_t> ||
+                 std::convertible_to<u_type, kumi::element_t<mapping[ I ], parent>>;
       };
 
       if constexpr(kumi::size_v<U> > rank) return false;
@@ -154,12 +156,16 @@ namespace kwk::__
         else
         {
           using stored_t = kumi::element_t<mapping[ I ], parent>;
-          if constexpr(std::integral<stored_t> && !std::same_as<stored_t, decltype(m)>)
+          if constexpr(std::same_as<decltype(m), kwk::wildcard_t>) return stored_t {};
+          else
           {
-            KIWAKU_ASSUME(std::in_range<stored_t>(m + 0),
-                          "[KIWAKU] - a value is out of the range of the type that stores it");
+            if constexpr(std::integral<stored_t> && !std::same_as<stored_t, decltype(m)>)
+            {
+              KIWAKU_ASSUME(std::in_range<stored_t>(m + 0),
+                            "[KIWAKU] - a value is out of the range of the type that stores it");
+            }
+            return static_cast<stored_t>(m);
           }
-          return static_cast<stored_t>(m);
         }
       };
 
