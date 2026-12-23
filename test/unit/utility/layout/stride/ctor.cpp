@@ -58,3 +58,11 @@ TTS_CASE("Stride : construction follows the static/dynamic mapping (soundness)")
   TTS_EXPECT_NOT_COMPILES(four, { stride<3> {four}; });
   TTS_EXPECT_NOT_COMPILES(c5, { stride<3> {c5}; });
 };
+
+TTS_CASE("A default-constructed kwk::stride has run-time steps of 0")
+{
+  constexpr kwk::stride<kwk::_, 1> s;
+
+  TTS_CONSTEXPR_EQUAL(get<0>(s), 0);
+  TTS_CONSTEXPR_EQUAL(get<1>(s), 1);
+};

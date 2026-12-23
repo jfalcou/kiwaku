@@ -139,9 +139,17 @@ namespace kwk
                                                           }));
       }
 
-      using storage_type   = __::as_sequence_t<D...>;
+      using storage_type = __::as_sequence_t<D...>;
 
-      constexpr stride_t() = default;
+      //================================================================================================================
+      /**
+        @brief Default constructor, which sets every run-time step to 0
+      **/
+      //================================================================================================================
+      constexpr stride_t()
+          : storage_type()
+      {
+      }
 
       template<concepts::deep_extent... S>
         requires(sizeof...(S) == ndim && storage_type::template follow_mapping<kumi::tuple<S...>>())
