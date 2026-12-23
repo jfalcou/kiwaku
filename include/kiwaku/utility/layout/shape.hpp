@@ -216,7 +216,12 @@ namespace kwk
 
       //================================================================================================================
       /**
-        @brief Assigns the extents of another shape of the same type
+        @brief Assigns the extents of a shape of another type
+
+        The assignment takes part in overload resolution when the constructor from one argument
+        per entry accepts the extents of `other`. A shape of type `kwk::shape<kwk::_, kwk::_>`
+        assigned from `kwk::shape<4, kwk::_> {4_c, 5}` has the extents 4 and 5, and the reverse
+        assignment does not compile, as `kwk::shape<4, kwk::_> {2, 3}` does not.
 
         @tparam D the template arguments of the assigned shape.
         @param other the shape to assign from.
@@ -224,10 +229,11 @@ namespace kwk
       **/
       //================================================================================================================
       template<concepts::extent auto... D>
+        requires(sizeof...(D) == ndim) && (storage_type::template follow_mapping<shape_t<D...>>())
       constexpr shape_t& operator=(shape_t<D...> const& other) & noexcept
       {
-        this->self() = other.self();
-        return *this;
+        return *this = [ & ]<std::size_t... I>(std::index_sequence<I...>)
+        { return shape_t {get<I>(other)...}; }(std::make_index_sequence<ndim> {});
       }
 
       //================================================================================================================

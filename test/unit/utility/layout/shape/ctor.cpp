@@ -268,3 +268,16 @@ TTS_CASE("The partial constructor of kwk::shape checks each argument against its
   TTS_EXPECT_NOT_COMPILES(five, { (shape<3, kwk::_> {five}); });
   TTS_EXPECT_NOT_COMPILES(c4, { (shape<3, kwk::_> {c4}); });
 };
+
+TTS_CASE("kwk::shape assigns a shape of another type entry by entry")
+{
+  using namespace kwk::literals;
+
+  kwk::shape<kwk::_, kwk::_> a {2, 3};
+  kwk::shape<4, kwk::_>      b {4_c, 5};
+
+  a = b;
+  TTS_EQUAL(get<0>(a), 4);
+  TTS_EQUAL(get<1>(a), 5);
+  TTS_EXPECT_NOT_COMPILES(a, b, { b = a; });
+};
