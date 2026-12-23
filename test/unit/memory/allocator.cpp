@@ -177,6 +177,60 @@ TTS_CASE("kwk::table and its copy allocate through copies of an allocator with s
   TTS_EQUAL(live, std::size_t {0});
 };
 
+TTS_CASE("kwk::any_allocator copies a non-const object through its copy constructor and assignment")
+{
+  kwk::any_allocator a = kwk::heap;
+  kwk::any_allocator b = a;
+  kwk::any_allocator c;
+  c = a;
+
+  TTS_EXPECT(c.get() != nullptr);
+  TTS_EXPECT(c.get() != a.get());
+
+  TTS_EXPECT(b.get() != nullptr);
+  TTS_EXPECT(b.get() != a.get());
+  auto* p = allocate(b, 16, 16);
+  TTS_EXPECT(p != nullptr);
+  deallocate(b, p);
+};
+
+TTS_CASE("kwk::any_allocator assigns an allocator")
+{
+  kwk::any_allocator a;
+  a       = kwk::heap;
+
+  auto* p = allocate(a, 16, 16);
+  TTS_EXPECT(p != nullptr);
+  deallocate(a, p);
+};
+
+struct int_allocator
+{
+};
+
+int  allocate(int_allocator&, std::size_t, std::size_t);
+void deallocate(int_allocator&, void*);
+
+TTS_CASE("kwk::any_allocator accepts only models of kwk::concepts::allocator")
+{
+  int                value = 0;
+  int_allocator      wrong;
+  kwk::any_allocator a;
+
+  TTS_EXPECT_NOT(kwk::concepts::allocator<int_allocator>);
+  TTS_EXPECT_NOT_COMPILES(value, { kwk::any_allocator {value}; });
+  TTS_EXPECT_NOT_COMPILES(wrong, { kwk::any_allocator {wrong}; });
+  TTS_EXPECT_NOT_COMPILES(a, value, { a = value; });
+};
+
+TTS_CASE("allocate and deallocate on a default-constructed kwk::any_allocator fail a KIWAKU_ASSERT")
+{
+  kwk::any_allocator none;
+
+  TTS_THROW((void)allocate(none, 16, 16), char const*);
+  TTS_THROW(deallocate(none, nullptr), char const*);
+};
+
 struct alignas(4096) page
 {
   float v[ 4 ];

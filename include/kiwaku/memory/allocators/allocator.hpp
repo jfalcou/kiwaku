@@ -9,7 +9,6 @@
 #pragma once
 
 #include <kumi/kumi.hpp>
-#include <cstddef>
 #include <ostream>
 
 namespace kwk::__
@@ -20,9 +19,7 @@ namespace kwk::__
     @brief Class of the mark that `kwk::table` appends to its bag to make the bag own a region
 
     The class is its own identifier and its own option, with the label `"Deduced Allocator"` and
-    without a value. It models `kwk::concepts::allocator` through two functions that are declared
-    and never defined, and no **KIWAKU** code requires that model. The builder never calls these
-    functions: a bag with the mark and without `kwk::allocator` receives a storage over
+    without a value. A bag with the mark and without `kwk::allocator` receives a storage over
     `kwk::stack_allocator` or `kwk::heap_allocator`.
 
     ## Example:
@@ -65,9 +62,4 @@ namespace kwk::__
   **/
   //====================================================================================================================
   inline constexpr default_allocator deduce_allocator {};
-
-  // These free functions are what makes `default_allocator` pass the allocator concept.
-  void* allocate(default_allocator const&, std::size_t, std::size_t) noexcept;
-
-  void  deallocate(default_allocator const&, void*) noexcept;
 }
