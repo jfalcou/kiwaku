@@ -28,18 +28,10 @@ namespace kwk
     template<typename Shape> inline constexpr bool innermost_nested_v = false;
 
     template<kwk::concepts::shape Shape>
-    inline constexpr bool innermost_nested_v<Shape> = []()
-    {
-      constexpr std::size_t S = kumi::size_v<Shape>;
-      if constexpr(S == 0) return false;
-      else
-      {
-        using last = std::remove_cvref_t<kumi::result::back_t<Shape>>;
-        if constexpr(kumi::concepts::product_type<last>)
-          return kumi::concepts::product_type<std::remove_cvref_t<kumi::result::back_t<last>>>;
-        else return false;
-      }
-    }();
+      requires(kumi::size_v<Shape> != 0 &&
+               kumi::concepts::product_type<kumi::result::back_t<Shape>>)
+    inline constexpr bool innermost_nested_v<Shape> = kumi::concepts::product_type<
+        kumi::result::back_t<std::remove_cvref_t<kumi::result::back_t<Shape>>>>;
 
     //================================================================================================================
     // The BLOCK-LEVEL sequence : the block sizes the interleaving's walk paces, innermost to
@@ -286,14 +278,7 @@ namespace kwk
   template<typename T> inline constexpr bool is_static_nested_v = false;
 
   template<kwk::concepts::shape Shape>
-  inline constexpr bool is_static_nested_v<Shape> = []()
-  {
-    if constexpr(kumi::size_v<Shape> == 0) return false;
-    else
-    {
-      using last = std::remove_cvref_t<kumi::result::back_t<Shape>>;
-      if constexpr(kumi::concepts::product_type<last>) return kwk::concepts::fully_static<last>;
-      else return false;
-    }
-  }();
+    requires(kumi::size_v<Shape> != 0 && kumi::concepts::product_type<kumi::result::back_t<Shape>>)
+  inline constexpr bool is_static_nested_v<Shape> =
+      kwk::concepts::fully_static<std::remove_cvref_t<kumi::result::back_t<Shape>>>;
 }

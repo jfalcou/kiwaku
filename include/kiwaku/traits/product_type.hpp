@@ -38,7 +38,7 @@ namespace kwk
 
     template<typename T, std::size_t... I>
     inline constexpr bool nested<T, std::index_sequence<I...>> =
-        (kumi::concepts::product_type<element_value_t<T, I>> || ...);
+        (kumi::concepts::product_type<kumi::element_t<I, T>> || ...);
   }
 
   //====================================================================================================================
@@ -58,6 +58,10 @@ namespace kwk
   template<kumi::concepts::product_type T>
   inline constexpr bool is_nested_product_type_v<T> =
       __::nested<T, std::make_index_sequence<kumi::size_v<T>>>;
+
+  template<kumi::concepts::record_type T>
+  inline constexpr bool is_nested_product_type_v<T> =
+      is_nested_product_type_v<kumi::result::values_of_t<T>>;
 
   namespace __
   {
