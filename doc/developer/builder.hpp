@@ -377,8 +377,8 @@
 //! | a shape of another type without a stride, over a nested shape or a curve | `[KIWAKU] - a reshape over a collection source needs a flat base (no tiles, no per-field fibers)` | `kwk::view(kwk::source = c, kwk::shape {12_c})` over the shape `kwk::shape {3_c, kwk::shape {2_c, 2_c}}` |
 //! | `kwk::offset` over a source with a curve | `[KIWAKU] - kwk::offset cannot be given with a source read along a curve: the curve over a part of the region differs from the source's curve` | `kwk::view(kwk::source = c, kwk::offset = 1)` over `kwk::traversal = kwk::morton` |
 //! | `kwk::offset` over a source with a finder | `[KIWAKU] - kwk::offset cannot be given with a source that has a finder: the finder maps its keys to the source's whole region` | `kwk::view(kwk::source = c, kwk::offset = 1, kwk::shape {2_c})` over a `kwk::associative` finder |
-//! | a table over a source with a placement | `[KIWAKU] - a part of a collection read along a curve cannot be a table source` | `kwk::table(kwk::source = s)` over a slice `s` of a Morton table, or over a view of `s` |
-//! | `kwk::of_shape` over a source with a placement | `[KIWAKU] - a shape cannot be given with a source that is a part of a collection read along a curve` | `kwk::view(kwk::source = s, kwk::of_shape = kwk::shape {4_c, 2_c})` over such a slice |
+//! | a table over a source with a placement | `[KIWAKU] - a slice of a collection read along a curve cannot be a table source` | `kwk::table(kwk::source = s)` over a slice `s` of a Morton table, or over a view of `s` |
+//! | `kwk::of_shape` over a source with a placement | `[KIWAKU] - a shape cannot be given with a source that is a slice of a collection read along a curve` | `kwk::view(kwk::source = s, kwk::of_shape = kwk::shape {4_c, 2_c})` over such a slice |
 //!
 //! If `c` has the shape \f$(2, 3)\f$, `kwk::view(kwk::source = c, kwk::shape {3_c, 2_c})` has a
 //! shape of a new type and no stride, so it takes the canonical stride \f$(2, 1)\f$.

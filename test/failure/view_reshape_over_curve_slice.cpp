@@ -5,7 +5,7 @@
   SPDX-License-Identifier: BSL-1.0
 */
 //======================================================================================================================
-// build error: [KIWAKU] - a shape cannot be given with a source that is a part of a collection
+// build error: [KIWAKU] - a shape cannot be given with a source that is a slice of a collection
 
 #include <kiwaku/kiwaku.hpp>
 
