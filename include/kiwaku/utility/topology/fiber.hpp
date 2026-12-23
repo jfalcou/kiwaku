@@ -18,7 +18,6 @@
 #include <kumi/kumi.hpp>
 
 #include <cstddef>
-#include <cstdint>
 #include <new>
 #include <type_traits>
 
@@ -184,9 +183,8 @@ namespace kwk
       /**
         @brief Returns a reference to the `Element` at the byte `base + offset() + step`
 
-        The function computes the reference in four steps:
-          - it converts `base` to an integer.
-          - it adds the origin and the byte step.
+        The function computes the reference in three steps:
+          - it adds the origin and the byte step to `base` converted to a pointer to `std::byte`.
           - it converts the sum to a pointer to `Element`.
           - it passes that pointer to `std::launder`.
 
@@ -203,10 +201,11 @@ namespace kwk
       template<typename Self, typename Base>
       constexpr decltype(auto) resolve(this Self& self, Base* base, std::size_t step) noexcept
       {
-        using out_t = __::conditional_t<std::is_const_v<Base>, Element const, Element>;
-        return *std::launder(reinterpret_cast<out_t*>(reinterpret_cast<std::uintptr_t>(base) +
-                                                      static_cast<std::size_t>(self.offset()) +
-                                                      step));
+        using out_t  = __::conditional_t<std::is_const_v<Base>, Element const, Element>;
+        using byte_t = __::conditional_t<std::is_const_v<Base>, std::byte const, std::byte>;
+        auto* at = reinterpret_cast<byte_t*>(base) + static_cast<std::ptrdiff_t>(self.offset()) +
+                   static_cast<std::ptrdiff_t>(step);
+        return *std::launder(reinterpret_cast<out_t*>(at));
       }
 
       //================================================================================================================

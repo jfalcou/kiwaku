@@ -75,14 +75,14 @@
 //! @section kwk_dev_storage_allocators Allocators
 //!
 //! `kiwaku/memory/allocators.hpp` includes the four headers of the folder
-//! `kiwaku/memory/allocators`, and three of their types model `kwk::concepts::allocator`:
+//! `kiwaku/memory/allocators`, and two of their types model `kwk::concepts::allocator`:
 //!
 //! | Type | Object | Header | Models the concept | Use |
 //! |------|--------|--------|--------------------|-----|
 //! | `kwk::heap_allocator` | `kwk::heap` | `heap_allocator.hpp` | yes | aligned allocation on the heap |
 //! | `kwk::any_allocator` | | `any_allocator.hpp` | yes | type erasure of an allocator |
 //! | `kwk::stack_allocator<Size, Alignment>` | `kwk::stack<Size, Alignment>` | `stack_allocator.hpp` | no | the `Storage` of a blob with the stack backend |
-//! | `kwk::__::default_allocator` | `kwk::__::deduce_allocator` | `allocator.hpp` | yes | the option `kwk::table` appends to its bag |
+//! | `kwk::__::default_allocator` | `kwk::__::deduce_allocator` | `allocator.hpp` | no | the option `kwk::table` appends to its bag |
 //!
 //! `kwk::heap_blob` stores its allocator as a `kwk::any_allocator`, which owns a copy of the
 //! erased allocator inside a `model_t<A>`.
@@ -92,6 +92,12 @@
 //! `kwk::heap_blob` moves the allocator that it receives into its member `allocator`.
 //! `get_allocator()` returns a copy of that member, and copying a `kwk::any_allocator` clones its
 //! `model_t<A>`. Each blob therefore owns its own `model_t<A>`.
+//!
+//! The constructor and the assignment of a `kwk::any_allocator` from another type require a model
+//! of the concept.
+//!
+//! `allocate` or `deallocate` fails a `KIWAKU_ASSERT` on a `kwk::any_allocator` that erases no
+//! allocator, as a default-constructed or moved-from one does.
 //!
 //! The option `kwk::allocator = a` only accepts models of the concept, because its `operator=` is
 //! deleted for any other type, so `kwk::allocator = kwk::stack<16, 4>` does not compile. The

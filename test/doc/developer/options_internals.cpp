@@ -119,7 +119,7 @@ void mark_of_a_table()
 
   static_assert(std::same_as<default_allocator::identifier_type, default_allocator>);
   static_assert(default_allocator::label() == kwk::str {"Deduced Allocator"});
-  static_assert(kwk::concepts::allocator<default_allocator>);
+  static_assert(!kwk::concepts::allocator<default_allocator>);
   static_assert(std::same_as<kwk::storage_of_t<decltype(t)>, kwk::blob<kwk::heap_allocator>>);
   //! [default_allocator]
 }

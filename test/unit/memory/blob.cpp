@@ -11,8 +11,8 @@
 // A minimal, allocator-concept-modeling storage intent.
 struct custom_alloc
 {
-  friend void allocate(custom_alloc&, std::size_t, std::size_t) {}
-  friend void deallocate(custom_alloc&, void*) {}
+  friend void* allocate(custom_alloc&, std::size_t, std::size_t) { return nullptr; }
+  friend void  deallocate(custom_alloc&, void*) {}
 };
 
 struct failing_alloc

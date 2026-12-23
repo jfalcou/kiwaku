@@ -120,7 +120,7 @@ void allocators_of_a_blob()
 
   //! [any_allocator]
   kwk::any_allocator erased {kwk::heap};
-  kwk::any_allocator twin {std::as_const(erased)};
+  kwk::any_allocator twin {erased};
   void*              bytes = allocate(twin, 64, 16);
 
   expect(twin.get() != erased.get());
