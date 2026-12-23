@@ -100,3 +100,11 @@ TTS_CASE("Shape : a dynamic extent is non-negative and fits the size type")
   TTS_THROW((kwk::shape {~std::size_t {0}}), char const*);
   TTS_THROW((kwk::shape<kwk::_, kwk::_> {-4}), char const*);
 };
+
+TTS_CASE("kwk::squeeze returns a shape without entries unchanged")
+{
+  constexpr auto s = kwk::squeeze(kwk::shape {});
+
+  TTS_CONSTEXPR_EQUAL(s.size(), 1);
+  TTS_EQUAL(s, kwk::shape {});
+};

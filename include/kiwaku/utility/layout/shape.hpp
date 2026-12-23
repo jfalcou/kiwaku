@@ -17,6 +17,8 @@
 
 #include <kumi/kumi.hpp>
 
+#include <array>
+
 namespace kwk
 {
   namespace __
@@ -26,7 +28,8 @@ namespace kwk
     {
       struct
       {
-        std::size_t data[ sizeof...(Dims) ], count = {};
+        std::array<std::size_t, sizeof...(Dims)> data  = {};
+        std::size_t                              count = {};
       } d {};
 
       [ & ]<std::size_t... I>(std::index_sequence<I...>)
