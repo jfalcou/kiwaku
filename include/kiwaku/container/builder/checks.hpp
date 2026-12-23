@@ -325,33 +325,33 @@ namespace kwk::__
         decltype(get<kwk::callable>(std::declval<User const&>()))::has_value ||
         decltype(get<kwk::finder>(std::declval<User const&>()))::has_value;
     static_assert(!disallowed_slot,
-                  "[KIWAKU] - this option is not allowed over a collection source : the collection "
-                  "carries its own addressing (the whole pipeline is the unit of replacement)");
+                  "[KIWAKU] - a collection source has its own accessor, callable, and finder, "
+                  "which no option of the call can replace");
 
     static_assert(!(rebase && accessor_type::parametric_sink),
-                  "[KIWAKU] - a parametric source cannot be re-based : the curve over a sub-region "
-                  "is not the source's curve restricted to the slice");
+                  "[KIWAKU] - kwk::offset cannot be given with a source read along a curve: the "
+                  "curve over a part of the region differs from the source's curve");
     static_assert(
         !(rebase && kwk::__::collection_associative_v<Col>),
-        "[KIWAKU] - a key-addressed source cannot be re-based : the finder maps keys into "
-        "the source's full flat space, not the re-based window");
+        "[KIWAKU] - kwk::offset cannot be given with a source that has a finder: the finder "
+        "maps its keys to the source's whole region");
 
     constexpr bool placed_source = requires { col->placement(); };
     static_assert(!(owns_region && placed_source),
-                  "[KIWAKU] - a slice of a collection read along a curve is not a source of a "
-                  "table");
+                  "[KIWAKU] - a slice of a collection read along a curve cannot be a table "
+                  "source");
     static_assert(!(placed_source &&
                     decltype(get<kwk::of_shape>(std::declval<User const&>()))::has_value &&
                     !decltype(get<kwk::__::placed>(std::declval<User const&>()))::has_value),
-                  "[KIWAKU] - a view of a slice of a collection read along a curve keeps the "
-                  "shape of the slice");
+                  "[KIWAKU] - a shape cannot be given with a source that is a slice of a "
+                  "collection read along a curve");
 
     if constexpr(decltype(get<kwk::kind>(std::declval<User const&>()))::has_value)
     {
       using user_kind_t = std::remove_cvref_t<decltype(get<kwk::kind>(user).value)>::element_type;
       static_assert(std::is_same_v<user_kind_t, element_type>,
-                    "[KIWAKU] - the collection source's kind is fixed : kwk::as<...> over a "
-                    "collection must name the source's element type");
+                    "[KIWAKU] - kwk::as given with a collection source must name the source's "
+                    "element type");
     }
 
     if constexpr(decltype(get<kwk::storage_order>(std::declval<User const&>()))::has_value)
@@ -359,8 +359,8 @@ namespace kwk::__
       using user_order_t = std::remove_cvref_t<decltype(get<kwk::storage_order>(user).value)>;
       static_assert(
           std::is_same_v<user_order_t, order_type>,
-          "[KIWAKU] - the collection source's storage order is fixed : a view / table over "
-          "a collection borrows the source's order");
+          "[KIWAKU] - kwk::storage_order given with a collection source must name the source's "
+          "storage order");
     }
 
     if constexpr(decltype(get<kwk::of_shape>(std::declval<User const&>()))::has_value &&
@@ -455,8 +455,8 @@ namespace kwk::__
                  (source_present || (collection_table_of<Bag> && gen_present)))
     {
       static_assert(!kumi::concepts::product_type<Element>,
-                    "[KIWAKU] - a parametric product table cannot be populated : the per-leaf "
-                    "fill is standard, the read is curve-ordered");
+                    "[KIWAKU] - a table of records read along a curve cannot be filled from a "
+                    "source: the fill follows the canonical walk and the read follows the curve");
       KIWAKU_ASSUME(stride == canon,
                     "[KIWAKU] - a parametric table cannot be populated over a free embedding : the "
                     "fill scatters the source to the strided slots, the read is curve-ordered");

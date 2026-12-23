@@ -5,7 +5,7 @@
   SPDX-License-Identifier: BSL-1.0
 */
 //======================================================================================================================
-// build error: [KIWAKU] - a slice of a collection read along a curve is not a source of a table
+// build error: [KIWAKU] - a slice of a collection read along a curve cannot be a table source
 
 #include <kiwaku/kiwaku.hpp>
 

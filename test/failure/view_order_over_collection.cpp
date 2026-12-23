@@ -5,7 +5,7 @@
   SPDX-License-Identifier: BSL-1.0
 */
 //======================================================================================================================
-// build error: [KIWAKU] - the collection source's storage order is fixed
+// build error: [KIWAKU] - kwk::storage_order given with a collection source must name
 
 #include <kiwaku/kiwaku.hpp>
 

@@ -292,10 +292,9 @@ namespace kwk::__
   {
     return [ & ]<std::size_t... I>(std::index_sequence<I...>)
     {
-      static_assert(
-          (std::is_reference_v<decltype(field_at.template operator()<I>())> && ...),
-          "field_leafs_of: the fetcher must return a reference to the fetch's live source "
-          "value (a prvalue return dangles the leaf-reference tuple)");
+      static_assert((std::is_reference_v<decltype(field_at.template operator()<I>())> && ...),
+                    "[KIWAKU] - the fetcher of field_leafs_of must return a reference: the leaf "
+                    "references of a returned value would dangle");
       return kumi::cat(flat_leaf_refs_of(field_at.template operator()<I>())...);
     }(std::make_index_sequence<N> {});
   }
@@ -514,9 +513,8 @@ namespace kwk::__
         else if constexpr(!std::is_same_v<src_t, void>)
         {
           static_assert(!gen_opt.has_value,
-                        "[KIWAKU] - a table owns one value source : a byte region and a callable "
-                        "are two (a function-backed table names its source, a region-backed "
-                        "one its byte region)");
+                        "[KIWAKU] - a table has one value source: kwk::source and kwk::callable "
+                        "cannot be given together");
           auto const make_face = [ & ]()
           {
             using S = std::remove_cvref_t<src_t>;
