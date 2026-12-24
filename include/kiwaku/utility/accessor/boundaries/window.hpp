@@ -58,7 +58,7 @@ namespace kwk
       friend std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& os,
                                                            boundary_option const&) noexcept
       {
-        return os << label << kumi::typer<T>();
+        return os << label() << ": " << kumi::typer<T>();
       }
     };
 

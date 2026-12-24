@@ -7,6 +7,9 @@
 #include "test.hpp"
 #include <kiwaku/kiwaku.hpp>
 
+#include <iterator>
+#include <ranges>
+
 using kwk::_;
 
 TTS_CASE("Slicer : slice arithmetic keeps the dynamic information")
@@ -268,4 +271,37 @@ TTS_CASE("Slicer : the stride of a slice past 2^32 is exact")
 
   TTS_EQUAL(kwk::slice_stride(110000_c, kwk::slicer {0, kwk::end, 40000}), 4400000000LL);
   TTS_EQUAL(kwk::slice_stride(65536_c, kwk::slicer {2, -1, -1}), -65536LL);
+};
+
+TTS_CASE("Slicer iterators compare equal in both orders")
+{
+  auto const up   = kwk::slicer {0, 5, 1};
+  auto const down = kwk::slicer {4, -1, -1};
+
+  TTS_EXPECT(up.begin() != up.end());
+  TTS_EXPECT(up.end() != up.begin());
+  TTS_EXPECT(up.begin() + 5 == up.end());
+  TTS_EXPECT(up.end() == up.begin() + 5);
+  TTS_EXPECT(down.begin() != down.end());
+  TTS_EXPECT(down.end() != down.begin());
+};
+
+TTS_CASE("Slicer iterators are ordered in the direction of the step")
+{
+  auto const up   = kwk::slicer {0, 7, 2};
+  auto const down = kwk::slicer {6, 0, -2};
+
+  TTS_EXPECT(up.begin() < up.end());
+  TTS_EXPECT(down.begin() < down.end());
+  TTS_EXPECT(down.end() > down.begin() + 1);
+  TTS_EQUAL(down.end() - down.begin(), 3);
+};
+
+TTS_CASE("std::ranges::distance counts a slicer's indices")
+{
+  using it_t = decltype(kwk::slicer {0, 7, 2}.begin());
+  TTS_CONSTEXPR_EXPECT(std::random_access_iterator<it_t>);
+  TTS_EQUAL(std::ranges::distance(kwk::slicer {0, 7, 2}), 4);
+  TTS_EQUAL(std::ranges::distance(kwk::slicer {6, 0, -2}), 3);
+  TTS_EQUAL(std::ranges::distance(kwk::slicer {0, 6, 4}), 2);
 };

@@ -37,7 +37,8 @@ namespace kwk::__
       - the stage of the `kwk::continuous` option, when the bag has one.
       - the stage of the `kwk::boundary` option, when the bag has one.
       - the sink of the `kwk::traversal` option, `kwk::affine` without one.
-      - a base stage, when the `kwk::base_index` option is not 0.
+      - the `kwk::__::base_t` of the `kwk::base_index` option, unless it is 0 on every axis and
+        known at compile time.
 
     @param bag the options.
     @return the pipeline.
@@ -48,16 +49,16 @@ namespace kwk::__
   //====================================================================================================================
   template<typename Bag> constexpr auto make_view_accessor(Bag const& bag)
   {
-    auto const base  = get<kwk::base_index>(bag)
-                           .transform(
-                               [ & ](auto const& b)
-                               {
-                                using opt_t      = std::remove_cvref_t<decltype(b)>;
-                                constexpr auto n = opt_t::value;
-                                if constexpr(n != 0) return kumi::tuple {kwk::__::base_t<n> {}};
-                                else return kumi::tuple<> {};
-                               })
-                           .value_or(kumi::tuple<> {});
+    auto const base =
+        get<kwk::base_index>(bag)
+            .transform(
+                [](auto const& b)
+                {
+                  if constexpr(kwk::__::is_zero_base_v<std::remove_cvref_t<decltype(b)>>)
+                    return kumi::tuple<> {};
+                  else return kumi::tuple {b};
+                })
+            .value_or(kumi::tuple<> {});
 
     auto const sink  = get<kwk::traversal>(bag).value_or(kwk::affine);
 
@@ -87,6 +88,9 @@ namespace kwk::__
     collection's callable, must have a scalar kind and a canonical stride, which the
     `static_assert` and the `KIWAKU_ASSUME` of `parametric_check` enforce.
 
+    The accessor has one base index or one per flat axis of the shape, and the `static_assert` of
+    `kwk::__::base_t::origins` fails otherwise.
+
     @tparam Element the collection kind.
     @param bag the bag.
     @param shp the shape.
@@ -104,6 +108,8 @@ namespace kwk::__
   {
     auto const acc = get<accessor>(bag).or_else([ & ] { return make_view_accessor(bag); }).value;
     __::parametric_check<Element, Bag>(acc, shp, stride, order);
+    constexpr auto flat_rank = kumi::size_v<kumi::result::flatten_all_t<Shp>>;
+    static_assert(kumi::size_v<decltype(acc.template base_origins<flat_rank>())> == flat_rank);
 
     auto bundle = get<topology>(bag)
                       .or_else([ & ] { return kwk::make_topology<Element, Order>(shp, stride); })

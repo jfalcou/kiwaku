@@ -9,6 +9,8 @@
 #pragma once
 
 #include <kiwaku/configuration.hpp>
+#include <kiwaku/concepts/value.hpp>
+#include <kiwaku/utility/accessor/base.hpp>
 #include <kiwaku/utility/numeric/fixed.hpp>
 #include <kumi/kumi.hpp>
 
@@ -26,44 +28,51 @@ namespace kwk
 
   namespace __
   {
-    //==================================================================================================================
-    /**
-      @ingroup kiwaku_developer_builder
-      @brief The value of the option `kwk::base_index`, a base index known at compile time
-
-      @tparam N the base index, which can be negative. The member `value` is of type
-                `kwk::config::index_type`, and the class converts to that type.
-
-      ## Example:
-      @snippet{trimleft} doc/developer/options_internals.cpp base_index_option
-    **/
-    //==================================================================================================================
-    template<kwk::config::index_type N> struct base_index_option
-    {
-      using element_type                             = kwk::config::index_type;
-      static constexpr kwk::config::index_type value = N;
-
-      constexpr operator kwk::config::index_type() const noexcept { return value; }
-    };
-
     struct base_index_id : kumi::identifier<base_index_id>
     {
-      template<auto N> constexpr auto operator=(kwk::constant<N> const&) const noexcept
+      template<kwk::concepts::integral_arithmetic_value T> constexpr auto operator=(T v) const
       {
-        static_assert(std::in_range<kwk::config::index_type>(kwk::constant<N>::value),
-                      "[KIWAKU] - a base index is outside the range of kwk::config::index_type");
-        constexpr auto origin = static_cast<kwk::config::index_type>(kwk::constant<N>::value);
-        return kumi::field<base_index_id, base_index_option<origin>> {};
+        using base_type = base_t<origin_value<T>()>;
+        return kumi::field<base_index_id, base_type> {base_type {checked(v)}};
       }
 
-      template<kwk::config::index_type N>
+      template<kwk::concepts::integral_arithmetic_value... T>
+        requires(sizeof...(T) != 0)
+      constexpr auto operator=(kumi::tuple<T...> const& origins) const
+      {
+        using base_type = base_t<origin_value<T>()...>;
+        return kumi::field<base_index_id, base_type> {
+            kumi::apply([](auto... o) { return base_type {checked(o)...}; }, origins)};
+      }
+
+      template<auto... Ns>
       constexpr auto
-      operator=(kumi::field<base_index_id, base_index_option<N>> const& option) const noexcept
+      operator=(kumi::field<base_index_id, base_t<Ns...>> const& option) const noexcept
       {
         return option;
       }
 
       friend constexpr auto to_str(base_index_id) { return kwk::str {"Base Index"}; }
+
+    private:
+      template<typename T> static consteval auto origin_value()
+      {
+        if constexpr(kwk::concepts::static_constant<T>)
+        {
+          static_assert(std::in_range<kwk::config::index_type>(T::value),
+                        "[KIWAKU] - a base index is outside the range of kwk::config::index_type");
+          return static_cast<kwk::config::index_type>(T::value);
+        }
+        else return kwk::_;
+      }
+
+      template<typename T> static constexpr T checked(T v)
+      {
+        if constexpr(!kwk::concepts::static_constant<T>)
+          KIWAKU_ASSUME(std::in_range<kwk::config::index_type>(v),
+                        "[KIWAKU] - a base index is outside the range of kwk::config::index_type");
+        return v;
+      }
     };
   }
 
@@ -71,6 +80,13 @@ namespace kwk
   /**
     @ingroup settings-base-index
     @brief Identifier for the base index setting for KIWAKU containers
+
+    The base index of an axis is the coordinate of its first element, 0 by default. The option
+    takes one base for every axis, or a `kumi::tuple` with one base per flat axis. Each base is a
+    constant or an integer known at run time, and can be negative. A constant outside the range of
+    `kwk::config::index_type` fails a `static_assert`, and passing an integer outside it is
+    undefined behavior. A tuple whose size is neither 1 nor the number of flat axes fails a
+    `static_assert` when the collection is built.
 
     ## Example:
     @include doc/base_index.cpp

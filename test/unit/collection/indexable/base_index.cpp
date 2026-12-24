@@ -8,6 +8,8 @@
 #include "test.hpp"
 #include <kiwaku/kiwaku.hpp>
 
+#include <cstdint>
+
 //==================================================================================================
 // Base index: the origin of the logical index space. The base is the pipeline's frame property:
 // physical = logical - base, so the storage and every stage keep their plain 0-based domain.
@@ -254,4 +256,97 @@ TTS_CASE("Base index : a static origin wider than the coordinate domain stays ex
   auto row = t[ 3000000001u ];
   TTS_EQUAL(row[ 3000000000u ], 4.f); // (1, 0)
   TTS_EQUAL(row[ 3000000002u ], 6.f); // (1, 2)
+};
+
+TTS_CASE("A base index known at run time applies to every axis")
+{
+  float ref[ 6 ] = {0.f, 1.f, 2.f, 3.f, 4.f, 5.f};
+  int   origin   = -1;
+  auto  t        = kwk::table(kwk::source = ref, kwk::shape {2, 3}, kwk::base_index = origin);
+
+  TTS_EQUAL((t[ -1, -1 ]), 0.f);
+  TTS_EQUAL((t[ 0, 1 ]), 5.f);
+  TTS_EQUAL(t[ 0 ][ -1 ], 3.f);
+};
+
+TTS_CASE("A base index of {1, 0} starts axis 0 at 1 and axis 1 at 0")
+{
+  using namespace kwk::literals;
+
+  float ref[ 6 ] = {0.f, 1.f, 2.f, 3.f, 4.f, 5.f};
+  auto  t        = kwk::table(
+      kwk::source = ref, kwk::shape {2_c, 3_c}, kwk::base_index = kumi::tuple {1_c, 0_c});
+  auto v0 = kwk::view(kwk::source = ref, kwk::shape {2_c, 3_c});
+
+  TTS_EQUAL((t[ 1, 0 ]), 0.f);
+  TTS_EQUAL((t[ 1, 2 ]), 2.f);
+  TTS_EQUAL((t[ 2, 0 ]), 3.f);
+  TTS_EQUAL((t[ 2, 2 ]), 5.f);
+  TTS_EQUAL(sizeof(kwk::view(kwk::source = ref,
+                             kwk::shape {2_c, 3_c},
+                             kwk::base_index = kumi::tuple {1_c, 0_c})),
+            sizeof(v0));
+};
+
+TTS_CASE("A base index per axis takes negative and run-time origins")
+{
+  using namespace kwk::literals;
+
+  float ref[ 6 ] = {0.f, 1.f, 2.f, 3.f, 4.f, 5.f};
+  int   first    = 1;
+  auto  t =
+      kwk::table(kwk::source = ref, kwk::shape {2, 3}, kwk::base_index = kumi::tuple {first, -2_c});
+
+  TTS_EQUAL((t[ 1, -2 ]), 0.f);
+  TTS_EQUAL((t[ 2, 0 ]), 5.f);
+  TTS_EQUAL(t->accessor().base_origins<2>(),
+            (kumi::tuple {kwk::config::index_type {1}, kwk::config::index_type {-2}}));
+
+  auto row = t[ 2 ];
+  TTS_EQUAL(row[ -2 ], 3.f);
+  TTS_EQUAL(row[ 0 ], 5.f);
+
+  auto slice = t[ 2, kwk::_ ];
+  TTS_EQUAL(slice->shape(), (kwk::shape {1, 3}));
+  TTS_EQUAL((slice[ 1, -2 ]), 3.f);
+  TTS_EQUAL((slice[ 1, 0 ]), 5.f);
+};
+
+TTS_CASE("fill and copy walk each axis from its own base")
+{
+  using namespace kwk::literals;
+
+  float src[ 6 ] = {0.f, 1.f, 2.f, 3.f, 4.f, 5.f};
+  float dst[ 6 ] = {};
+  auto  in       = kwk::view(
+      kwk::source = src, kwk::shape {2_c, 3_c}, kwk::base_index = kumi::tuple {1_c, -2_c});
+  auto out =
+      kwk::view(kwk::source = dst, kwk::shape {2_c, 3_c}, kwk::base_index = kumi::tuple {-1, 4});
+
+  kwk::copy(out, in);
+  for(int i = 0; i < 6; ++i) TTS_EQUAL(dst[ i ], src[ i ]);
+
+  kwk::fill(out, 7.f);
+  for(int i = 0; i < 6; ++i) TTS_EQUAL(dst[ i ], 7.f);
+};
+
+TTS_CASE("indexes(d) starts at the base index of axis d")
+{
+  using namespace kwk::literals;
+
+  float ref[ 6 ] = {};
+  auto  v        = kwk::view(
+      kwk::source = ref, kwk::shape {2_c, 3_c}, kwk::base_index = kumi::tuple {1_c, -2_c});
+
+  TTS_EQUAL(v->indexes(0).start(), 1);
+  TTS_EQUAL(v->indexes(0).stop(), 3);
+  TTS_EQUAL(v->indexes(1).start(), -2);
+  TTS_EQUAL(v->indexes(1).stop(), 1);
+};
+
+TTS_CASE("A run-time base index outside kwk::config::index_type fails a KIWAKU_ASSUME")
+{
+  auto const wide = std::uint64_t {1} << 63;
+  TTS_THROW(kwk::base_index = wide, char const*);
+  TTS_THROW((kwk::base_index = kumi::tuple {0, wide}), char const*);
 };

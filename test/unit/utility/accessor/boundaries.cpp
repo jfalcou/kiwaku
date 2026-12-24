@@ -8,29 +8,33 @@
 #include "test.hpp"
 #include <kiwaku/kiwaku.hpp>
 
+#include <sstream>
+#include <string>
+#include <vector>
+
 using namespace kwk::literals;
 
 //==================================================================================================
 // Boundaries : clamping, wrapping, mirroring, and halo stages over (pos, shape).
 //==================================================================================================
 
-TTS_CASE("Boundaries : degenerate size-0 dimensions never divide by zero")
+TTS_CASE("clamp, wrap, and mirror fail a KIWAKU_ASSUME on an axis without elements")
 {
-  // clamp on an empty extent : clamp to [0, 0-1] maps to -1 (no storage to read here, we assert
-  // the *mapping* directly so there is no UB).
-  float clamp_guard =
-      static_cast<float>(kumi::get<0>(kwk::__::clamp_t {}(kumi::tuple {3.0}, kwk::shape {0})));
-  TTS_EQUAL(clamp_guard, -1.0);
+  TTS_THROW(kwk::__::clamp_t {}(kumi::tuple {3}, kwk::shape {0}), char const*);
+  TTS_THROW(kwk::__::wrap_t {}(kumi::tuple {3}, kwk::shape {0}), char const*);
+  TTS_THROW(kwk::__::mirror_t {}(kumi::tuple {-2}, kwk::shape {0}), char const*);
 
-  // wrap on an empty extent : nothing to fold onto -> 0 (avoiding the modulo-by-zero).
-  float wrap_guard =
-      static_cast<float>(kumi::get<0>(kwk::__::wrap_t {}(kumi::tuple {3.0}, kwk::shape {0})));
-  TTS_EQUAL(wrap_guard, 0.0);
+  std::vector<float> none;
+  auto               v = kwk::view(kwk::source = none, kwk::clamp);
+  TTS_THROW(v[ 3 ], char const*);
+};
 
-  // mirror on an empty extent : the period is 2*(size-1); the sp<=1 guard prevents the div-by-zero.
-  float mirror_guard =
-      static_cast<float>(kumi::get<0>(kwk::__::mirror_t {}(kumi::tuple {-2.0}, kwk::shape {0})));
-  TTS_EQUAL(mirror_guard, 0.0);
+TTS_CASE("A partial index of a collection with an empty axis gives an empty view")
+{
+  float ref[ 1 ] = {};
+  auto  v        = kwk::view(kwk::source = ref, kwk::shape {3, 0}, kwk::wrap);
+  auto  row      = v[ 1 ];
+  TTS_EQUAL(get<0>(row->shape()), 0);
 };
 
 TTS_CASE("Boundaries : size-1 dimensions fold every index onto the single element")
@@ -423,4 +427,12 @@ TTS_CASE("Boundaries : an all-static extend_t is empty (EBO) and a mismatched ar
 
   auto w = kwk::extend_t<2, 1> {kwk::_, 1_c};
   TTS_EQUAL(kumi::get<0>(w(kumi::tuple {-3, 5}, kwk::shape {3_c, 4_c})), std::ptrdiff_t {-2});
+};
+
+TTS_CASE("A boundary option prints its label and its rule")
+{
+  std::ostringstream os;
+  os << kwk::clamp;
+  TTS_EXPECT(os.str().starts_with("'Boundary Conditions': "));
+  TTS_EXPECT(os.str().find("clamp_t") != std::string::npos);
 };

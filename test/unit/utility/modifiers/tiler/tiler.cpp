@@ -95,3 +95,33 @@ TTS_CASE("Tiler : the tiles/windows CPOs apply the scheme through layout[]")
   TTS_EQUAL(tiled[ w ].shape(), overl.shape());
   TTS_EQUAL(tiled[ w ].stride(), overl.stride());
 };
+
+TTS_CASE("A tiler keeps its tile's run-time extents and steps")
+{
+  using namespace kwk::literals;
+
+  auto grid  = kwk::make_layout(kwk::shape {10_c}, kwk::order::row_major);
+  auto block = kwk::make_layout(kwk::shape {3_c}, kwk::order::row_major);
+  auto tiled = grid * block;
+
+  auto t     = kwk::tiles(kwk::shape {3});
+  TTS_EQUAL(t.shape(), kwk::shape {3});
+
+  auto paved = kwk::pave(tiled, block);
+  TTS_EQUAL(tiled[ t ].shape(), paved.shape());
+  TTS_EQUAL(tiled[ t ].stride(), paved.stride());
+  TTS_EQUAL(tiled[ t ].size(), paved.size());
+
+  auto overl = kwk::overlap(tiled, block);
+  auto w     = kwk::windows(kwk::shape {3}, kwk::stride {1});
+  TTS_EQUAL(tiled[ w ].shape(), overl.shape());
+  TTS_EQUAL(tiled[ w ].size(), overl.size());
+};
+
+TTS_CASE("A tiler over a static tile has the size of its solver")
+{
+  using namespace kwk::literals;
+
+  TTS_EQUAL(sizeof(kwk::tiles(kwk::shape {3_c})), sizeof(kwk::pave));
+  TTS_EQUAL(sizeof(kwk::windows(kwk::shape {3_c, 2_c})), sizeof(kwk::overlap));
+};

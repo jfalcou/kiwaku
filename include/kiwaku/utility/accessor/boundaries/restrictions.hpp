@@ -22,11 +22,14 @@ namespace kwk
       @ingroup kiwaku_developer_accessor
       @brief Rule of `kwk::clamp`, which maps each coordinate to the nearest index of its axis
 
-      `kwk::clamp` is `kwk::bounds<clamp_t>()`, the boundary stage that a pipeline runs before its
-      sink. The call operator maps a position whose nesting matches the shape. `domain` returns the
-      window of the shape, which starts at 0 along every axis and has the extents of the shape.
-      `is_restriction_leaf_v` is true for the class, and for `wrap_t` and `mirror_t`, which are the
-      rules of `kwk::wrap` and `kwk::mirror`.
+      `kwk::clamp` is `kwk::bounds<clamp_t>()`. A pipeline runs this boundary before its sink.
+
+      The call operator maps a position nested like the shape. It fails a `KIWAKU_ASSUME` on an
+      axis of extent 0. `domain` returns the shape's window: it starts at 0 on every axis and has
+      the shape's extents.
+
+      `wrap_t` and `mirror_t` are the rules of `kwk::wrap` and `kwk::mirror`, with the same
+      `KIWAKU_ASSUME` and the same `domain`. `is_restriction_leaf_v` is true for the three classes.
 
       ## Example:
       @snippet{trimleft} doc/developer/accessor_internals.cpp clamp_t
@@ -35,7 +38,7 @@ namespace kwk
     struct clamp_t
     {
       template<kumi::concepts::product_type P, auto... shp>
-      static constexpr auto operator()(P&& p, kwk::shape<shp...> const& sh) noexcept
+      static constexpr auto operator()(P&& p, kwk::shape<shp...> const& sh)
       {
         return __::map_zipped(KIWAKU_FWD(p),
                               sh,
@@ -43,6 +46,9 @@ namespace kwk
                               {
                                 auto tp = static_cast<kwk::config::index_type>(t);
                                 auto sp = static_cast<kwk::config::index_type>(s);
+                                KIWAKU_ASSUME(sp > 0,
+                                              "[KIWAKU] - a boundary maps a position "
+                                              "onto an axis with at least one element");
                                 return tp < 0 ? 0 : (tp >= sp ? sp - 1 : tp);
                               });
       }
@@ -59,7 +65,7 @@ namespace kwk
     struct wrap_t
     {
       template<kumi::concepts::product_type P, auto... shp>
-      static constexpr auto operator()(P&& p, kwk::shape<shp...> const& sh) noexcept
+      static constexpr auto operator()(P&& p, kwk::shape<shp...> const& sh)
       {
         return __::map_zipped(KIWAKU_FWD(p),
                               sh,
@@ -67,9 +73,9 @@ namespace kwk
                               {
                                 auto tp = static_cast<kwk::config::index_type>(t);
                                 auto sp = static_cast<kwk::config::index_type>(s);
-                                // Guard zero-extent before any modulo (tp % 0 is UB), then fold
-                                // into [0, sp-1].
-                                if(sp == 0) return kwk::config::index_type {0};
+                                KIWAKU_ASSUME(sp > 0,
+                                              "[KIWAKU] - a boundary maps a position "
+                                              "onto an axis with at least one element");
                                 auto r = tp % sp;
                                 return r < 0 ? (r + sp) : r;
                               });
@@ -87,7 +93,7 @@ namespace kwk
     struct mirror_t
     {
       template<kumi::concepts::product_type P, auto... shp>
-      static constexpr auto operator()(P&& p, kwk::shape<shp...> const& sh) noexcept
+      static constexpr auto operator()(P&& p, kwk::shape<shp...> const& sh)
       {
         return __::map_zipped(KIWAKU_FWD(p),
                               sh,
@@ -95,9 +101,10 @@ namespace kwk
                               {
                                 auto tp = static_cast<kwk::config::index_type>(t);
                                 auto sp = static_cast<kwk::config::index_type>(s);
-                                // sp<=1 guards the % 0 period (`period = 2(sp-1)`) ; the fold runs
-                                // in the widened signed domain.
-                                if(sp <= 1) return kwk::config::index_type {0};
+                                KIWAKU_ASSUME(sp > 0,
+                                              "[KIWAKU] - a boundary maps a position "
+                                              "onto an axis with at least one element");
+                                if(sp == 1) return kwk::config::index_type {0};
                                 auto const period = 2 * static_cast<std::int64_t>(sp - 1);
                                 auto       x      = static_cast<std::int64_t>(tp) % period;
                                 x                 = x < 0 ? x + period : x;
@@ -127,7 +134,8 @@ namespace kwk
     @ingroup accessor
     @brief Restriction boundaries : logical positions map onto physical ones inside the base cell.
 
-    `clamp` projects into `[0, extent)`, `wrap` folds periodically, `mirror` reflects.
+    `clamp` projects into `[0, extent)`, `wrap` folds periodically, `mirror` reflects. Reading a
+    position on an axis of extent 0 is undefined behavior with each of them.
 
     ## Example:
     @include doc/boundary.cpp
@@ -149,7 +157,7 @@ namespace kwk
     @brief Boundary that reflects each coordinate about the first and the last index of its axis
 
     The reflection repeats neither the first nor the last index: over an extent of 4, the
-    coordinates -1 and 4 give 1 and 2. An extent of 0 or 1 gives the coordinate 0.
+    coordinates -1 and 4 give 1 and 2. An extent of 1 gives the coordinate 0.
 
     ## Example:
     @include doc/boundary.cpp

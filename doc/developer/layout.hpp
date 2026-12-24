@@ -237,7 +237,7 @@
 //! of two blocks. The first block is the grid. The second block contains the result's extents
 //! modulo the tile's extents.
 //!
-//! `kwk::tiler` pairs a solver with the shape and stride types of a tile, and `layout[tiler]` calls
+//! `kwk::tiler` pairs a solver with the shape and the stride of a tile, and `layout[tiler]` calls
 //! the solver. `kwk::tiles` and `kwk::windows` are tiler factories. Both are objects of
 //! `kwk::tiles_t`. Each factory builds tilers with one solver:
 //!

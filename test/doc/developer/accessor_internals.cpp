@@ -45,10 +45,53 @@ void base_of_a_pipeline()
   using origin_t  = kwk::__::base_t<kwk::config::index_type {1}>;
 
   static_assert(std::same_as<chain_t, kwk::pipeline<kwk::__::affine_t, origin_t>>);
-  static_assert(sizeof(chain_t) == 1 && chain_t {}.base_origin() == 1);
+  static_assert(sizeof(chain_t) == 1 && get<0>(origin_t {}.origins<1>()) == 1);
   static_assert(chain_t {}.resolve(kumi::tuple {3}, kwk::shape {4_c}, kwk::stride {1_c}) == 2);
   expect(t[ 1 ] == 10.f && t[ 4 ] == 40.f);
+
+  constexpr auto per_axis = kwk::__::base_t<1, -2> {};
+  static_assert(per_axis.origins<2>() ==
+                kumi::tuple {kwk::config::index_type {1}, kwk::config::index_type {-2}});
+  static_assert(per_axis.tail<1>().origins<1>() == kumi::tuple {kwk::config::index_type {-2}});
   //! [base_t]
+}
+
+void kinds_of_a_base()
+{
+  //! [is_base_v]
+  static_assert(kwk::__::is_base_v<kwk::__::base_t<1>> && kwk::__::is_base_v<kwk::__::base_t<>>);
+  static_assert(!kwk::__::is_base_v<kwk::__::affine_t>);
+  //! [is_base_v]
+
+  //! [is_zero_base_v]
+  static_assert(kwk::__::is_zero_base_v<kwk::__::base_t<0>> &&
+                kwk::__::is_zero_base_v<kwk::__::base_t<0, 0>>);
+  static_assert(!kwk::__::is_zero_base_v<kwk::__::base_t<0, 1>> &&
+                !kwk::__::is_zero_base_v<kwk::__::base_t<kwk::_>>);
+  //! [is_zero_base_v]
+}
+
+void subtraction_of_the_bases()
+{
+  //! [base_offset]
+  constexpr auto bases = kwk::__::base_t<1, 0> {};
+  static_assert(kwk::__::base_offset(bases, kwk::stride {3_c, 1_c}) == 3);
+  static_assert(kwk::__::base_offset(kwk::__::base_t<2> {}, kwk::stride {3_c, 1_c}) == 8);
+  //! [base_offset]
+
+  //! [apply_base]
+  static_assert(kwk::__::apply_base(kumi::tuple {2, 3}, kwk::__::base_t<1> {}) ==
+                kumi::tuple {1, 2});
+  static_assert(kwk::__::apply_base(kumi::tuple {2, 3}, kwk::__::base_t<1, -2> {}) ==
+                kumi::tuple {1, 5});
+  //! [apply_base]
+
+  //! [based_at]
+  float data[ 6 ] = {0.f, 1.f, 2.f, 3.f, 4.f, 5.f};
+  auto  v         = kwk::view(
+      kwk::source = data, kwk::shape {2_c, 3_c}, kwk::base_index = kumi::tuple {1_c, -2_c});
+  expect(kwk::__::based_at(v, 0, 0) == 0.f && kwk::__::based_at(v, 1, 2) == 5.f);
+  //! [based_at]
 }
 
 void finder_of_a_collection()
@@ -205,7 +248,7 @@ void members_of_a_pipeline()
   using chain_t         = std::remove_const_t<decltype(chain)>;
 
   static_assert(chain_t::has_base && !chain_t::base_foldable && !chain_t::continuous);
-  static_assert(chain.base_origin() == 1 &&
+  static_assert(get<0>(chain.base_origins<1>()) == 1 &&
                 chain.locate(kumi::tuple {0}, shape) == kumi::tuple {-1});
   static_assert(chain.resolve(kumi::tuple {3}, shape, stride) == 2);
   static_assert(chain.domain(shape).base == kumi::tuple {-1});
@@ -227,7 +270,15 @@ void composition_of_stages()
                              kwk::pipeline<clamp_option, kwk::__::affine_t, base_1>>);
   static_assert(
       std::same_as<decltype(kwk::clamp | back), kwk::pipeline<clamp_option, kwk::__::affine_t>>);
+  static_assert((4_c | 1) == 5);
   //! [operator_pipe]
+
+  //! [pipe_operand_v]
+  using back_t = std::remove_const_t<decltype(back)>;
+
+  static_assert(kwk::__::pipe_operand_v<clamp_option> && kwk::__::pipe_operand_v<back_t>);
+  static_assert(kwk::__::pipe_operand_v<base_1> && !kwk::__::pipe_operand_v<int>);
+  //! [pipe_operand_v]
 }
 
 void curves_of_the_parametric_sinks()
@@ -256,6 +307,8 @@ int main()
 {
   option_of_the_pipeline();
   base_of_a_pipeline();
+  kinds_of_a_base();
+  subtraction_of_the_bases();
   finder_of_a_collection();
   rule_of_a_restriction();
   option_of_a_boundary();

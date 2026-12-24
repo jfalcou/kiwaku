@@ -550,8 +550,7 @@ namespace kwk
       /**
         @brief Returns the result of a tiler's solver called on this layout and a tile
 
-        The tile is the layout of a default-constructed `TShape` and a default-constructed
-        `TStride`. A collection has no subscript that takes a tiler.
+        The tile is the layout of the shape and the stride that `t` stores.
 
         @param t the tiler.
         @return the layout that the solver of `t` returns.
@@ -560,7 +559,7 @@ namespace kwk
       template<typename Self, typename T, typename TShape, typename TStride>
       constexpr auto operator[](this Self&& self, kwk::tiler<T, TShape, TStride> const& t) noexcept
       {
-        return t.solver()(KIWAKU_FWD(self), __::layout_t {TShape {}, TStride {}});
+        return t.solver()(KIWAKU_FWD(self), __::layout_t {t.shape(), t.stride()});
       }
 
       //================================================================================================================

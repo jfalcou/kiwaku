@@ -39,11 +39,8 @@ namespace kwk
     constexpr void operator()(InOut& io, T const& value) const
         noexcept(kwk::__::nothrow_cell_write_v<InOut, T>)
     {
-      auto const origin = static_cast<kwk::config::position_type>(kwk::__::base_origin_of(io));
-      kwk::__::for_each(
-          [ & ](auto... idxs)
-          { io[ origin + static_cast<kwk::config::position_type>(idxs)... ] = value; },
-          io->shape());
+      kwk::__::for_each([ & ](auto... idxs) { kwk::__::based_at(io, idxs...) = value; },
+                        io->shape());
     }
   } inline constexpr fill {};
 }

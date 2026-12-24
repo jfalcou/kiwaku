@@ -441,3 +441,34 @@ TTS_CASE("pipeline : the pipeline is its own property value (field protocol)")
 
   TTS_TYPE_IS(decltype(v(kwk::__::accessor_id {})), (kwk::pipeline<kwk::__::affine_t>&));
 };
+
+TTS_CASE("operator| composes stages and leaves other operands to the built-in operator")
+{
+  TTS_EQUAL(4_c | 1, 5);
+  TTS_EQUAL(1 | 4_c, 5);
+  auto sink  = kwk::affine;
+  auto bound = kwk::clamp;
+  TTS_EXPECT_NOT_COMPILES(sink, { sink | 1; });
+  TTS_EXPECT_NOT_COMPILES(bound, { 2 | bound; });
+  TTS_TYPE_IS(decltype(kwk::clamp | kwk::affine),
+              (kwk::pipeline<std::remove_const_t<decltype(kwk::clamp)>, kwk::__::affine_t>));
+  TTS_TYPE_IS(decltype(kwk::bounds(neg_t {}) | kwk::affine),
+              (kwk::pipeline<kwk::__::boundary_option<neg_t>, kwk::__::affine_t>));
+};
+
+TTS_CASE("A pipeline with one base per axis subtracts each base from its coordinate")
+{
+  constexpr auto p = kwk::pipeline {kwk::affine, kwk::__::base_t<1, 0> {}};
+  TTS_CONSTEXPR_EQUAL(p.resolve(kumi::tuple {1, 2}, kwk::shape {2_c, 3_c}, kwk::stride {3_c, 1_c}),
+                      2);
+  TTS_CONSTEXPR_EQUAL(p.base_origins<2>(),
+                      (kumi::tuple {kwk::config::index_type {1}, kwk::config::index_type {0}}));
+
+  constexpr auto c = kwk::pipeline {kwk::clamp, kwk::affine, kwk::__::base_t<1, -2> {}};
+  TTS_CONSTEXPR_EQUAL(c.resolve(kumi::tuple {1, -2}, kwk::shape {2_c, 3_c}, kwk::stride {3_c, 1_c}),
+                      0);
+  TTS_CONSTEXPR_EQUAL(c.resolve(kumi::tuple {2, 0}, kwk::shape {2_c, 3_c}, kwk::stride {3_c, 1_c}),
+                      5);
+  TTS_EQUAL(c.domain(kwk::shape {2_c, 3_c}).base,
+            (kumi::tuple {std::int64_t {1}, std::int64_t {-2}}));
+};
