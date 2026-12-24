@@ -106,8 +106,9 @@ TTS_CASE("Merge : a base_index conflict resolves on the winner's value")
   auto right  = kwk::options(kwk::base_index = 0_c);
 
   auto merged = kwk::right_merge(left, right);
-  TTS_EQUAL(static_cast<std::size_t>(merged[ kwk::base_index ].value), std::size_t {0});
+  TTS_EQUAL(merged[ kwk::base_index ].value.origins<1>(),
+            kumi::tuple {kwk::config::index_type {0}});
 
   auto kept = kwk::left_merge(left, right);
-  TTS_EQUAL(static_cast<std::size_t>(kept[ kwk::base_index ].value), std::size_t {1});
+  TTS_EQUAL(kept[ kwk::base_index ].value.origins<1>(), kumi::tuple {kwk::config::index_type {1}});
 };

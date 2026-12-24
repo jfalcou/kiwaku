@@ -13,6 +13,7 @@
 #include <kiwaku/detail/detail.hpp>
 #include <kiwaku/detail/product_type.hpp>
 #include <kiwaku/traits/stage_traits.hpp>
+#include <kiwaku/utility/accessor/base.hpp>
 #include <kiwaku/utility/accessor/boundaries/extensions.hpp>
 #include <kiwaku/utility/accessor/boundaries/window.hpp>
 #include <kiwaku/utility/accessor/recursion.hpp>
@@ -33,76 +34,69 @@ namespace kwk
     //==================================================================================================================
     /**
       @ingroup kiwaku_developer_accessor
-      @brief The base index that a pipeline subtracts from each coordinate
+      @brief Returns the dot product of the bases and a stride's flat steps
 
-      `kwk::pipeline` subtracts the base from each coordinate of a position after the continuous
-      stage, and the boundary and the sink receive coordinates counted from 0. When the option
-      `kwk::base_index` is not 0, the [builder](@ref kwk_dev_builder) appends a `base_t` to the
-      stages as the final template argument of the pipeline. A pipeline
-      without a base index has the empty `base_t<>`, whose base is 0.
+      `kwk::pipeline::resolve` subtracts this value from the dot product of a position and the
+      stride when the chain contains only a base index and the affine sink.
 
-      A base known at compile time is a template argument and takes no storage, and a base written
-      `kwk::_` is stored at run time in a `kwk::config::size_type`. `kwk::base_index` takes a
-      `kwk::constant`, and no option produces a base stored at run time or a base per axis.
-
-      @warning The pipeline reads the first base alone and applies it to every axis: the other
-      bases of a `base_t` with one base per axis have no effect.
-
-      @tparam Ns the base of each flat axis, or a single base.
+      @param b the `kwk::__::base_t`.
+      @param stride the stride.
+      @return the dot product, of type `kwk::config::position_type`.
 
       ## Example:
-      @snippet{trimleft} doc/developer/accessor_internals.cpp base_t
+      @snippet{trimleft} doc/developer/accessor_internals.cpp base_offset
     **/
     //==================================================================================================================
-    template<concepts::deep_extent auto... Ns> struct base_t : __::as_sequence_t<Ns...>
-    {
-      using storage_type = __::as_sequence_t<Ns...>;
-
-      constexpr base_t() = default;
-
-      // Value constructor : the bases must match the structure of `Ns` (static equals its NTTP,
-      // dynamic stored).
-      template<concepts::extent... S>
-        requires(sizeof...(S) == sizeof...(Ns) &&
-                 storage_type::template follow_mapping<kumi::tuple<S...>>())
-      constexpr base_t(S... s)
-          : storage_type {s...}
-      {
-      }
-
-      // The base view for the kumi algorithms : base_t has no tuple_size (a derived type).
-      constexpr storage_type const& self() const { return static_cast<storage_type const&>(*this); }
-    };
-
-    // The base_t carrier test : stages are split from the base on it.
-    template<typename B> struct is_base : std::false_type
-    {
-    };
-    template<concepts::deep_extent auto... Ns> struct is_base<base_t<Ns...>> : std::true_type
-    {
-    };
-    template<typename B> inline constexpr bool is_base_v = is_base<std::remove_cvref_t<B>>::value;
-
-    // The base dotted with the flattened stride, widened to the element-count domain : the constant
-    // the affine sink absorbs, so a shifted origin needs no per-leaf subtraction at index time.
     template<typename Base, typename Stride>
     constexpr auto base_offset(Base const& b, Stride const& stride)
     {
-      auto const stride_sum =
-          kumi::sum(kumi::map([](auto e) { return static_cast<kwk::config::position_type>(e); },
-                              kumi::to_tuple(kumi::flatten_all(stride))),
-                    kwk::config::position_type {0});
-      return static_cast<kwk::config::position_type>(get<0>(b.self())) * stride_sum;
+      auto const steps = kumi::to_tuple(kumi::flatten_all(stride));
+      auto const bases = b.template origins<kumi::size_v<decltype(steps)>>();
+      return kumi::sum(kumi::map(
+                           [](auto o, auto s)
+                           {
+                             return static_cast<kwk::config::position_type>(o) *
+                                    static_cast<kwk::config::position_type>(s);
+                           },
+                           bases,
+                           steps),
+                       kwk::config::position_type {0});
     }
 
-    // Subtract the (uniform) base extent from every index leaf : the non-foldable chains' per-leaf
-    // shift.
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Subtracts the bases from the coordinates of a position
+
+      A single base is subtracted from every coordinate, and the result is nested like the
+      position. One base per flat axis is subtracted from the coordinate of its axis, and the
+      result is a flat `kumi::tuple`.
+
+      @param p the position.
+      @param b the `kwk::__::base_t`.
+      @return the coordinates, of type `kwk::config::index_type`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp apply_base
+    **/
+    //==================================================================================================================
     template<typename P, typename Base> constexpr auto apply_base(P&& p, Base const& b)
     {
-      auto const base = static_cast<kwk::config::index_type>(get<0>(b.self()));
-      return __::map_position(KIWAKU_FWD(p),
-                              [ base ](auto&& t)
-                              { return static_cast<kwk::config::index_type>(t) - base; });
+      if constexpr(kumi::size_v<std::remove_cvref_t<decltype(b.self())>> == 1)
+      {
+        auto const base = static_cast<kwk::config::index_type>(get<0>(b.self()));
+        return __::map_position(KIWAKU_FWD(p),
+                                [ base ](auto&& t)
+                                { return static_cast<kwk::config::index_type>(t) - base; });
+      }
+      else
+      {
+        auto const flat  = kumi::to_tuple(kumi::flatten_all(KIWAKU_FWD(p)));
+        auto const bases = b.template origins<kumi::size_v<decltype(flat)>>();
+        return kumi::map([](auto t, auto o) { return static_cast<kwk::config::index_type>(t) - o; },
+                         flat,
+                         bases);
+      }
     }
   }
 
@@ -282,7 +276,7 @@ namespace kwk
       @brief Whether the chain contains only a base index and the affine sink
 
       `resolve` then calls no stage. It computes the dot product of the position and the stride,
-      and subtracts the base times the sum of the stride steps.
+      and subtracts the dot product of the bases and the stride steps.
     **/
     //================================================================================================================
     static constexpr bool base_foldable     = has_base && affine_sink && core_size == 1;
@@ -338,16 +332,43 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief Returns the base index as a signed 64-bit integer, 0 without a base index
+      @brief Returns the base index of each of `N` flat axes, 0 without a base index
 
-      `domain` moves its window by this value. A collection passes this value to `locate` as the
-      index of each axis that a slicer or a partial index leaves unset.
+      `domain` moves its window by these values. A collection passes the base of an axis to
+      `locate` as the index of that axis when a slicer or a partial index leaves it unset.
+
+      @tparam N the number of flat axes.
+      @return a `kumi::tuple` of `N` values of type `kwk::config::index_type`.
     **/
     //================================================================================================================
-    [[nodiscard]] constexpr std::int64_t base_origin() const
+    template<std::size_t N> [[nodiscard]] constexpr auto base_origins() const
     {
-      if constexpr(has_base) return static_cast<std::int64_t>(get<0>(base().self()));
-      else return std::int64_t {0};
+      return base().template origins<N>();
+    }
+
+    //================================================================================================================
+    /**
+      @brief Returns the pipeline of an inner view that a partial index of `K` flat axes builds
+
+      The result is the pipeline itself, unless its `kwk::__::base_t` has one base per flat axis.
+      The result then has the same stages and the bases of the flat axes past the first `K`.
+
+      @tparam K the number of flat axes that the partial index removes.
+      @return a `kwk::pipeline`.
+    **/
+    //================================================================================================================
+    template<std::size_t K> [[nodiscard]] constexpr auto inner() const
+    {
+      using tail_t = std::remove_cvref_t<decltype(base().template tail<K>())>;
+      if constexpr(std::same_as<tail_t, base_type>) return *this;
+      else
+        return kumi::apply(
+            [ & ](auto const&... s)
+            {
+              return kwk::pipeline<std::remove_cvref_t<decltype(s)>..., tail_t>(
+                  s..., base().template tail<K>());
+            },
+            kumi::extract(stages(), kumi::index<0>, kumi::index<core_size>));
     }
 
     //================================================================================================================
@@ -574,10 +595,24 @@ namespace kwk
     {
       if constexpr(has_base)
       {
-        auto const b  = base_origin();
-        auto const wb = __::map_position(
-            kumi::to_tuple(w.base), [ b ](auto&& x) { return static_cast<std::int64_t>(x) + b; });
-        return kwk::window {wb, w.box};
+        if constexpr(kumi::size_v<std::remove_cvref_t<decltype(base().self())>> == 1)
+        {
+          auto const b  = static_cast<std::int64_t>(get<0>(base().self()));
+          auto const wb = __::map_position(
+              kumi::to_tuple(w.base), [ b ](auto&& x) { return static_cast<std::int64_t>(x) + b; });
+          return kwk::window {wb, w.box};
+        }
+        else
+        {
+          auto const flat  = kumi::to_tuple(kumi::flatten_all(kumi::to_tuple(w.base)));
+          auto const bases = base_origins<kumi::size_v<decltype(flat)>>();
+          auto const wb =
+              kumi::map([](auto x, auto o)
+                        { return static_cast<std::int64_t>(x) + static_cast<std::int64_t>(o); },
+                        flat,
+                        bases);
+          return kwk::window {wb, w.box};
+        }
       }
       else return w;
     }

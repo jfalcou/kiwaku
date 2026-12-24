@@ -166,22 +166,6 @@ void kind_of_a_collection()
   //! [kind_option]
 }
 
-void value_of_the_base_index_option()
-{
-  //! [base_index_option]
-  float data[ 4 ] = {10.f, 20.f, 30.f, 40.f};
-  auto  v         = kwk::view(kwk::source = data, kwk::shape {4_c}, kwk::base_index = -1_c);
-  using option_t  = kwk::__::base_index_option<-1>;
-
-  static_assert(std::is_empty_v<option_t> && option_t::value == -1);
-  static_assert(static_cast<kwk::config::index_type>(option_t {}) == -1);
-  static_assert(std::same_as<option_t::element_type, kwk::config::index_type>);
-  static_assert(std::same_as<decltype(kwk::base_index = -1_c),
-                             kumi::field<kwk::__::base_index_id, option_t>>);
-  expect(v[ -1 ] == 10.f && v[ 2 ] == 40.f);
-  //! [base_index_option]
-}
-
 void alignment_of_a_kind()
 {
   //! [kind_alignment_v]
@@ -568,7 +552,6 @@ int main()
   bag_of_a_table();
   ownership_of_a_bag();
   kind_of_a_collection();
-  value_of_the_base_index_option();
   alignment_of_a_kind();
   callable_of_a_generator();
   storage_of_a_callable();

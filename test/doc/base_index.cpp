@@ -30,4 +30,11 @@ int main()
   float d4[ 4 ] = {10.f, 20.f, 30.f, 40.f};
   auto  vft     = kwk::view(kwk::source = d4, kwk::shape {4_c}, kwk::fortran_index, kwk::wrap);
   std::cout << "wrap+fortran vft[5] -> " << vft[ 5 ] << "\n"; // logical 5 -> physical 4 -> wrap 0
+
+  float d6[ 6 ] = {0.f, 1.f, 2.f, 3.f, 4.f, 5.f};
+  int   first   = 1;
+  auto  vp      = kwk::view(
+      kwk::source = d6, kwk::shape {2_c, 3_c}, kwk::base_index = kumi::tuple {first, -1_c});
+  std::cout << "bases (1, -1) vp[1, -1] -> " << vp[ 1, -1 ] << ", vp[2, 1] -> " << vp[ 2, 1 ]
+            << "\n";
 }

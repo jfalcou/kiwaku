@@ -569,19 +569,24 @@ namespace kwk
       if constexpr((... && !__::is_index_v<S>)) return kumi::tuple {kwk::to_slicer(s)...};
       else
       {
-        auto const origin = self->accessor().base_origin();
-        auto const args   = kumi::forward_as_tuple(s...);
-        auto const corner = kumi::map(
-            [ origin ](auto const& arg, auto const& dim)
+        constexpr auto N       = kumi::size_v<kumi::result::flatten_all_t<shape_of_t<Self>>>;
+        auto const     origins = self->accessor().template base_origins<N>();
+        auto const     args    = kumi::forward_as_tuple(s...);
+        auto const     corner  = kumi::map_index(
+            [ & ](auto i, auto const& arg)
             {
-              if constexpr(kumi::concepts::product_type<std::remove_cvref_t<decltype(dim)>>)
-                return kumi::map([ origin ](auto const&) { return origin; },
-                                 kumi::flatten_all(dim));
+              constexpr std::size_t top  = decltype(i)::value;
+              constexpr std::size_t axis = __::leading_rank_v<shape_of_t<Self>, top>;
+              using dim_t                = std::remove_cvref_t<decltype(get<top>(self->shape()))>;
+              if constexpr(kumi::concepts::product_type<dim_t>)
+                return [ & ]<std::size_t... J>(std::index_sequence<J...>)
+                {
+                  return kumi::tuple {get<axis + J>(origins)...};
+                }(std::make_index_sequence<kumi::size_v<kumi::result::flatten_all_t<dim_t>>> {});
               else if constexpr(__::is_index_v<std::remove_cvref_t<decltype(arg)>>) return arg;
-              else return origin;
+              else return get<axis>(origins);
             },
-            args,
-            self->shape());
+            args);
         auto const space  = kwk::as_shape(kumi::flatten_all(self->shape()));
         auto const locate = [ & ]
         { return self->accessor().locate(kumi::to_tuple(kumi::flatten_all(corner)), space); };
@@ -654,17 +659,19 @@ namespace kwk
     // after consuming `K` front leaves, offset by the leading flattened strides.
     template<typename Self, typename... Is> constexpr auto inner_view(this Self&& self, Is... is)
     {
-      constexpr auto K  = sizeof...(Is);
-      constexpr auto N  = kumi::size_v<kumi::result::flatten_all_t<shape_of_t<Self>>>;
+      constexpr auto K      = sizeof...(Is);
+      constexpr auto N      = kumi::size_v<kumi::result::flatten_all_t<shape_of_t<Self>>>;
       // The consumed indices go through the stages of the parent as the leading ones of a full
       // index, whose last ones are the origin.
-      auto const     at = [ & ]<std::size_t... I>(std::index_sequence<I...>)
+      auto const     space  = kwk::as_shape(kumi::flatten_all(self->shape()));
+      auto const     locate = [ & ]<std::size_t... I>(std::index_sequence<I...>)
       {
-        auto const origin = self->accessor().base_origin();
-        return self->accessor().locate(kumi::tuple {is..., ((void)I, origin)...},
-                                       kwk::as_shape(kumi::flatten_all(self->shape())));
-      }(std::make_index_sequence<N - K> {});
-      auto offset_elements = kwk::__::positioned_dot(
+        auto const origins = self->accessor().template base_origins<N>();
+        return self->accessor().locate(kumi::tuple {is..., get<K + I>(origins)...}, space);
+      };
+      using seq_t   = std::make_index_sequence<N - K>;
+      auto const at = kwk::empty_domain(space) ? decltype(locate(seq_t {})) {} : locate(seq_t {});
+      auto       offset_elements = kwk::__::positioned_dot(
           kumi::extract(at, kumi::index<0>, kumi::index<K>),
           kumi::extract(kumi::flatten_all(self->stride()), kumi::index<0>, kumi::index<K>));
 
@@ -672,10 +679,11 @@ namespace kwk
       auto const inner_strd = kwk::__::inner_stride<K>(self->stride());
       // Rebuilt from an option bag, as `operator[]` : parent rides as a collection source, the
       // consumed block anchors the `offset`.
-      return kwk::builder(kwk::options {kwk::source    = KIWAKU_FWD(self),
-                                        kwk::of_shape  = inner_shp,
-                                        kwk::of_stride = inner_strd,
-                                        kwk::offset    = offset_elements});
+      return kwk::builder(kwk::options {kwk::source       = KIWAKU_FWD(self),
+                                        kwk::of_shape     = inner_shp,
+                                        kwk::of_stride    = inner_strd,
+                                        kwk::offset       = offset_elements,
+                                        kwk::__::accessor = self->accessor().template inner<K>()});
     }
   };
 

@@ -305,12 +305,35 @@ namespace kwk::__
     }(std::make_index_sequence<kumi::size_v<Parent>> {});
   }
 
-  // The base origin a cell-wise iteration shifts by : the k-th cell sits at base + k of the 0-based
-  // walk, never below the physical origin. 0 for a space without a pipeline.
-  template<typename C> constexpr std::int64_t base_origin_of(C const& c)
+  //==================================================================================================================
+  /**
+    @ingroup kiwaku_developer_accessor
+    @brief Returns the element of a collection at the walk indices shifted by its base index
+
+    `kwk::fill` and `kwk::copy` walk the shape of a collection from 0 along every axis, and read the
+    element whose position is the base index of each axis plus the walk index. A collection
+    without a pipeline has the base 0.
+
+    @param c the collection.
+    @param is the walk index of each flat axis.
+    @return `c[b0 + i0, b1 + i1, ...]`, with `bk` the base index of axis `k`.
+
+    ## Example:
+    @snippet{trimleft} doc/developer/accessor_internals.cpp based_at
+  **/
+  //==================================================================================================================
+  template<typename C, typename... Is> constexpr decltype(auto) based_at(C&& c, Is... is)
   {
-    if constexpr(requires { c->accessor().base_origin(); }) return c->accessor().base_origin();
-    else return std::int64_t {0};
+    if constexpr(requires { c->accessor().template base_origins<sizeof...(Is)>(); })
+    {
+      auto const o = c->accessor().template base_origins<sizeof...(Is)>();
+      return [ & ]<std::size_t... K>(std::index_sequence<K...>) -> decltype(auto)
+      {
+        return KIWAKU_FWD(c)[ (static_cast<kwk::config::position_type>(get<K>(o)) +
+                               static_cast<kwk::config::position_type>(is))... ];
+      }(std::index_sequence_for<Is...> {});
+    }
+    else return KIWAKU_FWD(c)[ static_cast<kwk::config::position_type>(is)... ];
   }
 
   //==================================================================================================================

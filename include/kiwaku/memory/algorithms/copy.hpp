@@ -52,23 +52,19 @@ namespace kwk
         KIWAKU_ASSUME(o->shape() == in->shape(),
                       "[KIWAKU] - kwk::copy needs an output and an input of the same shape");
 
-      auto const d0 = static_cast<kwk::config::position_type>(kwk::__::base_origin_of(o));
-      auto const s0 = static_cast<kwk::config::position_type>(kwk::__::base_origin_of(in));
       kwk::__::for_each(
           [ & ](auto... idxs)
           {
             if constexpr(kumi::concepts::product_type<typename Out::value_type>)
             {
-              auto out_p    = o[ d0 + static_cast<kwk::config::position_type>(idxs)... ];
-              auto in_p     = in[ s0 + static_cast<kwk::config::position_type>(idxs)... ];
+              auto out_p    = kwk::__::based_at(o, idxs...);
+              auto in_p     = kwk::__::based_at(in, idxs...);
               auto out_refs = kwk::__::leaf_refs_of<typename Out::value_type>(out_p);
               auto in_refs  = kwk::__::leaf_refs_of<typename In::value_type>(in_p);
               kumi::for_each(
                   [](auto& o_ref, auto const& i_ref) { o_ref = i_ref; }, out_refs, in_refs);
             }
-            else
-              o[ d0 + static_cast<kwk::config::position_type>(idxs)... ] =
-                  in[ s0 + static_cast<kwk::config::position_type>(idxs)... ];
+            else kwk::__::based_at(o, idxs...) = kwk::__::based_at(in, idxs...);
           },
           in->shape());
     }

@@ -43,7 +43,7 @@
 //! | Stage | Option | Objects of the library | Result |
 //! |-------|--------|------------------------|--------|
 //! | continuous | `kwk::continuous` | `kwk::floor`, `kwk::ceil`, `kwk::round`, `kwk::nearest`, or a callable | integral coordinates |
-//! | base | `kwk::base_index` | `kwk::c_index`, `kwk::fortran_index`, or a `kwk::constant` | coordinates counted from 0 |
+//! | base | `kwk::base_index` | `kwk::c_index`, `kwk::fortran_index`, an integer, a constant, or a `kumi::tuple` of them | coordinates counted from 0 |
 //! | boundary | `kwk::boundary` | `kwk::clamp`, `kwk::wrap`, `kwk::mirror`, `kwk::extend`, or `kwk::halo` over a rule | coordinates of an element |
 //! | sink | `kwk::traversal` | `kwk::affine`, `kwk::morton`, or `kwk::hilbert` | the slot |
 //!
@@ -118,28 +118,35 @@
 //!
 //! @section kwk_dev_accessor_base Base index
 //!
-//! The base index \f$b\f$ is the coordinate that designates the first element along every axis:
-//! 0 for `kwk::c_index`, 1 for `kwk::fortran_index`. A base index is a `kwk::config::index_type`
-//! and can be negative: with `kwk::base_index = -1_c`, the coordinate \f$-1\f$ designates the
-//! first element. The value of the option `kwk::base_index` is a `kwk::__::base_index_option`.
-//! The pipeline subtracts the base index from each coordinate \f$p_k\f$,
-//! \f$p_k \mapsto p_k - b\f$, and `kwk::__::base_t` encodes it in the pipeline type.
+//! The base index \f$b_k\f$ of an axis \f$k\f$ is the coordinate that designates its first
+//! element: 0 for `kwk::c_index`, 1 for `kwk::fortran_index`. A base index is a
+//! `kwk::config::index_type` and can be negative: with `kwk::base_index = -1_c`, the coordinate
+//! \f$-1\f$ designates the first element.
+//!
+//! The option `kwk::base_index` takes one base for every axis, or a `kumi::tuple` with one base per
+//! flat axis. Each base is a constant or an integer known at run time. The option value is a
+//! `kwk::__::base_t`. The pipeline subtracts the base of each axis from its coordinate
+//! \f$p_k\f$, \f$p_k \mapsto p_k - b_k\f$.
 //!
 //! When the chain only contains a base and the affine sink, with the stride \f$(s_k)\f$, the slot
 //! is
 //!
 //! \f[
-//!   \mathrm{slot} = \sum_k (p_k - b)\,s_k = \sum_k p_k\,s_k - b \sum_k s_k,
+//!   \mathrm{slot} = \sum_k (p_k - b_k)\,s_k = \sum_k p_k\,s_k - \sum_k b_k\,s_k,
 //! \f]
 //!
-//! where the last term depends on the stride alone. With the base 1 and the stride \f$(3, 1)\f$,
-//! the position \f$(2, 3)\f$ gives \f$2 \cdot 3 + 3 \cdot 1 - 1 \cdot (3 + 1) = 5\f$.
+//! where the last term depends on the bases and the stride alone. With the bases \f$(1, 0)\f$ and
+//! the stride \f$(3, 1)\f$, the position \f$(2, 3)\f$ gives
+//! \f$2 \cdot 3 + 3 \cdot 1 - (1 \cdot 3 + 0 \cdot 1) = 6\f$.
+//!
+//! A partial index removes the first axes of a collection, and `kwk::pipeline::inner` gives the
+//! inner view the bases of the other axes.
 //!
 //! Slicer bounds are counted from 0 whatever the base index, whereas indices written beside
 //! slicers are positions, to which the base and the boundary apply. The collection calls
-//! `kwk::pipeline::locate` on these indices, with the base index in place of each slicer. A
-//! `KIWAKU_ASSUME` then requires the coordinate of each index to designate an element, so a slice
-//! taken with an index in the halo of `kwk::extend` beside a slicer has undefined behavior.
+//! `kwk::pipeline::locate` on these indices, with each slicer replaced by the base of the slicer's
+//! axis. A `KIWAKU_ASSUME` then requires the coordinate of each index to designate an element, so a
+//! slice taken with an index in the halo of `kwk::extend` beside a slicer has undefined behavior.
 //!
 //! @section kwk_dev_accessor_boundary Boundaries
 //!
