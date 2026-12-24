@@ -442,6 +442,20 @@ TTS_CASE("pipeline : the pipeline is its own property value (field protocol)")
   TTS_TYPE_IS(decltype(v(kwk::__::accessor_id {})), (kwk::pipeline<kwk::__::affine_t>&));
 };
 
+TTS_CASE("operator| composes stages and leaves other operands to the built-in operator")
+{
+  TTS_EQUAL(4_c | 1, 5);
+  TTS_EQUAL(1 | 4_c, 5);
+  auto sink  = kwk::affine;
+  auto bound = kwk::clamp;
+  TTS_EXPECT_NOT_COMPILES(sink, { sink | 1; });
+  TTS_EXPECT_NOT_COMPILES(bound, { 2 | bound; });
+  TTS_TYPE_IS(decltype(kwk::clamp | kwk::affine),
+              (kwk::pipeline<std::remove_const_t<decltype(kwk::clamp)>, kwk::__::affine_t>));
+  TTS_TYPE_IS(decltype(kwk::bounds(neg_t {}) | kwk::affine),
+              (kwk::pipeline<kwk::__::boundary_option<neg_t>, kwk::__::affine_t>));
+};
+
 TTS_CASE("A pipeline with one base per axis subtracts each base from its coordinate")
 {
   constexpr auto p = kwk::pipeline {kwk::affine, kwk::__::base_t<1, 0> {}};

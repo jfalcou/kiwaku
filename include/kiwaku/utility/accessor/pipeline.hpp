@@ -114,6 +114,30 @@ namespace kwk
     template<typename T>
     inline constexpr bool is_pipeline_v = is_pipeline<std::remove_cvref_t<T>>::value;
 
+    //==================================================================================================================
+    /**
+      @ingroup kiwaku_developer_accessor
+      @brief Whether a type is an operand type of `operator|`
+
+      `pipe_operand_v<T>` is true when `std::remove_cvref_t<T>` is a `kwk::pipeline`, a
+      `kwk::__::base_t`, or the return type of `kwk::bounds`. It is also true for a stage marked by
+      `kwk::is_continuous_v`, `kwk::is_boundary_v`, or `kwk::is_traversal_v`.
+
+      ## Example:
+      @snippet{trimleft} doc/developer/accessor_internals.cpp pipe_operand_v
+    **/
+    //==================================================================================================================
+    template<typename T>
+    inline constexpr bool pipe_operand_v =
+        kwk::is_continuous_v<T> || kwk::is_boundary_v<T> || kwk::is_traversal_v<T>;
+
+    template<typename... S> inline constexpr bool pipe_operand_v<kwk::pipeline<S...>> = true;
+
+    template<concepts::deep_extent auto... Ns>
+    inline constexpr bool                      pipe_operand_v<base_t<Ns...>>      = true;
+
+    template<typename T> inline constexpr bool pipe_operand_v<boundary_option<T>> = true;
+
     // A composition operand's base : the pipeline's own, empty for a bare stage — inherited from
     // the left operand.
     template<typename T> struct pipe_base
@@ -646,11 +670,13 @@ namespace kwk
       @ingroup accessor
       @brief Composes two stages or pipelines into a `kwk::pipeline`, the stages of `lhs` first
 
-      Each operand is a stage or a `kwk::pipeline`. The result has the stages of `lhs` followed by
-      those of `rhs`, and the base index of `lhs` alone. The function template has no constraint
-      and is declared in `kwk::__`, with a using-declaration in `kwk`. Argument-dependent lookup
-      finds it when an operand has a **KIWAKU** type. The **KIWAKU** unit tests build pipelines
-      with it, without the [builder](@ref kwk_dev_builder).
+      Each operand has a type for which `kwk::__::pipe_operand_v` is true. The result has the stages
+      of `lhs` followed by those of `rhs`, and the base index of `lhs` alone. An operand of another
+      type removes the function template from overload resolution, so `4_c | 1` is the built-in `|`
+      of two integers.
+
+      The function template is declared in `kwk::__`, with a using-declaration in `kwk`. The
+      unit tests build pipelines with it, without the [builder](@ref kwk_dev_builder).
 
       @param lhs the stages that run first.
       @param rhs the stages that run next.
@@ -660,7 +686,9 @@ namespace kwk
       @snippet{trimleft} doc/developer/accessor_internals.cpp operator_pipe
     **/
     //==================================================================================================================
-    template<typename L, typename R> constexpr auto operator|(L const& lhs, R const& rhs)
+    template<typename L, typename R>
+      requires(pipe_operand_v<L> && pipe_operand_v<R>)
+    constexpr auto operator|(L const& lhs, R const& rhs)
     {
       using base_type  = __::pipe_base_t<L>;
       auto const chain = kumi::cat(__::to_core_tuple(lhs), __::to_core_tuple(rhs));

@@ -270,7 +270,15 @@ void composition_of_stages()
                              kwk::pipeline<clamp_option, kwk::__::affine_t, base_1>>);
   static_assert(
       std::same_as<decltype(kwk::clamp | back), kwk::pipeline<clamp_option, kwk::__::affine_t>>);
+  static_assert((4_c | 1) == 5);
   //! [operator_pipe]
+
+  //! [pipe_operand_v]
+  using back_t = std::remove_const_t<decltype(back)>;
+
+  static_assert(kwk::__::pipe_operand_v<clamp_option> && kwk::__::pipe_operand_v<back_t>);
+  static_assert(kwk::__::pipe_operand_v<base_1> && !kwk::__::pipe_operand_v<int>);
+  //! [pipe_operand_v]
 }
 
 void curves_of_the_parametric_sinks()
