@@ -9,6 +9,8 @@
 #pragma once
 
 #include <kiwaku/concepts/layout.hpp>
+#include <kiwaku/detail/abi.hpp>
+#include <kiwaku/detail/compressed_tuple.hpp>
 #include <kiwaku/utility/layout/storage_order.hpp>
 
 namespace kwk
@@ -20,27 +22,50 @@ namespace kwk
     @brief Tiling solver paired with a tile's shape and stride
 
     A tiler derives from its solver `T`, such as `kwk::pave` or `kwk::overlap`. A solver is a
-    callable on two layouts. The solver is the only state a tiler stores, since the constructor
-    discards its shape and stride arguments. Only their types remain in the tiler, as `Shape` and
-    `Stride`.
+    callable on two layouts. A tiler stores its tile's shape and stride in a private
+    `kwk::__::compressed_tuple` base. A run-time extent or step takes storage there, and a static
+    extent or step takes none.
 
     Only the subscript `kwk::__::layout_t::operator[]` takes a tiler, and collections have no such
-    subscript. The tile is built from default-constructed `Shape` and `Stride` objects. It keeps
-    the extents and steps that are constants in these types, and its run-time ones are 0.
+    subscript.
 
     @tparam T the solver type.
     @tparam Shape the tile shape type.
     @tparam Stride the tile stride type.
   **/
   //====================================================================================================================
-  template<typename T, kwk::concepts::shape Shape, kwk::concepts::stride Stride> struct tiler : T
+  template<typename T, kwk::concepts::shape Shape, kwk::concepts::stride Stride>
+  struct KIWAKU_STRUCT_ABI tiler
+      : T
+      , private __::compressed_tuple<Shape, Stride>
   {
     using solver_t = T;
+    using parent   = __::compressed_tuple<Shape, Stride>;
 
-    // Shape/stride are carried by the type only : the single stored state is the solver.
-    constexpr tiler(T solver, Shape const&, Stride const&) noexcept
+    constexpr tiler(T solver, Shape const& shp, Stride const& strd) noexcept
         : T(solver)
+        , parent {shp, strd}
     {
+    }
+
+    //==================================================================================================================
+    /**
+      @brief Returns the shape of the tile
+    **/
+    //==================================================================================================================
+    [[nodiscard]] constexpr Shape shape() const noexcept
+    {
+      return get<0>(static_cast<parent const&>(*this));
+    }
+
+    //==================================================================================================================
+    /**
+      @brief Returns the stride of the tile
+    **/
+    //==================================================================================================================
+    [[nodiscard]] constexpr Stride stride() const noexcept
+    {
+      return get<1>(static_cast<parent const&>(*this));
     }
 
     template<typename Self>
