@@ -157,8 +157,8 @@
 //! | Object | Result | Condition |
 //! |--------|--------|-----------|
 //! | `kwk::clamp` | \f$\min(\max(t, 0),\, n - 1)\f$ | |
-//! | `kwk::wrap` | \f$t \bmod n\f$, in \f$[0, n)\f$ | 0 when \f$n = 0\f$ |
-//! | `kwk::mirror` | \f$x\f$ if \f$x < n\f$, else \f$P - x\f$, with \f$P = 2(n - 1)\f$ and \f$x = t \bmod P\f$ in \f$[0, P)\f$ | 0 when \f$n \le 1\f$ |
+//! | `kwk::wrap` | \f$t \bmod n\f$, in \f$[0, n)\f$ | |
+//! | `kwk::mirror` | \f$x\f$ if \f$x < n\f$, else \f$P - x\f$, with \f$P = 2(n - 1)\f$ and \f$x = t \bmod P\f$ in \f$[0, P)\f$ | 0 when \f$n = 1\f$ |
 //! | `kwk::extend<N>` | \f$\min(\max(t, -N),\, n - 1 + N)\f$ | |
 //!
 //! Over an extent of 4, the rules give:
@@ -170,7 +170,9 @@
 //! | `kwk::mirror` | 3 | 2 | 1 | 0 | 1 | 2 | 3 | 2 | 1 | 0 | 1 | 2 |
 //! | `kwk::extend<1>` | -1 | -1 | -1 | 0 | 1 | 2 | 3 | 4 | 4 | 4 | 4 | 4 |
 //!
-//! The first three rules are restrictions: they always return an element of the shape.
+//! The first three rules are restrictions: they always return an element of the shape, and a
+//! `KIWAKU_ASSUME` in each of them asserts that the axis has at least one element.
+//!
 //! `kwk::extend<N>` is an extension: it accepts \f$N\f$ more positions on each side of an axis,
 //! and the sink turns negative coordinates into slots before the first element. These positions
 //! form the halo, whose memory belongs to the caller. Views with a halo are built over a pointer
