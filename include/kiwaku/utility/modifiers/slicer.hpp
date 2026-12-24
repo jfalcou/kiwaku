@@ -352,7 +352,11 @@ namespace kwk
 
     //================================================================================================================
     /**
-      @brief The slicer's iterator : steps through the selected indices by `step`
+      @brief Iterator over the indices that a slicer selects
+
+      An increment adds the step of the slicer to the index. Two iterators are equal when their
+      indices are, and they are ordered in the direction of the step, so `begin() < end()` holds
+      for a negative step as well.
     **/
     //================================================================================================================
     struct iterator
@@ -365,14 +369,12 @@ namespace kwk
       value_type     i;
       value_type     s;
 
-      constexpr bool operator==(iterator const& b) const noexcept
-      {
-        // Compare along the direction of travel : ascending walks up to the stop, descending down
-        // to it.
-        return (s >= 0) ? (i >= b.i) : (i <= b.i);
-      }
+      constexpr bool operator==(iterator const& b) const noexcept { return i == b.i; }
 
-      constexpr auto      operator<=>(iterator const& b) const noexcept { return i <=> b.i; }
+      constexpr auto operator<=>(iterator const& b) const noexcept
+      {
+        return s >= 0 ? i <=> b.i : b.i <=> i;
+      }
 
       constexpr iterator& operator++() noexcept
       {
