@@ -8,6 +8,9 @@
 #include "test.hpp"
 #include <kiwaku/kiwaku.hpp>
 
+#include <sstream>
+#include <string>
+
 using namespace kwk::literals;
 
 //==================================================================================================
@@ -423,4 +426,12 @@ TTS_CASE("Boundaries : an all-static extend_t is empty (EBO) and a mismatched ar
 
   auto w = kwk::extend_t<2, 1> {kwk::_, 1_c};
   TTS_EQUAL(kumi::get<0>(w(kumi::tuple {-3, 5}, kwk::shape {3_c, 4_c})), std::ptrdiff_t {-2});
+};
+
+TTS_CASE("A boundary option prints its label and its rule")
+{
+  std::ostringstream os;
+  os << kwk::clamp;
+  TTS_EXPECT(os.str().starts_with("'Boundary Conditions': "));
+  TTS_EXPECT(os.str().find("clamp_t") != std::string::npos);
 };
